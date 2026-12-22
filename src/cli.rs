@@ -318,6 +318,33 @@ pub fn main(verb: &str, args: &[String], disk: crate::Disk<'_>) -> ExitCode {
                 ))
             }
             ("work", queries) => {
+                let fed: Vec<(Vec<Claim>, String)> = queries
+                    .iter()
+                    .map(|text| match text.as_str() {
+                        "-" => {
+                            let entry = Claim {
+                                statement: disk(&PathBuf::from("/dev/stdin"))
+                                    .0
+                                    .into_iter()
+                                    .next()
+                                    .unwrap(),
+                                ..Claim::default()
+                            };
+                            let term = format!("\"{}\"", entry.id());
+                            (vec![entry], term)
+                        }
+                        _ => (Vec::new(), text.clone()),
+                    })
+                    .collect();
+                let given: Vec<Claim> = fed.iter().flat_map(|(given, _)| given.clone()).collect();
+                let queries: Vec<String> = fed.into_iter().map(|(_, term)| term).collect();
+                let opened = || match opened() {
+                    Ok(store) => Ok(praxis_core::Store {
+                        given: given.clone(),
+                        ..store
+                    }),
+                    Err(e) => Err(e),
+                };
                 let mut store = opened()?;
                 let terms = queries
                     .iter()

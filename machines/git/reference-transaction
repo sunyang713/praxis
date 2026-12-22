@@ -2,7 +2,6 @@
 [ "$1" = committed ] || exit 0
 store=$(git config --get praxis.store) || exit 0
 branch=$(git config --get praxis.branch) || exit 0
-key=$(git config --get praxis.key) || exit 0
 stated() {
 	size=$(git cat-file -s "$1") || return 1
 	printf 'commit %s\0' "$size" && git cat-file commit "$1"
@@ -13,5 +12,5 @@ while read -r _ new ref; do
 	*[!0]*) ;;
 	*) continue ;;
 	esac
-	stated "$new" | praxis claim --store "$store" --key "$key" || exit 1
+	stated "$new" | praxis work --store "$store" - || exit 1
 done

@@ -178,7 +178,7 @@ pub const COMMANDS: [(&str, &str, &str); 17] = [
     ),
     (
         "work",
-        "[--store DIR] [--view NAME] [<query>...]",
+        "[--store DIR] [--view NAME] [<query>... | -]",
         "Runs the assigned machines of the named view on claims, and signs each exit with the \
          private key of the machine that ran. Each argument is a query, and the claims worked \
          are the answers of all of them together; with no query, they are the claims that the \
@@ -209,6 +209,11 @@ pub const COMMANDS: [(&str, &str, &str); 17] = [
          with the private key in .praxis/keys/ under that hash. praxis work refuses to run \
          when the store's folder lacks an assigned machine's program or private key, and \
          names what is missing.\n\n\
+         The argument - stands for a statement that praxis work reads from standard input: \
+         the claims worked include that statement's claim. A claim that the store lacks enters \
+         the store with the first sign of a run's exit, and stays out of the store when no run \
+         records an exit. Git's hook writes a commit so, with no key of its own.\n\n  \
+         praxis work - < statement.txt\n\n\
          Add a machine with praxis view machine, assign it with praxis view assign, and set \
          the goals with praxis view goal. The \
          machines that Praxis installs are files in libexec/praxis/ beside the bin/ folder of \

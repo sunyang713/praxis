@@ -53,7 +53,7 @@ flowchart LR
   session -->|runs| praxis
   praxis -->|praxis work runs| machines
   git -->|runs a copy in a repository's hooks/| hook
-  hook -->|runs praxis claim| praxis
+  hook -->|runs praxis work| praxis
   machines -->|entails, git-entails, oracle, and solver run| claude
 ```
 

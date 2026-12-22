@@ -109,22 +109,60 @@ pub fn claim(store: &mut Store, entry: &Claim, by: &Key<'_>) -> Result<String> {
 }
 
 pub fn sign(store: &mut Store, claim: &str, exit: Exit, by: &Key<'_>) -> Result<String> {
-    store.write(|conn| {
-        let log = log::read(conn)?;
-        let claim = log::resolve(&log, claim)?;
-        if log
-            .actions
-            .iter()
-            .any(|action| action.key == by.id && action.claim == claim)
-        {
-            Err(Error::Refused(Refusal::Signed {
-                key: by.id.to_owned(),
-                claim,
-            }))
-        } else {
-            let action = sealed(by, log::last(&log.actions), claim, exit)?;
-            log::append(conn, std::slice::from_ref(&action), &[])?;
-            Ok(action.id)
+    let named = BTreeSet::from([claim.to_owned()]);
+    let given: Vec<Claim> = store
+        .given
+        .iter()
+        .filter(|entry| named.contains(&entry.id()))
+        .cloned()
+        .collect();
+    store.write(|conn| match log::read(conn) {
+        Ok(log) => {
+            let (entries, refused) = given.iter().fold(
+                (Vec::new(), Vec::new()),
+                |(entries, refused): (Vec<Claim>, Vec<_>), entry| match shaped(&log, entry) {
+                    Ok(entry) => (entries.into_iter().chain([entry]).collect(), refused),
+                    Err(e) => (entries, refused.into_iter().chain([e]).collect()),
+                },
+            );
+            let known = entry::Log {
+                claims: log
+                    .claims
+                    .clone()
+                    .into_iter()
+                    .chain(entries.iter().map(|entry| (entry.id(), entry.clone())))
+                    .collect(),
+                ..log
+            };
+            match (refused.into_iter().next(), log::resolve(&known, claim)) {
+                (None, Ok(claim)) => {
+                    let pair = BTreeSet::from([(by.id.to_owned(), claim.clone())]);
+                    let fresh = !known
+                        .actions
+                        .iter()
+                        .any(|action| pair.contains(&(action.key.clone(), action.claim.clone())));
+                    if fresh {
+                        match sealed(by, log::last(&known.actions), claim, exit) {
+                            Ok(action) => match log::append(
+                                conn,
+                                std::slice::from_ref(&action),
+                                &entries,
+                            ) {
+                                Ok(()) => Ok(action.id),
+                                Err(e) => Err(e),
+                            },
+                            Err(e) => Err(e),
+                        }
+                    } else {
+                        Err(Error::Refused(Refusal::Signed {
+                            key: by.id.to_owned(),
+                            claim,
+                        }))
+                    }
+                }
+                (Some(e), _) | (None, Err(e)) => Err(e),
+            }
         }
+        Err(e) => Err(e),
     })
 }

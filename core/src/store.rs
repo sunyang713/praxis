@@ -6,8 +6,9 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 pub struct Store {
-    conn: Connection,
+    pub conn: Connection,
     pub dir: PathBuf,
+    pub given: Vec<praxis_log::Claim>,
 }
 
 #[derive(Clone, Copy)]
@@ -66,7 +67,11 @@ pub fn open(dir: &Path) -> Result<Store> {
         _ => Err(Error::OtherSchema(dir.clone())),
     }?;
     tx.commit()?;
-    Ok(Store { conn, dir })
+    Ok(Store {
+        conn,
+        dir,
+        given: Vec::new(),
+    })
 }
 
 pub fn last(store: &Store) -> Result<BTreeSet<String>> {

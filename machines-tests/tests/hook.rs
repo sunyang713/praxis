@@ -71,13 +71,13 @@ fn the_hook_writes_the_commit_at_a_branchs_new_tip_as_a_claim() {
         ))
         .unwrap()
     };
-    let view = |args: &[&str]| -> String {
+    let view = |folder: &std::path::Path, args: &[&str]| -> String {
         String::from_utf8(ran(
             Command::new(target.join("release").join("praxis"))
                 .arg("view")
                 .arg(args.first().unwrap())
                 .arg("--store")
-                .arg(&store)
+                .arg(folder)
                 .args(args.get(1..).unwrap()),
             b"",
         ))
@@ -128,35 +128,36 @@ fn the_hook_writes_the_commit_at_a_branchs_new_tip_as_a_claim() {
     )
     .unwrap();
     std::fs::set_permissions(&machine, std::fs::Permissions::from_mode(0o700)).unwrap();
-    let added = view(&["machine", machine.to_str().unwrap()]);
-    let mine = std::fs::read(store.join(".praxis/keys/me")).unwrap();
-    let signer: String = std::fs::read_dir(store.join(".praxis/keys"))
-        .unwrap()
-        .map(|entry| std::fs::read(entry.unwrap().path()).unwrap())
-        .filter(|private| *private != mine)
-        .flat_map(|private| private.into_iter().skip(32))
-        .map(|byte| format!("{byte:02x}"))
-        .collect();
-    let assigned = [
-        added,
-        view(&["trust", &signer]),
-        view(&["assign", &signer]),
-    ];
+    let assigned = [&store, &gap].map(|folder| {
+        let added = view(folder, &["machine", machine.to_str().unwrap()]);
+        let mine = std::fs::read(folder.join(".praxis/keys/me")).unwrap();
+        let signer: String = std::fs::read_dir(folder.join(".praxis/keys"))
+            .unwrap()
+            .map(|entry| std::fs::read(entry.unwrap().path()).unwrap())
+            .filter(|private| *private != mine)
+            .flat_map(|private| private.into_iter().skip(32))
+            .map(|byte| format!("{byte:02x}"))
+            .collect();
+        [
+            added,
+            view(folder, &["trust", &signer]),
+            view(folder, &["assign", &signer]),
+        ]
+    });
     praxis(&["work", &first], b"");
-    git(&["config", "praxis.key", "me"]);
     git(&["config", "praxis.store", store.to_str().unwrap()]);
     git(&["config", "praxis.branch", "master"]);
     git(&["config", "core.hooksPath", hooks.to_str().unwrap()]);
     let second = committed("Go.");
     let read = |query: &str| praxis(&["query", query], b"");
     assert!(
-        read("accepted").starts_with("px-1 [accepted] commit ")
-            && read(&format!("\"{second}\"")).starts_with("px-2 [not accepted] commit "),
-        "the hook wrote the new tip's commit, which waits for its machine: {} {made:?} \
-         {keyed:?} {assigned:?}",
+        Vec::from(read("accepted")) == Vec::from(read("*"))
+            && Vec::from(read(&format!("\"{second}\""))) == Vec::from(read("px-2")),
+        "the hook ran the commit's machine on the new tip's commit, and the machine's key \
+         signed the run's exit, which wrote the commit's claim: {} {made:?} {keyed:?} \
+         {assigned:?}",
         read("*")
     );
-    praxis(&["work", &second], b"");
     assert_eq!(
         read("accepted").lines().count(),
         2,

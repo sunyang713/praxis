@@ -508,6 +508,27 @@ pub fn left(
     skipped: &BTreeSet<(String, String)>,
 ) -> Result<Option<Owed>, Box<dyn Error>> {
     let read = read(store, &last(store)?, trusted)?;
+    let read = View {
+        claims: read
+            .claims
+            .clone()
+            .into_iter()
+            .chain(store.given.iter().map(|entry| (entry.id(), entry.clone())))
+            .collect(),
+        order: read
+            .order
+            .iter()
+            .cloned()
+            .chain(
+                store
+                    .given
+                    .iter()
+                    .map(praxis_core::Claim::id)
+                    .filter(|id| !read.claims.contains_key(id)),
+            )
+            .collect(),
+        ..read
+    };
     let claims: BTreeSet<String> = if queries.is_empty() {
         read.sets.get("needed").cloned().unwrap_or_default()
     } else {

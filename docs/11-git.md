@@ -105,11 +105,11 @@ cp $PREFIX/share/praxis/git/reference-transaction "$(git rev-parse --git-common-
 | `praxis.store` | The store's directory | The hook does nothing |
 | `praxis.branch` | The name of the one branch the hook watches | The hook does nothing |
 
-The hook writes a commit's claim only when the branch moves, so write the claim of the commit at the branch's tip now, with the command of the section on the commit's claim.
+The hook runs only when the branch moves, so write the claim of the commit at the branch's tip now, with the command of the section on the commit's claim.
 
 ## What the hook does
 
-Git runs the hook after each change to a branch. When the branch that `praxis.branch` names moves to a commit, the hook writes the claim of the commit at the new tip with `praxis claim`, and nothing else. It reads only the new tip, never a parent or the history, and runs no machine. A change to any other branch, or the deletion of the branch, writes nothing. If `praxis claim` fails, the hook exits 1.
+Git runs the hook after each change to a branch. When the branch that `praxis.branch` names moves to a commit, the hook gives the statement of the commit at the new tip to `praxis work -`, which runs each assigned machine of the store's named view `default` on that statement's claim and signs each exit with the machine's key. The hook has no key of its own. The commit's claim enters the store with the first `sign` of a run's exit, so the commit's machine writes the claim that it proves, and a store whose named view assigns no machine receives no claim. The hook reads only the new tip, never a parent or the history. A change to any other branch, or the deletion of the branch, writes nothing. If `praxis work` fails, the hook exits 1.
 
 ## Proving a claim about the code
 
