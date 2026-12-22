@@ -31,7 +31,7 @@ The first command prints one row a case and one column a machine; `CASES` names 
 
 ## Documents
 
-The sample's documents are the inputs of a check of a whole document, which ingests the document and reads which contradictions come up. Beside each document, a `.txt` file lists the propositions that the document states, one a line, as `make -C sample ingest` reads `deploy-policy.txt`.
+The sample's documents are the inputs of a check of a whole document, which ingests the document and reads which contradictions come up. Beside each document, a `.txt` file lists the propositions that the document states, one a line, and `make -C sample ingest` writes the propositions of `deploy-policy.txt`.
 
 | Document | Planted | Propositions | The machines' reading on 2026-12-09 |
 |---|---|---|---|

@@ -2,7 +2,7 @@
   "mcpServers": {
     "store": {
       "command": "praxis",
-      "args": ["mcp"]
+      "args": ["mcp", "--key", "me"]
     }
   }
 }
