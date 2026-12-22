@@ -119,9 +119,9 @@ Each claim has one encoding, and its *id* is the SHA-256 of the encoding, writte
 | Claim | Encoding |
 |---|---|
 | Statement | The statement's bytes |
-| Claim with premises | A line `premise <id>` for each premise, in ascending order of the ids, then a line `conclusion <id>` if there is a conclusion |
+| Claim with premises | If there is a conclusion, the byte `0x00` and the 32 bytes of the conclusion's id; then, for each premise, in ascending order of the ids, the byte `0x01` and the 32 bytes of the premise's id |
 
-Each line ends in one newline byte. A statement is nonempty, and bytes that form the encoding of a claim with premises are never a statement, so the encoding determines the claim.
+The byte before an id states the id's role, conclusion or premise, and the encoding has no other field: no count, no length, and no mark of a claim's form. The conclusion comes first, as the head of a Horn clause is written before its body, and a claim with no conclusion begins with its first premise. The encoding is 33 bytes for each premise, and 33 more when the claim has a conclusion, in ascending order of those 33 bytes. A statement is nonempty, and bytes that form the encoding of a claim with premises are never a statement, so the encoding determines the claim. A statement of printable text begins with neither role byte, so the store refuses no such statement for its form.
 
 Equal claims have equal ids in every store. A git commit in a SHA-256 repository has the same id in Praxis as in git when the statement is the bytes that git hashes.
 
@@ -155,7 +155,7 @@ A store may save an action in another form, provided that it can reproduce the e
 
 A *key* is a public key of SLH-DSA-SHA2-128s, a stateless hash-based signature scheme of FIPS 205 [17]. A key is 32 bytes. An action contains the key itself, so a key has no other id, and a named view's file writes a key as 64 lowercase hexadecimal digits.
 
-A signature is an SLH-DSA-SHA2-128s signature, which is 7,856 bytes. An action is valid when its signature verifies under its key over the bytes before the signature.
+A signature is an SLH-DSA-SHA2-128s signature, which is 7,856 bytes. An action is valid when its signature verifies under its key over the bytes before the signature. An agent signs with the deterministic variant of FIPS 205 and an empty context string, so a key has one signature over given bytes, and an action's id is determined by its key, its claim, its exit, and the actions that it lists.
 
 The security of the scheme rests on its hash function alone, and the ids of claims and of actions rest on a hash function already. One scheme is fixed for every store, because the `key` field is the key, and every key therefore has one length.
 
