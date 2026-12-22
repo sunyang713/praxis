@@ -7,16 +7,15 @@ pub mod work;
 pub mod wui;
 
 pub use praxis_core::VOCABULARY;
-use praxis_core::{Exit, Key, Name, Store, Term, Type, View, context, last, query, sign};
-use ssh_key::{HashAlg, PublicKey};
+use fips205::slh_dsa_sha2_128s::PrivateKey;
+use fips205::traits::{SerDes, Signer as _};
+use praxis_core::{Exit, Key, Name, Store, Term, View, context, last, query, sign};
 use std::collections::{BTreeMap, BTreeSet};
 use std::error::Error;
 use std::fs::File;
-use std::io::{ErrorKind, Write};
+use std::io::ErrorKind;
 use std::ops::ControlFlow;
-use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
 use std::time::Duration;
 use work::End;
 
@@ -35,11 +34,11 @@ pub fn machines(praxis: &Path) -> std::io::Result<PathBuf> {
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Trusted {
-    pub machines: BTreeSet<String>,
     pub keys: BTreeSet<String>,
     pub aside: BTreeSet<String>,
     pub goals: BTreeSet<String>,
     pub assigned: BTreeSet<String>,
+    pub machines: BTreeMap<String, String>,
     pub names: BTreeMap<String, String>,
 }
 
@@ -168,7 +167,7 @@ pub fn first_line(statement: &[u8]) -> String {
 
 pub fn listed(read: &View, id: &str) -> String {
     read.claims.get(id).map_or_else(
-        || format!("machine {id}"),
+        || format!("key {id}"),
         |entry| {
             format!(
                 "{} [{}] {}",
@@ -190,54 +189,36 @@ pub fn listed(read: &View, id: &str) -> String {
     )
 }
 
-fn hashed(text: &str) -> Option<String> {
-    (text.len() == 64
+pub(crate) fn trusting<R>(
+    text: &str,
+    key: impl FnOnce(Trusted) -> R,
+    other: impl FnOnce(String) -> R,
+) -> R {
+    if text.chars().count() == 64
         && text
             .chars()
-            .all(|c| c.is_ascii_digit() || ('a'..='f').contains(&c)))
-    .then(|| text.to_owned())
-}
-
-fn key_id(line: &str) -> Result<String, ssh_key::Error> {
-    PublicKey::from_openssh(line)
-        .map(|key| praxis_core::hex(key.fingerprint(HashAlg::Sha256).as_bytes()))
-}
-
-pub fn member(text: &str, dir: &Path, start: &Path) -> Result<Trusted, String> {
-    let machine = |hash: String| Trusted {
-        machines: BTreeSet::from([hash]),
-        ..Trusted::default()
-    };
-    let key = |id: String| Trusted {
-        keys: BTreeSet::from([id]),
-        ..Trusted::default()
-    };
-    match text.strip_prefix("key:") {
-        Some(id) => hashed(id)
-            .map(key)
-            .ok_or_else(|| format!("{id:?} is no key's id: 64 lowercase hex digits")),
-        None => hashed(text).map_or_else(
-            || {
-                std::fs::read(start.join(text))
-                    .map_err(|e| format!("{text}: {e}"))
-                    .and_then(|bytes| {
-                        match String::from_utf8(bytes.clone())
-                            .map_err(|e| e.to_string())
-                            .and_then(|line| key_id(&line).map_err(|e| e.to_string()))
-                        {
-                            Ok(id) => Ok(key(id)),
-                            Err(_) => keep(dir, &bytes).map(|(hash, _)| machine(hash)),
-                        }
-                    })
-            },
-            |hash| Ok(machine(hash)),
-        ),
+            .all(|c| c.is_ascii_digit() || ('a'..='f').contains(&c))
+    {
+        key(Trusted {
+            keys: BTreeSet::from([text.to_owned()]),
+            ..Trusted::default()
+        })
+    } else {
+        other(format!(
+            "{text:?} is no key: a key is 64 lowercase hexadecimal digits, as `praxis key \
+             --public NAME` prints it"
+        ))
     }
 }
 
 pub fn joined(trusted: &Trusted, other: &Trusted) -> Trusted {
     Trusted {
-        machines: &trusted.machines | &other.machines,
+        machines: trusted
+            .machines
+            .iter()
+            .chain(&other.machines)
+            .map(|(key, hash)| (key.clone(), hash.clone()))
+            .collect(),
         keys: &trusted.keys | &other.keys,
         aside: &trusted.aside | &other.aside,
         goals: &trusted.goals | &other.goals,
@@ -253,7 +234,12 @@ pub fn joined(trusted: &Trusted, other: &Trusted) -> Trusted {
 
 pub fn parted(trusted: &Trusted, other: &Trusted) -> Trusted {
     Trusted {
-        machines: &trusted.machines - &other.machines,
+        machines: trusted
+            .machines
+            .iter()
+            .filter(|(key, _)| !other.machines.contains_key(*key))
+            .map(|(key, hash)| (key.clone(), hash.clone()))
+            .collect(),
         keys: &trusted.keys - &other.keys,
         aside: &trusted.aside - &other.aside,
         goals: &trusted.goals - &other.goals,
@@ -261,7 +247,7 @@ pub fn parted(trusted: &Trusted, other: &Trusted) -> Trusted {
         names: trusted
             .names
             .iter()
-            .filter(|(id, _)| !other.machines.contains(*id) && !other.keys.contains(*id))
+            .filter(|(id, _)| !other.keys.contains(*id))
             .map(|(id, name)| (id.clone(), name.clone()))
             .collect(),
     }
@@ -275,22 +261,17 @@ pub fn lines(trusted: &Trusted) -> Vec<String> {
             .map_or_else(String::new, |name| format!(" {name}"))
     };
     trusted
-        .machines
+        .keys
         .iter()
-        .map(|machine| format!("machine {machine}{}", called(machine)))
-        .chain(
-            trusted
-                .keys
-                .iter()
-                .map(|key| format!("key {key}{}", called(key))),
-        )
+        .map(|key| format!("trust {key}{}", called(key)))
         .chain(trusted.aside.iter().map(|claim| format!("aside {claim}")))
         .chain(trusted.goals.iter().map(|claim| format!("goal {claim}")))
+        .chain(trusted.assigned.iter().map(|key| format!("assign {key}")))
         .chain(
             trusted
-                .assigned
+                .machines
                 .iter()
-                .map(|machine| format!("assign {machine}")),
+                .map(|(key, hash)| format!("machine {key} {hash}")),
         )
         .collect()
 }
@@ -299,18 +280,11 @@ pub fn read(
     store: &Store,
     at: &BTreeSet<String>,
     trusted: &Trusted,
-    key: Option<&str>,
 ) -> Result<View, Box<dyn Error>> {
     let read = VOCABULARY.iter().try_fold(
         View {
             sets: [("goals".to_owned(), trusted.goals.clone())].into(),
-            ..praxis_core::view(
-                store,
-                at,
-                &trusted.machines,
-                &trusted.keys,
-                &trusted.aside,
-            )?
+            ..praxis_core::view(store, at, &trusted.keys, &trusted.aside)?
         },
         |read, (name, text)| -> Result<View, Box<dyn Error>> {
             let members = query(&read, &text.parse::<Term>()?)?.into_iter().collect();
@@ -329,7 +303,6 @@ pub fn read(
         &read,
         &read.sets.get("needed").cloned().unwrap_or_default(),
         &trusted.assigned.iter().cloned().collect::<Vec<_>>(),
-        key,
     )
     .into_iter()
     .map(|(claim, _)| claim)
@@ -345,55 +318,66 @@ pub fn read(
     })
 }
 
+const KEYS: &str = ".praxis/keys";
+
+pub type Disk<'a> = &'a dyn Fn(&Path) -> (Vec<Vec<u8>>, String);
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Person {
     pub key: String,
-    pub file: PathBuf,
+    pub private: Vec<u8>,
 }
 
-pub fn person(home: &Path) -> Result<Person, String> {
-    let files = [
-        "id_mldsa44_ed25519.pub",
-        "id_ed25519.pub",
-        "id_ecdsa.pub",
-        "id_rsa.pub",
-    ];
-    let public = files
-        .iter()
-        .map(|name| home.join(".ssh").join(name))
-        .find(|path| path.is_file())
-        .ok_or_else(|| {
-            format!(
-                "no SSH key to sign with: {} holds none of {}. Make one with \
-                 `ssh-keygen -t ed25519`, or name one kept elsewhere with `--key FILE`",
-                home.join(".ssh").display(),
-                files.join(", ")
-            )
-        })?;
-    from_key(&public)
+fn keyed<R>(
+    file: &Path,
+    private: &[u8],
+    found: impl FnOnce(Person) -> R,
+    missing: impl FnOnce(String) -> R,
+) -> R {
+    match private.len() {
+        64 => found(Person {
+            key: praxis_core::hex(&private.iter().skip(32).copied().collect::<Vec<u8>>()),
+            private: private.to_vec(),
+        }),
+        length => missing(format!(
+            "{} has {length} bytes, and a private key of SLH-DSA-SHA2-128s has 64",
+            file.display()
+        )),
+    }
 }
 
-pub fn from_key(file: &Path) -> Result<Person, String> {
-    let public = if file.extension().is_some_and(|extension| extension == "pub") {
-        file.to_owned()
-    } else {
-        PathBuf::from(
-            [file.as_os_str(), std::ffi::OsStr::new(".pub")].join(std::ffi::OsStr::new("")),
-        )
-    };
-    let key = std::fs::read_to_string(&public)
-        .map_err(|e| e.to_string())
-        .and_then(|line| key_id(&line).map_err(|e| e.to_string()))
-        .map_err(|e| format!("{}: {e}", public.display()))?;
-    let private = public.with_extension("");
-    Ok(Person {
-        file: if private.is_file() { private } else { public },
-        key,
-    })
-}
-
-pub fn own(me: &Result<Person, String>) -> Option<&str> {
-    me.as_ref().ok().map(|me| me.key.as_str())
+pub fn signer<R>(
+    dir: &Path,
+    name: &str,
+    disk: Disk<'_>,
+    found: impl FnOnce(Person) -> R,
+    missing: impl FnOnce(String) -> R,
+) -> R {
+    let file = dir.join(KEYS).join(name);
+    match (
+        name.chars().count(),
+        name.chars().take(1).any(|c| c.is_ascii_lowercase())
+            && name
+                .chars()
+                .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-'),
+    ) {
+        (0, _) => missing(
+            "no private key signs this write: name one in the store's folder with `--key \
+             NAME`, as `praxis key NAME` makes it"
+                .to_owned(),
+        ),
+        (_, true) => {
+            let (privates, why) = disk(&file);
+            match privates.as_slice() {
+                [private] => keyed(&file, private, found, missing),
+                _ => missing(format!("{why}. Make the key with `praxis key {name}`")),
+            }
+        }
+        (_, false) => missing(format!(
+            "{name:?} is no name of a private key: a name is a lowercase letter, then lowercase \
+             letters, digits, and -"
+        )),
+    }
 }
 
 pub fn started(
@@ -401,13 +385,13 @@ pub fn started(
     args: &[String],
     home: &Path,
     start: &Path,
-) -> Result<(PathBuf, Result<Person, String>), String> {
+) -> Result<(PathBuf, String), String> {
     args.chunks(2).try_fold(
-        (praxis_core::discover(start, home).to_owned(), person(home)),
-        |(dir, me), pair| match pair {
-            [flag, dir] if flag == "--store" => Ok((PathBuf::from(dir), me)),
-            [flag, file] if flag == "--key" => Ok((dir, from_key(&start.join(file)))),
-            _ => Err(format!("usage: praxis {verb} [--store DIR] [--key FILE]")),
+        (praxis_core::discover(start, home).to_owned(), String::new()),
+        |(dir, name), pair| match pair {
+            [flag, dir] if flag == "--store" => Ok((PathBuf::from(dir), name)),
+            [flag, name] if flag == "--key" => Ok((dir, name.clone())),
+            _ => Err(format!("usage: praxis {verb} [--store DIR] [--key NAME]")),
         },
     )
 }
@@ -415,37 +399,14 @@ pub fn started(
 pub fn by<T>(me: &Person, write: impl FnOnce(&Key<'_>) -> T) -> T {
     write(&Key {
         id: &me.key,
-        signature: &|lines| {
-            let mut keygen = Command::new("ssh-keygen")
-                .args(["-Y", "sign", "-n", "praxis", "-P", "", "-f"])
-                .arg(&me.file)
-                .stdin(Stdio::piped())
-                .stdout(Stdio::piped())
-                .stderr(Stdio::piped())
-                .spawn()?;
-            keygen
-                .stdin
-                .take()
-                .ok_or_else(|| std::io::Error::other("ssh-keygen spawned without a stdin pipe"))?
-                .write_all(lines)?;
-            let ended = keygen.wait_with_output()?;
-            if ended.status.success() {
-                Ok(ended.stdout)
-            } else {
-                Err(std::io::Error::other(format!(
-                    "ssh-keygen -Y sign: {}. If the key has a passphrase, add the key to ssh-agent with `ssh-add {}`",
-                    String::from_utf8_lossy(&ended.stderr).trim(),
-                    me.file.display()
-                )))
-            }
+        signature: &|stated| {
+            PrivateKey::try_from_bytes(&<[u8; 64]>::try_from(me.private.as_slice()).unwrap())
+                .unwrap()
+                .try_sign(stated, &[], true)
+                .unwrap()
+                .to_vec()
         },
     })
-}
-
-#[derive(Clone, Copy)]
-pub struct Agent<'a> {
-    pub me: &'a Person,
-    pub terminal: Option<&'a File>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -465,31 +426,18 @@ impl std::fmt::Display for Ended {
             }
             Self::Failed(end) => write!(f, "no sign, {end}"),
             Self::Already => {
-                f.write_str("no sign: your key has already signed an exit of this machine on it")
+                f.write_str("no sign: the machine's key has already signed an exit on it")
             }
         }
     }
 }
 
-fn signed(read: &View, claim: &str, machine: &str, key: &str) -> Option<Ended> {
-    read.actions
-        .iter()
-        .any(|action| {
-            matches!(
-                &action.r#type,
-                Type::Sign { claim: on, machine: of, .. } if on == claim && of == machine
-            ) && (action.key == key
-                || (read.machines.contains(machine) && read.keys.contains(&action.key)))
-        })
-        .then_some(Ended::Already)
-}
-
-pub fn ran(
+pub(crate) fn ran(
     store: &mut Store,
     seen: &View,
     claim: &str,
-    (machine, file): (&str, &Path),
-    agent: &Agent<'_>,
+    machine: &Assigned,
+    terminal: Option<&File>,
 ) -> Result<(Ended, Vec<u8>), Box<dyn Error>> {
     let stated = context(seen, claim).ok_or_else(|| format!("no claim {claim}"))?;
     std::fs::create_dir_all(store.dir.join("lease"))?;
@@ -498,24 +446,31 @@ pub fn ran(
         .write(true)
         .create(true)
         .truncate(false)
-        .open(store.dir.join("lease").join(format!("{claim}-{machine}")))?;
+        .open(store.dir.join("lease").join(format!("{claim}-{}", machine.key)))?;
     held.lock()?;
     let none = BTreeSet::new();
-    let again = praxis_core::view(store, &last(store)?, &none, &none, &none)?;
-    if let Some(ended) = signed(&again, claim, machine, &agent.me.key) {
-        Ok((ended, Vec::new()))
+    let again = praxis_core::view(store, &last(store)?, &none, &none)?;
+    let pair = BTreeSet::from([(claim.to_owned(), machine.key.clone())]);
+    if again
+        .actions
+        .iter()
+        .any(|action| pair.contains(&(action.claim.clone(), action.key.clone())))
+    {
+        Ok((Ended::Already, Vec::new()))
     } else {
-        let bytes = std::fs::read(file).map_err(|e| format!("{}: {e}", file.display()))?;
-        (praxis_core::hash(&bytes) == machine)
+        let file = store.dir.join("machines").join(&machine.hash);
+        let bytes = std::fs::read(&file).map_err(|e| format!("{}: {e}", file.display()))?;
+        (praxis_core::hash(&bytes) == machine.hash)
             .then_some(())
             .ok_or_else(|| {
                 format!(
-                    "{}: the file's bytes are not the machine {machine}, so praxis runs nothing. \
-                     Remove the file, and name the machine by its file again",
-                    file.display()
+                    "{}: the file's bytes are not the program {}, so praxis runs nothing. \
+                     Remove the file, and add the program with `praxis view machine <program>`",
+                    file.display(),
+                    machine.hash
                 )
             })?;
-        let ran = work::run(file, stated, LIMIT, agent.terminal, &held)?;
+        let ran = work::run(&file, stated, LIMIT, terminal, &held)?;
         let ended = match ran.end {
             End::Exit(code) => Exit::ALL
                 .into_iter()
@@ -524,7 +479,7 @@ pub fn ran(
             end @ (End::Signal(_) | End::Timeout) => Ended::Failed(end),
         };
         if let Ended::Signed(exit) = ended {
-            by(agent.me, |by| sign(store, claim, machine, exit, by))?;
+            by(&machine.me, |by| sign(store, claim, exit, by))?;
         }
         Ok((ended, ran.trace))
     }
@@ -545,26 +500,12 @@ pub fn told(
     )
 }
 
-pub fn said(read: &View, view: &str, machine: &str, key: &str, ended: Ended) -> String {
-    match (
-        ended,
-        read.machines.contains(machine),
-        read.keys.contains(key),
-    ) {
-        (Ended::Failed(_) | Ended::Already, _, _) | (Ended::Signed(_), true, true) => {
-            ended.to_string()
-        }
-        (Ended::Signed(_), false, true) => format!(
+pub fn said(read: &View, view: &str, key: &str, ended: Ended) -> String {
+    match (ended, read.keys.contains(key)) {
+        (Ended::Failed(_) | Ended::Already, _) | (Ended::Signed(_), true) => ended.to_string(),
+        (Ended::Signed(_), false) => format!(
             "{ended}, and the sign does not count in the named view {view}, which does not \
-             trust the machine"
-        ),
-        (Ended::Signed(_), true, false) => format!(
-            "{ended}, and the sign does not count in the named view {view}, which does not \
-             trust your key"
-        ),
-        (Ended::Signed(_), false, false) => format!(
-            "{ended}, and the sign does not count in the named view {view}, which trusts \
-             neither the machine nor your key"
+             trust the machine's key"
         ),
     }
 }
@@ -580,10 +521,9 @@ pub fn left(
     trusted: &Trusted,
     queries: &[Term],
     machines: &[String],
-    key: &str,
     skipped: &BTreeSet<(String, String)>,
 ) -> Result<Option<Owed>, Box<dyn Error>> {
-    let read = read(store, &last(store)?, trusted, Some(key))?;
+    let read = read(store, &last(store)?, trusted)?;
     let claims: BTreeSet<String> = if queries.is_empty() {
         read.sets.get("needed").cloned().unwrap_or_default()
     } else {
@@ -595,7 +535,7 @@ pub fn left(
             .flatten()
             .collect()
     };
-    let run = praxis_core::owed(&read, &claims, machines, Some(key))
+    let run = praxis_core::owed(&read, &claims, machines)
         .into_iter()
         .find(|run| !skipped.contains(run));
     Ok(run.map(|(claim, machine)| Owed {
@@ -605,16 +545,16 @@ pub fn left(
     }))
 }
 
-pub fn worked(
+pub(crate) fn worked(
     store: &mut Store,
     trusted: &Trusted,
     view: &str,
     queries: &[Term],
-    machines: &[(String, PathBuf)],
-    agent: &Agent<'_>,
+    machines: &[Assigned],
+    terminal: Option<&File>,
     emit: &mut dyn FnMut(&str, &str) -> std::io::Result<()>,
 ) -> Result<usize, Box<dyn Error>> {
-    let hashes: Vec<String> = machines.iter().map(|(hash, _)| hash.clone()).collect();
+    let keys: Vec<String> = machines.iter().map(|of| of.key.clone()).collect();
     match std::iter::repeat(()).try_fold(
         BTreeSet::new(),
         |skipped: BTreeSet<(String, String)>, ()| {
@@ -623,21 +563,19 @@ pub fn worked(
                     read,
                     claim,
                     machine,
-                }) =
-                    left(store, trusted, queries, &hashes, &agent.me.key, &skipped)?
+                }) = left(store, trusted, queries, &keys, &skipped)?
                 else {
                     return Ok(None);
                 };
-                let file = machines
+                let running = machines
                     .iter()
-                    .find(|(hash, _)| *hash == machine)
-                    .map(|(_, file)| file.clone())
-                    .ok_or_else(|| format!("no file of the machine {machine}"))?;
-                let (ended, trace) = ran(store, &read, &claim, (&machine, &file), agent)?;
+                    .find(|of| of.key == machine)
+                    .ok_or_else(|| format!("no program of the machine {machine}"))?;
+                let (ended, trace) = ran(store, &read, &claim, running, terminal)?;
                 told(
                     emit,
                     &format!("{} {}", label(&read, &claim), abbrev(&machine)),
-                    &said(&read, view, &machine, &agent.me.key, ended),
+                    &said(&read, view, &machine, ended),
                     &trace,
                 )?;
                 Ok(Some((claim, machine)))
@@ -654,71 +592,117 @@ pub fn worked(
     }
 }
 
-const MACHINES: &str = ".praxis/machines";
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Assigned {
+    pub key: String,
+    pub hash: String,
+    pub me: Person,
+}
 
-pub fn keep(dir: &Path, bytes: &[u8]) -> Result<(String, PathBuf), String> {
-    let hash = praxis_core::hash(bytes);
-    let folder = dir.join(MACHINES);
-    let file = folder.join(&hash);
-    if file.is_file() {
-        Ok((hash, file))
-    } else {
-        std::fs::create_dir_all(&folder)
-            .and_then(|()| {
-                std::fs::OpenOptions::new()
-                    .write(true)
-                    .create_new(true)
-                    .mode(0o555)
-                    .open(&file)
-            })
-            .and_then(|mut written| written.write_all(bytes))
-            .or_else(|e| match e.kind() {
-                ErrorKind::AlreadyExists => Ok(()),
-                _ => Err(e),
-            })
-            .map(|()| (hash, file.clone()))
-            .map_err(|e| format!("{}: {e}", file.display()))
+pub(crate) fn assigned<R>(
+    dir: &Path,
+    choices: &Trusted,
+    disk: Disk<'_>,
+    ready: impl FnOnce(Vec<Assigned>) -> R,
+    lacking: impl FnOnce(String) -> R,
+) -> R {
+    let loaded: Vec<(Vec<Assigned>, Vec<String>)> = choices
+        .machines
+        .iter()
+        .filter(|(key, _)| choices.assigned.contains(*key))
+        .map(|(key, hash)| {
+            let program = dir.join(".praxis/machines").join(hash);
+            let private = dir.join(KEYS).join(hash);
+            let ((programs, unread), (privates, unkeyed)) = (disk(&program), disk(&private));
+            match (programs.as_slice(), privates.as_slice()) {
+                ([_], [bytes]) => keyed(
+                    &private,
+                    bytes,
+                    |me| {
+                        if [key.clone()].contains(&me.key) {
+                            (
+                                vec![Assigned {
+                                    key: key.clone(),
+                                    hash: hash.clone(),
+                                    me,
+                                }],
+                                Vec::new(),
+                            )
+                        } else {
+                            (
+                                Vec::new(),
+                                vec![format!(
+                                    "the store's folder lacks the private key of the machine \
+                                     whose key is {key}: {} is the private key of {}",
+                                    private.display(),
+                                    me.key
+                                )],
+                            )
+                        }
+                    },
+                    |e| {
+                        (
+                            Vec::new(),
+                            vec![format!(
+                                "the store's folder lacks the private key of the machine whose \
+                                 key is {key}: {e}"
+                            )],
+                        )
+                    },
+                ),
+                ([_], _) => (
+                    Vec::new(),
+                    vec![format!(
+                        "the store's folder lacks the private key of the machine whose key is \
+                         {key}: {unkeyed}"
+                    )],
+                ),
+                (_, _) => (
+                    Vec::new(),
+                    vec![format!(
+                        "the store's folder lacks the program of the machine whose key is \
+                         {key}: {unread}"
+                    )],
+                ),
+            }
+        })
+        .collect();
+    let lacks: Vec<String> = loaded
+        .iter()
+        .flat_map(|(_, lacks)| lacks.clone())
+        .collect();
+    match lacks.as_slice() {
+        [] => ready(
+            loaded
+                .into_iter()
+                .flat_map(|(machines, _)| machines)
+                .collect(),
+        ),
+        _ => lacking(format!(
+            "{}. Add a machine's program and make its pair with `praxis view machine <program>`",
+            lacks.join(". ")
+        )),
     }
 }
 
-fn kept(dir: &Path, hash: &str) -> Result<(String, PathBuf), String> {
-    let file = dir.join(MACHINES).join(hash);
-    if file.is_file() {
-        Ok((hash.to_owned(), file))
-    } else {
-        Err(format!(
-            "{}: no such file. Name the machine once by its file, as in `praxis view \
-             assign <file>`, and praxis keeps its bytes there",
-            file.display()
-        ))
-    }
-}
-
-pub fn identified(dir: &Path, text: &str, start: &Path) -> Result<String, String> {
-    match hashed(text) {
-        Some(hash) => Ok(hash),
-        None => std::fs::read(start.join(text))
-            .map_err(|e| {
-                format!(
-                    "{}: {e}. Name a machine by its file or by the 64 digits of its hash",
-                    start.join(text).display()
-                )
-            })
-            .and_then(|bytes| keep(dir, &bytes))
-            .map(|(hash, _)| hash),
-    }
-}
-
-pub fn machine(dir: &Path, text: &str, start: &Path) -> Result<(String, PathBuf), String> {
-    identified(dir, text, start).and_then(|hash| kept(dir, &hash))
-}
-
-pub fn assigned(dir: &Path, choices: &Trusted) -> Result<Vec<(String, PathBuf)>, String> {
-    choices
+fn assignable<R>(
+    choices: Trusted,
+    sound: impl FnOnce(Trusted) -> R,
+    lacking: impl FnOnce(String) -> R,
+) -> R {
+    let lacks: Vec<String> = choices
         .assigned
         .iter()
-        .map(|hash| kept(dir, hash))
-        .collect()
+        .filter(|key| !choices.machines.contains_key(*key))
+        .cloned()
+        .collect();
+    match lacks.as_slice() {
+        [] => sound(choices),
+        [key, ..] => lacking(format!(
+            "`assign {key}` names a key with no `machine` line. Add the machine with `praxis \
+             view machine <program>`, and assign the key that its `machine` line gives"
+        )),
+    }
 }
 
 pub fn waits(read: &View, id: &str) -> Vec<String> {
@@ -740,33 +724,24 @@ pub fn waits(read: &View, id: &str) -> Vec<String> {
         let signs: Vec<String> = read
             .actions
             .iter()
-            .filter_map(|action| match &action.r#type {
-                Type::Sign {
-                    claim,
-                    machine,
-                    exit,
-                } if claim == id => match (
-                    exit,
-                    read.machines.contains(machine),
-                    read.keys.contains(&action.key),
-                ) {
-                    (Exit::NotProved, true, true) => {
-                        Some(format!("the machine {} did not prove {this}", abbrev(machine)))
+            .filter_map(|action| match (&action.claim, &action.key, action.exit) {
+                (claim, key, exit) if claim == id => match (exit, read.keys.contains(key)) {
+                    (Exit::NotProved, true) => {
+                        Some(format!("the key {} did not prove {this}", abbrev(key)))
                     }
-                    (Exit::Declined, true, true) => Some(format!(
-                        "the machine {} declined {this}: it does not check a claim of this form",
-                        abbrev(machine)
+                    (Exit::Declined, true) => Some(format!(
+                        "the key {} declined {this}: its machine does not check a claim of \
+                         this form",
+                        abbrev(key)
                     )),
-                    (Exit::Proved, true, true) | (Exit::NotProved | Exit::Declined, _, _) => None,
-                    (Exit::Proved, trusts, _) => Some(format!(
-                        "the machine {} proved {this} under the key {}, and this named view \
-                         does not trust the {}",
-                        abbrev(machine),
-                        abbrev(&action.key),
-                        if trusts { "key" } else { "machine" }
+                    (Exit::Proved, true) | (Exit::NotProved | Exit::Declined, false) => None,
+                    (Exit::Proved, false) => Some(format!(
+                        "the key {} signed exit 0 on {this}, and this named view does not \
+                         trust the key",
+                        abbrev(key)
                     )),
                 },
-                Type::Sign { .. } | Type::Claim { .. } => None,
+                _ => None,
             })
             .collect();
         let derived: Vec<String> = read
@@ -827,47 +802,41 @@ fn naming(rest: &str) -> (&str, Option<&str>) {
     })
 }
 
-fn renamed(
-    names: &BTreeMap<String, String>,
-    id: &str,
-    name: Option<&str>,
-) -> BTreeMap<String, String> {
-    names
-        .iter()
-        .map(|(held, called)| (held.clone(), called.clone()))
-        .chain(name.map(|given| (id.to_owned(), given.to_owned())))
-        .collect()
-}
-
-pub fn trusted(dir: &Path, view: &str, me: &Result<Person, String>) -> Result<Trusted, String> {
+pub fn trusted(dir: &Path, view: &str) -> Result<Trusted, String> {
     let file = view_file(dir, view)?;
-    match std::fs::read_to_string(&file) {
-        Err(e) if e.kind() == ErrorKind::NotFound => me
-            .as_ref()
-            .map(|me| Trusted {
-                machines: BTreeSet::from([me.key.clone()]),
-                keys: BTreeSet::from([me.key.clone()]),
-                ..Trusted::default()
-            })
-            .map_err(Clone::clone),
+    let parsed = match std::fs::read_to_string(&file) {
+        Err(e) if e.kind() == ErrorKind::NotFound => Ok(Trusted::default()),
         read => read
             .map_err(|e| format!("{}: {e}", file.display()))
             .and_then(|text| {
                 text.lines().try_fold(Trusted::default(), |trusted, line| {
                     match line.split_once(' ') {
-                        Some(("machine", rest)) => {
-                            let (hash, name) = naming(rest);
-                            Ok(Trusted {
-                                machines: &trusted.machines | &BTreeSet::from([hash.to_owned()]),
-                                names: renamed(&trusted.names, hash, name),
+                        Some(("machine", rest)) => match naming(rest) {
+                            (key, Some(hash)) => Ok(Trusted {
+                                machines: trusted
+                                    .machines
+                                    .iter()
+                                    .map(|(held, of)| (held.clone(), of.clone()))
+                                    .chain([(key.to_owned(), hash.to_owned())])
+                                    .collect(),
                                 ..trusted
-                            })
-                        }
-                        Some(("key", rest)) => {
+                            }),
+                            (_, None) => Err(format!(
+                                "{}: {line:?} gives a machine's key and no hash of its \
+                                 program: write `machine <key> <hash>`",
+                                file.display()
+                            )),
+                        },
+                        Some(("trust", rest)) => {
                             let (id, name) = naming(rest);
                             Ok(Trusted {
                                 keys: &trusted.keys | &BTreeSet::from([id.to_owned()]),
-                                names: renamed(&trusted.names, id, name),
+                                names: trusted
+                                    .names
+                                    .iter()
+                                    .map(|(held, called)| (held.clone(), called.clone()))
+                                    .chain(name.map(|given| (id.to_owned(), given.to_owned())))
+                                    .collect(),
                                 ..trusted
                             })
                         }
@@ -879,35 +848,43 @@ pub fn trusted(dir: &Path, view: &str, me: &Result<Person, String>) -> Result<Tr
                             goals: &trusted.goals | &BTreeSet::from([id.to_owned()]),
                             ..trusted
                         }),
-                        Some(("assign", hash)) => Ok(Trusted {
-                            assigned: &trusted.assigned | &BTreeSet::from([hash.to_owned()]),
+                        Some(("assign", key)) => Ok(Trusted {
+                            assigned: &trusted.assigned | &BTreeSet::from([key.to_owned()]),
                             ..trusted
                         }),
                         _ => Err(format!(
-                            "{}: {line:?} is none of `machine <hash> [<name>]`, \
-                             `key <id> [<name>]`, `aside <id>`, `goal <id>`, and `assign <hash>`",
+                            "{}: {line:?} is none of `trust <key> [<name>]`, `aside <id>`, \
+                             `goal <id>`, `assign <key>`, and `machine <key> <hash>`",
                             file.display()
                         )),
                     }
                 })
             }),
+    };
+    match parsed {
+        Ok(read) => assignable(read, Ok, |e| Err(format!("{}: {e}", file.display()))),
+        Err(e) => Err(e),
     }
 }
 
 pub fn trust(dir: &Path, view: &str, trusted: &Trusted) -> Result<(), String> {
     let file = view_file(dir, view)?;
-    file.parent()
-        .map_or(Ok(()), std::fs::create_dir_all)
-        .and_then(|()| {
-            std::fs::write(
-                &file,
-                lines(trusted)
-                    .iter()
-                    .map(|line| format!("{line}\n"))
-                    .collect::<String>(),
-            )
-        })
-        .map_err(|e| format!("{}: {e}", file.display()))
+    match assignable(trusted.clone(), Ok, Err) {
+        Ok(sound) => file
+            .parent()
+            .map_or(Ok(()), std::fs::create_dir_all)
+            .and_then(|()| {
+                std::fs::write(
+                    &file,
+                    lines(&sound)
+                        .iter()
+                        .map(|line| format!("{line}\n"))
+                        .collect::<String>(),
+                )
+            })
+            .map_err(|e| format!("{}: {e}", file.display())),
+        Err(e) => Err(e),
+    }
 }
 
 pub fn named_views(dir: &Path) -> Vec<String> {

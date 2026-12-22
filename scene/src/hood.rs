@@ -1,8 +1,8 @@
 use crate::camera::Camera;
 use crate::draw::{Item, item, real};
 use crate::views::Context;
-use crate::world::{Kind, glyph};
-use praxis_log::{Exit, Type, provenance};
+use crate::world::glyph;
+use praxis_log::{Exit, provenance};
 use std::collections::{BTreeMap, BTreeSet};
 
 const WIDE: f64 = 260.0;
@@ -102,9 +102,7 @@ pub fn draw(context: &Context<'_>) -> Result<Item, String> {
             .max()
             .map_or(0.0, |rows| real(rows.saturating_sub(1)) * DOWN + HIGH),
     ];
-    let now = read.view.actions.last().map(|action| match &action.r#type {
-        Type::Claim { claim } | Type::Sign { claim, .. } => claim,
-    });
+    let now = read.view.actions.last().map(|action| &action.claim);
     let focus = (context.id)(&context.state.focus);
     let held = provenance(&read.view, &read.accepted, &focus);
     let path: BTreeSet<&String> = held
@@ -159,46 +157,30 @@ pub fn draw(context: &Context<'_>) -> Result<Item, String> {
         read.view
             .actions
             .iter()
-            .filter_map(|action| match &action.r#type {
-                Type::Sign {
-                    claim,
-                    machine,
-                    exit,
-                } if claim == id => {
-                    let counts = read.view.machines.contains(machine)
-                        && read.view.keys.contains(&action.key);
-                    let (class, mark, verb) = match exit {
-                        Exit::Proved => ("proved", "✓", "proved it"),
-                        Exit::NotProved => ("not-proved", "✗", "did not prove it"),
-                        Exit::Declined => ("declined", "–", "declined it"),
-                    };
-                    let (by, under) = (
-                        (context.named)(Kind::Machine, machine),
-                        (context.named)(Kind::Key, &action.key),
-                    );
-                    Some(
-                        item(
-                            "span",
-                            &format!("sign {class}{}", if counts { "" } else { " foreign" }),
-                        )
-                        .text(&format!(
-                            "{mark} {by} {machine:.8} · {under} {:.8}",
-                            action.key
-                        ))
-                        .title(&format!(
-                            "sign of exit {} by the machine {machine} under the key {}; {by} \
-                             {verb}, signed by {under}{}",
-                            exit.code(),
-                            action.key,
-                            if counts {
-                                ""
-                            } else {
-                                "; it does not count in this view"
-                            }
-                        )),
-                    )
-                }
-                Type::Sign { .. } | Type::Claim { .. } => None,
+            .filter(|action| action.claim == *id)
+            .map(|action| {
+                let counts = read.view.keys.contains(&action.key);
+                let (class, mark, verb) = match action.exit {
+                    Exit::Proved => ("proved", "✓", "proved it"),
+                    Exit::NotProved => ("not-proved", "✗", "did not prove it"),
+                    Exit::Declined => ("declined", "–", "declined it"),
+                };
+                let by = (context.named)(&action.key);
+                item(
+                    "span",
+                    &format!("sign {class}{}", if counts { "" } else { " foreign" }),
+                )
+                .text(&format!("{mark} {by} {:.8}", action.key))
+                .title(&format!(
+                    "sign of exit {} under the key {}; {by} {verb}{}",
+                    action.exit.code(),
+                    action.key,
+                    if counts {
+                        ""
+                    } else {
+                        "; it does not count in this view"
+                    }
+                ))
             })
             .collect()
     };

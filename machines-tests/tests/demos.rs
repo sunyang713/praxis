@@ -11,13 +11,7 @@ fn scratch(name: &str) -> Scratch {
     let home = target.join("tmp").join(name);
     home.exists()
         .then(|| std::fs::remove_dir_all(&home).unwrap());
-    std::fs::create_dir_all(home.join(".ssh")).unwrap();
-    let made = Command::new("ssh-keygen")
-        .args(["-q", "-t", "ed25519", "-N", "", "-C", "", "-f"])
-        .arg(home.join(".ssh").join("id_ed25519"))
-        .status()
-        .unwrap();
-    assert!(made.success(), "ssh-keygen: {made}");
+    std::fs::create_dir_all(&home).unwrap();
     Scratch {
         home,
         release: target.join("release"),

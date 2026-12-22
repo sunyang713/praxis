@@ -15,6 +15,10 @@ fn main() -> ExitCode {
         eprintln!("praxis help --machines: {e}");
         ExitCode::FAILURE
     };
+    let disk = |file: &std::path::Path| match std::fs::read(file) {
+        Ok(bytes) => (vec![bytes], String::new()),
+        Err(e) => (Vec::new(), format!("{}: {e}", file.display())),
+    };
     match args.iter().map(String::as_str).collect::<Vec<_>>().as_slice() {
         ["help" | "--help" | "-h"] | ["view" | "key", "--help" | "-h", ..] => {
             print!("{}", manual::usage());
@@ -62,13 +66,88 @@ fn main() -> ExitCode {
         [
             verb @ ("init" | "claim" | "query" | "work" | "diff" | "context" | "sign"),
             ..,
-        ] => cli::main(verb, &rest),
-        ["tui", ..] => tui::main(&rest),
-        ["mcp", ..] => mcp::main(&rest),
+        ] => cli::main(verb, &rest, &disk),
+        ["tui", ..] => tui::main(&rest, &disk),
+        ["mcp", ..] => mcp::main(&rest, &disk),
         ["wui", ..] => praxis::wui::main(&rest),
-        ["view", word @ ("trust" | "aside" | "goal" | "assign"), ..] => cli::main(
+        [
+            "view",
+            word @ ("trust" | "aside" | "goal" | "assign" | "machine"),
+            given @ ..,
+        ] => cli::main(
             &format!("view {word}"),
-            &rest.iter().skip(1).cloned().collect::<Vec<_>>(),
+            &match (*word, given) {
+                ("machine", [options @ .., program]) => {
+                    let start = std::env::current_dir().unwrap();
+                    let home = std::path::PathBuf::from(std::env::var_os("HOME").unwrap());
+                    let folder = options
+                        .chunks(2)
+                        .fold(
+                            praxis_core::discover(&start, &home).to_owned(),
+                            |place, pair| match pair {
+                                ["--store", dir] => start.join(dir),
+                                _ => place,
+                            },
+                        )
+                        .join(".praxis");
+                    let bytes = match std::fs::read(start.join(program)) {
+                        Ok(bytes) => bytes,
+                        Err(e) => panic!("{}: {e}", start.join(program).display()),
+                    };
+                    let hash = praxis_core::hash(&bytes);
+                    let kept = folder.join("machines").join(&hash);
+                    let private = folder.join("keys").join(&hash);
+                    match kept.is_file() {
+                        true => {}
+                        false => {
+                            std::fs::create_dir_all(folder.join("machines")).unwrap();
+                            (&std::fs::OpenOptions::new()
+                                .write(true)
+                                .create_new(true)
+                                .mode(0o555)
+                                .open(&kept)
+                                .unwrap())
+                                .write_all(&bytes)
+                                .unwrap();
+                        }
+                    }
+                    match private.is_file() {
+                        true => {}
+                        false => {
+                            std::fs::create_dir_all(folder.join("keys")).unwrap();
+                            (&std::fs::OpenOptions::new()
+                                .write(true)
+                                .create_new(true)
+                                .mode(0o600)
+                                .open(&private)
+                                .unwrap())
+                                .write_all(
+                                    &fips205::slh_dsa_sha2_128s::try_keygen()
+                                        .unwrap()
+                                        .1
+                                        .into_bytes(),
+                                )
+                                .unwrap();
+                        }
+                    }
+                    options
+                        .iter()
+                        .map(|option| (*option).to_owned())
+                        .chain([
+                            praxis_core::hex(
+                                &std::fs::read(&private)
+                                    .unwrap()
+                                    .into_iter()
+                                    .skip(32)
+                                    .collect::<Vec<u8>>(),
+                            ),
+                            hash,
+                        ])
+                        .collect::<Vec<String>>()
+                }
+                _ => rest.iter().skip(1).cloned().collect::<Vec<_>>(),
+            },
+            &disk,
         ),
         ["key", form @ .., name] => {
             let start = std::env::current_dir().unwrap();

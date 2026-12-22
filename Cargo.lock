@@ -2326,9 +2326,9 @@ dependencies = [
 name = "praxis-core"
 version = "0.0.0"
 dependencies = [
+ "fips205",
  "praxis-log",
  "rusqlite",
- "ssh-key",
 ]
 
 [[package]]

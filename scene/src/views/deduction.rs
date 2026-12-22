@@ -1,7 +1,7 @@
 use crate::draw::{Item, item, real};
 use crate::views::{Applies, Context, Relations, Surface};
-use crate::world::{Kind, Mark};
-use praxis_log::{Type, View, provenance};
+use crate::world::Mark;
+use praxis_log::{View, provenance};
 use std::collections::{BTreeMap, BTreeSet};
 
 pub const VIEW: Surface = Surface {
@@ -271,9 +271,7 @@ fn statement<'a>(end: &'a View, id: &'a String) -> &'a String {
 fn subject<'a>(context: &Context<'a>) -> Option<Subject<'a>> {
     let (end, read) = (&context.end.view, &context.read.view);
     let focus = (context.id)(&context.state.focus);
-    let now = read.actions.last().map(|action| match &action.r#type {
-        Type::Claim { claim } | Type::Sign { claim, .. } => claim.clone(),
-    });
+    let now = read.actions.last().map(|action| action.claim.clone());
     let (chosen, role) = end
         .claims
         .get_key_value(&focus)
@@ -378,11 +376,8 @@ fn draw(context: &Context<'_>) -> Result<Item, String> {
         BTreeSet::new()
     };
     let now = read.view.actions.last().and_then(|action| {
-        let claim = match &action.r#type {
-            Type::Claim { claim } | Type::Sign { claim, .. } => claim,
-        };
         end.claims
-            .get_key_value(claim)
+            .get_key_value(&action.claim)
             .map(|(id, _)| statement(end, id))
     });
     let current = now.and_then(|id| board.spot.get(id).copied());
@@ -427,7 +422,7 @@ fn draw(context: &Context<'_>) -> Result<Item, String> {
             .accept
             .iter()
             .filter(|(claim, _)| claim == id)
-            .map(|(_, machine)| (context.named)(Kind::Machine, machine))
+            .map(|(_, machine)| (context.named)(machine))
             .collect();
         let how = match (states.contains(&"derived"), proved.is_empty()) {
             (true, _) => format!(
@@ -786,7 +781,7 @@ fn draw(context: &Context<'_>) -> Result<Item, String> {
                     .accept
                     .iter()
                     .filter(|(proved, _)| proved == claim)
-                    .map(|(_, machine)| (context.named)(Kind::Machine, machine))
+                    .map(|(_, machine)| (context.named)(machine))
                     .collect();
                 let said = [
                     (

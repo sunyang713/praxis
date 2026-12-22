@@ -1,7 +1,7 @@
 use crate::draw::{Item, item, real};
 use crate::views::{Applies, Context, Relations, Surface};
-use crate::world::{Kind, Mark, glyph};
-use praxis_log::{Action, Exit, Log, Type, View, provenance};
+use crate::world::{Mark, glyph};
+use praxis_log::{Action, Exit, Log, View, provenance};
 use std::collections::{BTreeMap, BTreeSet};
 use std::f64::consts::{FRAC_PI_2, TAU};
 
@@ -90,7 +90,6 @@ enum Footing {
 struct Signed<'a> {
     claim: &'a String,
     key: &'a String,
-    machine: &'a String,
     exit: Exit,
 }
 
@@ -131,18 +130,10 @@ fn shape(view: &View, id: &str) -> Option<Shape> {
 fn signed(actions: &[Action]) -> Vec<Signed<'_>> {
     actions
         .iter()
-        .filter_map(|action| match &action.r#type {
-            Type::Sign {
-                claim,
-                machine,
-                exit,
-            } => Some(Signed {
-                claim,
-                key: &action.key,
-                machine,
-                exit: *exit,
-            }),
-            Type::Claim { .. } => None,
+        .map(|action| Signed {
+            claim: &action.claim,
+            key: &action.key,
+            exit: action.exit,
         })
         .collect()
 }
@@ -227,10 +218,6 @@ fn grounds(whole: &View, schools: &[&String]) -> Vec<BTreeSet<String>> {
         claims: whole.claims.clone(),
         numbers: whole.numbers.clone(),
     };
-    let machines: BTreeSet<String> = signed(&whole.actions)
-        .into_iter()
-        .map(|sign| sign.machine.clone())
-        .collect();
     let others: BTreeSet<String> = whole
         .actions
         .iter()
@@ -248,7 +235,7 @@ fn grounds(whole: &View, schools: &[&String]) -> Vec<BTreeSet<String>> {
                 .chain([school.to_string()])
                 .collect();
             praxis_log::accepted(
-                &praxis_log::seen(&log, log.actions.clone(), &machines, &keys, &BTreeSet::new()),
+                &praxis_log::seen(&log, log.actions.clone(), &keys, &BTreeSet::new()),
                 &every,
             )
         })
@@ -511,11 +498,9 @@ fn draw(context: &Context<'_>) -> Result<Item, String> {
     let held = |id: &str| read.accepted.contains(id);
     let aside = |id: &str| read.view.aside.contains(id);
     let trusted = |key: &str| read.view.keys.contains(key);
-    let counts = |sign: &Signed<'_>| {
-        read.view.keys.contains(sign.key) && read.view.machines.contains(sign.machine)
-    };
+    let counts = |sign: &Signed<'_>| read.view.keys.contains(sign.key);
     let always = |_: &Signed<'_>| true;
-    let named = |key: &str| (context.named)(Kind::Key, key);
+    let named = |key: &str| (context.named)(key);
     let quoted = |id: &str| format!("“{}”", (context.reading)(id));
     let names = |keys: &[&String]| {
         listed(
@@ -536,22 +521,13 @@ fn draw(context: &Context<'_>) -> Result<Item, String> {
                 .filter(|sign| {
                     sign.claim.as_str() == claim && sign.exit == Exit::Proved && counts(sign)
                 })
-                .map(|sign| {
-                    format!(
-                        "{} proved it, and {} signed",
-                        (context.named)(Kind::Machine, sign.machine),
-                        named(sign.key)
-                    )
-                })
+                .map(|sign| format!("{} proved it", named(sign.key)))
                 .collect::<Vec<String>>(),
         )
     };
     let focus = (context.id)(&context.state.focus);
     let current: Option<&String> = read.view.actions.last().and_then(|action| {
-        let claim = match &action.r#type {
-            Type::Claim { claim } | Type::Sign { claim, .. } => claim,
-        };
-        whole.claims.get_key_value(claim).map(|(id, _)| id)
+        whole.claims.get_key_value(&action.claim).map(|(id, _)| id)
     });
     let subject: Option<&String> = whole
         .claims

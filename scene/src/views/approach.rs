@@ -1,8 +1,8 @@
 use crate::draw::{Item, item, real};
 use crate::state::Order;
 use crate::views::{Applies, Context, Relations, Surface};
-use crate::world::{Kind, Mark};
-use praxis_log::{Action, Exit, Term, Type, View, provenance, query};
+use crate::world::Mark;
+use praxis_log::{Action, Exit, Term, View, provenance, query};
 use std::cmp::Reverse;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -399,9 +399,7 @@ fn rise<'a>(
 }
 
 fn claimed(action: &Action) -> &String {
-    match &action.r#type {
-        Type::Claim { claim } | Type::Sign { claim, .. } => claim,
-    }
+    &action.claim
 }
 
 fn sequence(whole: &View, order: Order) -> Result<Vec<&String>, String> {
@@ -703,43 +701,17 @@ fn draw(context: &Context<'_>) -> Result<Item, String> {
         read.view
             .actions
             .iter()
-            .filter_map(|action| match &action.r#type {
-                Type::Sign {
-                    claim,
-                    machine,
-                    exit,
-                } if claim == id
-                    && *exit == wanted
-                    && read.view.machines.contains(machine)
-                    && read.view.keys.contains(&action.key) =>
-                {
-                    Some((
-                        (context.named)(Kind::Machine, machine),
-                        (context.named)(Kind::Key, &action.key),
-                    ))
-                }
-                Type::Sign { .. } | Type::Claim { .. } => None,
+            .filter(|action| {
+                action.claim == *id
+                    && action.exit == wanted
+                    && read.view.keys.contains(&action.key)
             })
-            .collect::<BTreeSet<(String, String)>>()
+            .map(|action| (context.named)(&action.key))
+            .collect::<BTreeSet<String>>()
     };
-    let machines = |pairs: &BTreeSet<(String, String)>| {
-        listed(
-            &pairs
-                .iter()
-                .map(|(machine, _)| machine.clone())
-                .collect::<BTreeSet<String>>()
-                .into_iter()
-                .collect::<Vec<String>>(),
-        )
-    };
-    let vouched = |pairs: &BTreeSet<(String, String)>| {
-        listed(
-            &pairs
-                .iter()
-                .map(|(machine, key)| format!("{machine}, signed by {key}"))
-                .collect::<Vec<String>>(),
-        )
-    };
+    let machines =
+        |names: &BTreeSet<String>| listed(&names.iter().cloned().collect::<Vec<String>>());
+    let vouched = machines;
     let refusers = |id: &String| {
         machines(
             &std::iter::once(id)
@@ -752,7 +724,7 @@ fn draw(context: &Context<'_>) -> Result<Item, String> {
                         .filter(|step| live(step)),
                 )
                 .flat_map(|claim| signed(claim, Exit::NotProved))
-                .collect::<BTreeSet<(String, String)>>(),
+                .collect::<BTreeSet<String>>(),
         )
     };
     let clashes: Vec<&String> = plan
@@ -878,15 +850,7 @@ fn draw(context: &Context<'_>) -> Result<Item, String> {
         .whole
         .actions
         .iter()
-        .filter(|action| {
-            matches!(
-                action.r#type,
-                Type::Sign {
-                    exit: Exit::NotProved,
-                    ..
-                }
-            )
-        })
+        .filter(|action| action.exit == Exit::NotProved)
         .map(claimed)
         .collect::<BTreeSet<&String>>()
         .len();

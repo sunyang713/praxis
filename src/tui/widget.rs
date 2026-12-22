@@ -2,7 +2,7 @@ use super::{
     CLAIMS, Drawn, FIELDS, KEYS, Mode, Pane, Purpose, RENDERINGS, Shift, State, Time, active,
     screen, shapes, side,
 };
-use praxis_core::{Action, Relation, Set, Term, Type, View, query};
+use praxis_core::{Action, Relation, Set, Term, View, query};
 use ratatui::buffer::Buffer;
 use ratatui::crossterm::event::KeyCode;
 use ratatui::layout::{Constraint, Layout, Margin, Rect};
@@ -60,7 +60,7 @@ fn words(state: &State, member: &str) -> (&'static str, Color, &'static str) {
         )
     } else {
         (
-            if view.machines.contains(member) {
+            if view.keys.contains(member) {
                 "trusted"
             } else {
                 ""
@@ -604,29 +604,23 @@ pub(crate) fn detail(state: &State, member: &str) -> Vec<Detail> {
         view.actions
             .iter()
             .rev()
-            .filter_map(|action| match &action.r#type {
-                Type::Sign {
-                    claim: on,
-                    machine,
-                    exit,
-                } if on == member || machine == member => Some(refer(
+            .filter_map(|action| match (&action.claim, &action.key, action.exit) {
+                (on, machine, exit) if on == member || machine == member => Some(refer(
                     if on == member { machine } else { on },
                     vec![Span::styled(
                         format!("key {} ", crate::abbrev(&action.key)),
                         INK,
                     )],
                     vec![
-                        Span::styled(format!(" {:<10}", ended(*exit)), outcome(*exit)),
-                        Span::raw(
-                            if view.machines.contains(machine) && view.keys.contains(&action.key) {
-                                " counts"
-                            } else {
-                                ""
-                            },
-                        ),
+                        Span::styled(format!(" {:<10}", ended(exit)), outcome(exit)),
+                        Span::raw(if view.keys.contains(&action.key) {
+                            " counts"
+                        } else {
+                            ""
+                        }),
                     ],
                 )),
-                Type::Claim { .. } | Type::Sign { .. } => None,
+                _ => None,
             })
             .collect(),
     ))
@@ -637,13 +631,13 @@ pub(crate) fn detail(state: &State, member: &str) -> Vec<Detail> {
                 let held = praxis_core::provenance(view, &accepted, member);
                 field(
                     "accepted by".to_owned(),
-                    held.keys
+                    held.accepts
                         .iter()
-                        .map(|(on, machine, key)| {
+                        .map(|(on, key)| {
                             refer(
                                 on,
                                 vec![Span::styled(format!("key {} ", crate::abbrev(key)), INK)],
-                                vec![Span::raw(format!(" by {}", crate::abbrev(machine)))],
+                                Vec::new(),
                             )
                         })
                         .collect(),
@@ -692,25 +686,22 @@ pub(crate) fn detail(state: &State, member: &str) -> Vec<Detail> {
         "history".to_owned(),
         view.actions
             .iter()
-            .filter(|action| match &action.r#type {
-                Type::Claim { claim: made } => {
-                    made == member
-                        || view.claims.get(made).is_some_and(|entry| {
-                            entry.premises.contains(member)
-                                || entry.conclusion.as_deref() == Some(member)
-                        })
-                }
-                Type::Sign {
-                    claim: on, machine, ..
-                } => on == member || machine == member,
+            .filter(|action| {
+                let (made, machine) = (&action.claim, &action.key);
+                made == member
+                    || machine == member
+                    || view.claims.get(made).is_some_and(|entry| {
+                        entry.premises.contains(member)
+                            || entry.conclusion.as_deref() == Some(member)
+                    })
             })
             .map(|action| Detail {
                 label: String::new(),
                 trail: Vec::new(),
-                lead: vec![
-                    Span::styled(format!("{} ", crate::abbrev(&action.id)), INK),
-                    Span::raw(format!("{:<9}", action.r#type.word())),
-                ],
+                lead: vec![Span::styled(
+                    format!("{} ", crate::abbrev(&action.id)),
+                    INK,
+                )],
                 line: change(state, action),
                 content: Content::Action,
             })
@@ -733,22 +724,12 @@ pub(crate) fn stop(rows: &[Detail], row: usize) -> Option<usize> {
 }
 
 fn change(state: &State, action: &Action) -> Vec<Span<'static>> {
-    match &action.r#type {
-        Type::Claim { claim } => [label(state, claim), Span::raw(" ")]
-            .into_iter()
-            .chain(tail(state, claim, (&BTreeSet::new(), &BTreeSet::new())))
-            .collect(),
-        Type::Sign {
-            claim,
-            machine,
-            exit,
-        } => vec![
-            label(state, claim),
-            Span::raw(" "),
-            label(state, machine),
-            Span::styled(format!(" {}", ended(*exit)), outcome(*exit)),
-        ],
-    }
+    vec![
+        label(state, &action.claim),
+        Span::raw(" "),
+        label(state, &action.key),
+        Span::styled(format!(" {}", ended(action.exit)), outcome(action.exit)),
+    ]
 }
 
 fn cell(at: usize) -> u16 {
@@ -1091,9 +1072,7 @@ impl Widget for &State {
                 .find(|entry| Time::At(entry.id.clone()) == self.time)
                 .into_iter()
                 .flat_map(|entry| {
-                    [Span::raw(format!(" {} ", entry.r#type.word()))]
-                        .into_iter()
-                        .chain(change(self, entry))
+                    [Span::raw(" ")].into_iter().chain(change(self, entry))
                 }),
         )
         .chain([Span::raw("  ")])

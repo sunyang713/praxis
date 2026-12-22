@@ -1,4 +1,4 @@
-use crate::cas::hash;
+use crate::cas::{hash, hex};
 use std::collections::BTreeSet;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -92,134 +92,105 @@ impl Exit {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Type {
-    Claim {
-        claim: String,
-    },
-    Sign {
-        claim: String,
-        machine: String,
-        exit: Exit,
-    },
+const BYTES: [(Exit, u8); 3] = [
+    (Exit::Proved, 0x00),
+    (Exit::NotProved, 0x01),
+    (Exit::Declined, 0x4d),
+];
+
+pub fn unhex(digits: &str) -> Vec<u8> {
+    digits
+        .chars()
+        .map(|digit| digit.to_digit(16).unwrap())
+        .collect::<Vec<u32>>()
+        .chunks(2)
+        .map(|pair| u8::try_from(pair.iter().fold(0, |byte, digit| byte * 16 + digit)).unwrap())
+        .collect()
 }
 
-impl Type {
-    pub fn word(&self) -> &'static str {
-        match self {
-            Self::Claim { .. } => "claim",
-            Self::Sign { .. } => "sign",
-        }
-    }
-}
-
-pub fn lines(predecessors: &BTreeSet<String>, r#type: &Type, key: &str) -> String {
-    predecessors
-        .iter()
-        .map(|action| ("predecessor", action.clone()))
-        .chain([("type", r#type.word().to_owned())])
-        .chain(match r#type {
-            Type::Claim { claim } => vec![("claim", claim.clone())],
-            Type::Sign {
-                claim,
-                machine,
-                exit,
-            } => vec![
-                ("claim", claim.clone()),
-                ("machine", machine.clone()),
-                ("exit", exit.code().to_owned()),
-            ],
-        })
-        .chain([("key", key.to_owned())])
-        .map(|(head, value)| format!("{head} {value}\n"))
+pub fn stated(key: &str, claim: &str, exit: Exit, from: &BTreeSet<String>) -> Vec<u8> {
+    [key, claim]
+        .into_iter()
+        .flat_map(unhex)
+        .chain(
+            BYTES
+                .iter()
+                .filter(|(of, _)| *of == exit)
+                .map(|(_, byte)| *byte),
+        )
+        .chain(from.iter().flat_map(|id| unhex(id)))
         .collect()
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Action {
     pub id: String,
-    pub predecessors: BTreeSet<String>,
-    pub r#type: Type,
     pub key: String,
-    pub signature: String,
+    pub claim: String,
+    pub exit: Exit,
+    pub from: BTreeSet<String>,
+    pub signature: Vec<u8>,
 }
 
 impl Action {
     pub fn new(
-        predecessors: BTreeSet<String>,
-        r#type: Type,
         key: String,
-        signature: String,
+        claim: String,
+        exit: Exit,
+        from: BTreeSet<String>,
+        signature: Vec<u8>,
     ) -> Self {
         Self {
-            id: hash(Self::form(&predecessors, &r#type, &key, &signature).as_bytes()),
-            predecessors,
-            r#type,
+            id: hash(&[stated(&key, &claim, exit, &from), signature.clone()].concat()),
             key,
+            claim,
+            exit,
+            from,
             signature,
         }
     }
 
-    pub fn form(
-        predecessors: &BTreeSet<String>,
-        r#type: &Type,
-        key: &str,
-        signature: &str,
-    ) -> String {
-        format!("{}signature {signature}\n", lines(predecessors, r#type, key))
+    pub fn form(&self) -> Vec<u8> {
+        [
+            stated(&self.key, &self.claim, self.exit, &self.from),
+            self.signature.clone(),
+        ]
+        .concat()
     }
 }
 
-impl std::str::FromStr for Action {
-    type Err = crate::Error;
+impl TryFrom<&[u8]> for Action {
+    type Error = crate::Error;
 
-    fn from_str(form: &str) -> crate::Result<Self> {
-        form.lines()
-            .map(|line| line.split_once(' '))
-            .collect::<Option<Vec<(&str, &str)>>>()
-            .and_then(|records| {
-                let (predecessors, rest) = records.split_at(
-                    records
-                        .iter()
-                        .take_while(|line| matches!(line, ("predecessor", _)))
-                        .count(),
-                );
-                match rest {
-                    [
-                        ("type", word),
-                        body @ ..,
-                        ("key", key),
-                        ("signature", signature),
-                    ] => match (*word, body) {
-                        ("claim", [("claim", claim)]) => Some(Type::Claim {
-                            claim: (*claim).to_owned(),
-                        }),
-                        ("sign", [("claim", claim), ("machine", machine), ("exit", code)]) => {
-                            Exit::ALL
-                                .into_iter()
-                                .find(|exit| exit.code() == *code)
-                                .map(|exit| Type::Sign {
-                                    claim: (*claim).to_owned(),
-                                    machine: (*machine).to_owned(),
-                                    exit,
-                                })
-                        }
-                        _ => None,
-                    }
-                    .map(|r#type| {
-                        Self::new(
-                            predecessors
-                                .iter()
-                                .map(|(_, id)| (*id).to_owned())
-                                .collect(),
-                            r#type,
-                            (*key).to_owned(),
-                            (*signature).to_owned(),
-                        )
-                    }),
-                    _ => None,
-                }
+    fn try_from(form: &[u8]) -> crate::Result<Self> {
+        let part = |from: usize, count: usize| -> Vec<u8> {
+            form.iter().skip(from).take(count).copied().collect()
+        };
+        let listed = form.len().saturating_sub(7921);
+        let exits: Vec<Exit> = BYTES
+            .iter()
+            .filter(|(_, byte)| part(64, 1).contains(byte))
+            .map(|(exit, _)| *exit)
+            .collect();
+        let read: Vec<Self> = exits
+            .into_iter()
+            .map(|exit| {
+                Self::new(
+                    hex(&part(0, 32)),
+                    hex(&part(32, 32)),
+                    exit,
+                    part(65, listed).chunks(32).map(hex).collect(),
+                    part(65 + listed, 7856),
+                )
             })
-            .ok_or_else(|| crate::Error::Malformed(form.to_owned()))
+            .filter(|action| action.form() == form)
+            .collect();
+        match read.as_slice() {
+            [action] => Ok(action.clone()),
+            _ => Err(crate::Error::Malformed(format!(
+                "an action of {} bytes",
+                form.len()
+            ))),
+        }
     }
 }

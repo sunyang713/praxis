@@ -1,6 +1,6 @@
 # <picture><source media="(prefers-color-scheme: dark)" srcset="brand/wordmark-dark.svg"><img src="brand/wordmark.svg" alt="Praxis" height="36"></picture>
 
-Praxis is the language of knowledge and work. You write what you know as claims, write which claims imply which, and choose the machines that check them: a script, a test, or a model. Praxis records each check, and each judgement of your own, under your SSH key, and tells you which claims you can rely on, which contradict each other, and which a change has undone.
+Praxis is the language of knowledge and work. You write what you know as claims, write which claims imply which, and choose the machines that check them: a script, a test, or a model. Praxis records each check under the machine's key and each judgement of your own under your key, and tells you which claims you can rely on, which contradict each other, and which a change has undone.
 
 ```mermaid
 flowchart BT
@@ -26,7 +26,7 @@ brew trust sunyang713/praxis
 brew install --HEAD sunyang713/praxis/praxis
 ```
 
-Praxis signs each action that you write with your SSH key, and checks each signature. [Installing](docs/02-install.md) lists the key files that Praxis reads, a build from source, and the other requirements.
+Praxis signs each action that you write with a private key that you name, and checks each signature. [Installing](docs/02-install.md) lists a build from source and the other requirements.
 
 To use Praxis from Claude Code, install Praxis's skills with [`skills`](https://github.com/vercel-labs/skills), an installer of agent skills, and install the plugin, which starts Praxis's MCP server. The skills write claims, run the machines, and read the store, and the starter machines ask a model through Claude Code's `claude` command:
 
@@ -38,21 +38,19 @@ claude plugin install praxis@praxis
 
 ## An example
 
-In an empty folder, write the picnic's three claims and the claim that the first two imply the third, and sign exit 0, your own judgement that a claim is true, on each claim that nothing implies:
+In an empty folder, make a store and a private key named `me`, trust the key that `praxis key` prints, and write the picnic's three claims and the claim that the first two imply the third:
 
 ```sh
 praxis init
-praxis claim "The forecast for Saturday is sun"
-praxis claim "The park permit is approved"
-praxis claim "The picnic is on Saturday"
-praxis claim --premise px-1 --premise px-2 --conclusion px-3
-praxis sign px-1 0
-praxis sign px-2 0
-praxis sign px-4 0
+praxis view trust "$(praxis key me)"
+praxis claim --key me "The forecast for Saturday is sun"
+praxis claim --key me "The park permit is approved"
+praxis claim --key me "The picnic is on Saturday"
+praxis claim --key me --premise px-1 --premise px-2 --conclusion px-3
 praxis query accepted
 ```
 
-Each `praxis sign` records your judgement of its claim under your key, and prints the id of the action that it writes. px-3 is then accepted with no `sign` of its own, because it is derived: px-4 is accepted, and so are both of its premises. `praxis query accepted` prints:
+Each `praxis claim` signs exit 0 on its claim with the private key `me`, and prints the claim's id. Your named view trusts that key, so each claim that you write is accepted in it. `praxis query accepted` prints:
 
 ```text
 px-1 [accepted] The forecast for Saturday is sun
@@ -61,13 +59,11 @@ px-3 [accepted] The picnic is on Saturday
 px-4 [accepted] {px-1, px-2} ⇒ px-3
 ```
 
-Then the park turns out to be closed. Write that, and the NOT of it and the picnic, the claim that the two are not both true, and sign exit 0 on both:
+Then the park turns out to be closed. Write that, and the NOT of it and the picnic, the claim that the two are not both true:
 
 ```sh
-praxis claim "The park is closed on Saturday"
-praxis claim --premise px-3 --premise px-5
-praxis sign px-5 0
-praxis sign px-6 0
+praxis claim --key me "The park is closed on Saturday"
+praxis claim --key me --premise px-3 --premise px-5
 praxis query contradiction
 ```
 
@@ -90,8 +86,8 @@ The design takes a part of each of several fields:
 - **Truth maintenance.** [Doyle's truth maintenance system](https://dspace.mit.edu/handle/1721.1/5733) records the reasons for each belief, so that a program can revise its beliefs when a discovery contradicts them. Praxis records the premises and the proofs of each claim, so when you set a claim aside, each claim derived only through it is no longer accepted in your view.
 - **Cybernetics.** [Conant and Ashby](http://pespmc1.vub.ac.be/books/Conant_Ashby.pdf) showed that every good regulator of a system must be a model of that system, after Wiener's *Cybernetics* (1948). A store is that model: machines report on the world, and agents act where a claim is not accepted, in [two loops](docs/13-four-loops.md), the loop of claiming and the loop of work.
 - **Provenance.** The provenance of a query's answer, why each answer holds, has a general algebraic form for Datalog ([Green, Karvounarakis, and Tannen, "Provenance Semirings"](https://doi.org/10.1145/1265530.1265535)). Praxis computes its instance for the rules of acceptance, so every accepted claim traces back to the proofs under it.
-- **Distributed systems.** Whether a claim is accepted is computed from AND and OR alone, so by the CALM theorem ([Hellerstein and Alvaro](https://arxiv.org/abs/1901.01930)) two agents that read the same actions, trust the same machines and keys, and set aside the same claims accept the same claims, with no coordination between them.
-- **Machine-checked proof.** A checker certifies that a proof is valid and never that a statement says what its author meant ([Pollack, "How to Believe a Machine-Checked Proof"](https://www.brics.dk/RS/97/18/BRICS-RS-97-18.pdf)). So each agent chooses the machines and the keys that it trusts, and two agents can read one log differently.
+- **Distributed systems.** Whether a claim is accepted is computed from AND and OR alone, so by the CALM theorem ([Hellerstein and Alvaro](https://arxiv.org/abs/1901.01930)) two agents that read the same actions, trust the same keys, and set aside the same claims accept the same claims, with no coordination between them.
+- **Machine-checked proof.** A checker certifies that a proof is valid and never that a statement says what its author meant ([Pollack, "How to Believe a Machine-Checked Proof"](https://www.brics.dk/RS/97/18/BRICS-RS-97-18.pdf)). So each agent chooses the keys that it trusts, and two agents can read one log differently.
 
 [The fields Praxis draws on](docs/26-fields.md) lists each field's sources and what Praxis takes from each.
 

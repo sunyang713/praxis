@@ -17,13 +17,7 @@ fn scratch(name: &str, path: &OsString) -> Scratch {
     let home = target.join("tmp").join(name);
     home.exists()
         .then(|| std::fs::remove_dir_all(&home).unwrap());
-    std::fs::create_dir_all(home.join(".ssh")).unwrap();
-    let made = Command::new("ssh-keygen")
-        .args(["-q", "-t", "ed25519", "-N", "", "-C", "", "-f"])
-        .arg(home.join(".ssh").join("id_ed25519"))
-        .status()
-        .unwrap();
-    assert!(made.success(), "ssh-keygen: {made}");
+    std::fs::create_dir_all(&home).unwrap();
     let release = target.join("release");
     Scratch {
         path: std::env::join_paths(
@@ -39,7 +33,6 @@ fn ran(scratch: &Scratch, program: &str, args: &[&str]) -> Output {
     Command::new(scratch.release.join(program))
         .args(args)
         .current_dir(&scratch.home)
-        .env("HOME", &scratch.home)
         .env("PATH", &scratch.path)
         .output()
         .unwrap()
@@ -61,6 +54,7 @@ fn records(stream: &[u8]) -> Vec<(String, Vec<u8>)> {
 fn the_logic_kit_relates_each_smt_lib_statement_by_the_rules_of_its_page() {
     let made = scratch("praxis-logic-kit", &std::env::var_os("PATH").unwrap());
     assert!(ran(&made, "praxis", &["init"]).status.success());
+    assert!(ran(&made, "praxis", &["key", "me"]).status.success());
     [
         "; The deploy has 2 approvals.\n(declare-const approvals Int)\n(assert (= approvals 2))",
         "; A deploy with 2 approvals or more ships.\n(declare-const approvals Int)\n\
@@ -81,7 +75,7 @@ fn the_logic_kit_relates_each_smt_lib_statement_by_the_rules_of_its_page() {
     ]
     .iter()
     .for_each(|statement| {
-        let wrote = ran(&made, "praxis", &["claim", "--", statement]);
+        let wrote = ran(&made, "praxis", &["claim", "--key", "me", "--", statement]);
         assert!(wrote.status.success(), "praxis claim: {wrote:?}");
     });
     let listed = |query: &str| {
@@ -117,17 +111,28 @@ fn an_action_appended_to_a_served_store_reaches_the_stream() {
     let made = scratch("praxis-wui-live", &std::env::var_os("PATH").unwrap());
     assert!(ran(&made, "praxis", &["init"]).status.success());
     assert!(
-        ran(&made, "praxis", &["claim", "Deploys run only on weekdays"])
+        ran(&made, "praxis", &["key", "me"]).status.success()
+            && ran(
+                &made,
+                "praxis",
+                &["claim", "--key", "me", "Deploys run only on weekdays"]
+            )
             .status
             .success()
     );
+    let me: String = std::fs::read(made.home.join(".praxis/keys/me"))
+        .unwrap()
+        .into_iter()
+        .skip(32)
+        .map(|byte| format!("{byte:02x}"))
+        .collect();
     std::fs::create_dir_all(made.home.join(".praxis/views")).unwrap();
     std::fs::write(made.home.join(".praxis/views/trial"), "").unwrap();
     assert!(
         ran(
             &made,
             "praxis",
-            &["view", "trust", "--view", "trial", ".ssh/id_ed25519.pub"]
+            &["view", "trust", "--view", "trial", &me]
         )
         .status
         .success()
@@ -137,7 +142,6 @@ fn an_action_appended_to_a_served_store_reaches_the_stream() {
         let served = Command::new(made.release.join("praxis"))
             .args(["wui", "--store", ".", "--view", "trial"])
             .current_dir(&made.home)
-            .env("HOME", &made.home)
             .env("PATH", &made.path)
             .stdin(Stdio::from(OwnedFd::from(theirs)))
             .spawn()
@@ -174,9 +178,13 @@ fn an_action_appended_to_a_served_store_reaches_the_stream() {
     ));
     let events = BufReader::new(listening);
     assert!(
-        ran(&made, "praxis", &["claim", "Each deploy has two approvals"])
-            .status
-            .success()
+        ran(
+            &made,
+            "praxis",
+            &["claim", "--key", "me", "Each deploy has two approvals"]
+        )
+        .status
+        .success()
     );
     let data = events
         .lines()
@@ -196,7 +204,7 @@ fn an_action_appended_to_a_served_store_reaches_the_stream() {
         .collect();
     assert_eq!(stores, "praxis-wui-live\n", "the served list names the store");
     assert!(
-        view.starts_with("key ") && page.contains("./praxis_islands.js"),
+        view.starts_with("trust ") && page.contains("./praxis_islands.js"),
         "the command serves the view's file and the application's page"
     );
     assert!(

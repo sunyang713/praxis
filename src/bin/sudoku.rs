@@ -7,7 +7,7 @@ use std::path::Path;
 use std::process::ExitCode;
 use std::time::Instant;
 
-const USAGE: &str = "usage: sudoku [--store DIR] [--key FILE] [--view NAME]";
+const USAGE: &str = "usage: sudoku [--store DIR] [--key NAME] [--view NAME]";
 
 const NINE: [u8; 9] = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 
@@ -105,25 +105,20 @@ fn turn(
     home: &Path,
     start: &Path,
     clock: &dyn Fn() -> Instant,
+    disk: praxis::Disk<'_>,
 ) -> Result<Ended, Box<dyn Error>> {
-    let me = given(options, "--key").map_or_else(
-        || praxis::person(home),
-        |file| praxis::from_key(&start.join(file)),
-    );
     let dir = given(options, "--store")
         .map_or_else(|| discover(start, home).to_owned(), |dir| start.join(dir));
-    let trusted = praxis::trusted(
+    let me = praxis::signer(
         &dir,
-        given(options, "--view").unwrap_or(praxis::FIRST_VIEW),
-        &me,
-    )?;
+        given(options, "--key").unwrap_or_default(),
+        disk,
+        Ok,
+        Err,
+    );
+    let trusted = praxis::trusted(&dir, given(options, "--view").unwrap_or(praxis::FIRST_VIEW))?;
     let mut store = open(&dir)?;
-    let read = praxis_kit::relations(praxis::read(
-        &store,
-        &last(&store)?,
-        &trusted,
-        praxis::own(&me),
-    )?);
+    let read = praxis_kit::relations(praxis::read(&store, &last(&store)?, &trusted)?);
     let accepted = read.sets.get("accepted").cloned().unwrap_or_default();
     let goals = numbered(&read, trusted.goals.iter().cloned());
     let waiting: Vec<&String> = goals
@@ -251,13 +246,19 @@ fn turn(
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let options = strategy::options(&args);
+    let disk = |file: &Path| match std::fs::read(file) {
+        Ok(bytes) => (vec![bytes], String::new()),
+        Err(e) => (Vec::new(), format!("{}: {e}", file.display())),
+    };
     let ended = if options.rest.is_empty() {
         std::env::var_os("HOME")
             .ok_or_else(|| Box::<dyn Error>::from("HOME is not set"))
             .and_then(|home| {
                 std::env::current_dir()
                     .map_err(Box::<dyn Error>::from)
-                    .and_then(|start| turn(&options, Path::new(&home), &start, &Instant::now))
+                    .and_then(|start| {
+                        turn(&options, Path::new(&home), &start, &Instant::now, &disk)
+                    })
             })
     } else {
         Err(USAGE.into())

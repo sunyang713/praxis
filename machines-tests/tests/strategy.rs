@@ -13,13 +13,7 @@ fn scratch(name: &str, path: &OsString) -> Scratch {
     let home = target.join("tmp").join(name);
     home.exists()
         .then(|| std::fs::remove_dir_all(&home).unwrap());
-    std::fs::create_dir_all(home.join(".ssh")).unwrap();
-    let made = Command::new("ssh-keygen")
-        .args(["-q", "-t", "ed25519", "-N", "", "-C", "", "-f"])
-        .arg(home.join(".ssh").join("id_ed25519"))
-        .status()
-        .unwrap();
-    assert!(made.success(), "ssh-keygen: {made}");
+    std::fs::create_dir_all(&home).unwrap();
     let release = target.join("release");
     Scratch {
         path: std::env::join_paths(
@@ -35,7 +29,6 @@ fn ran(scratch: &Scratch, program: &str, args: &[&str]) -> (Option<i32>, Vec<Str
     let ran = Command::new(scratch.release.join(program))
         .args(args)
         .current_dir(&scratch.home)
-        .env("HOME", &scratch.home)
         .env("PATH", &scratch.path)
         .output()
         .unwrap();
@@ -69,7 +62,9 @@ fn listed(scratch: &Scratch, args: &[&str]) -> Vec<String> {
 #[test]
 fn a_level_writes_the_claims_that_its_sets_lack_and_its_check_lists_those_sets() {
     let made = scratch("praxis-strategy-level", &std::env::var_os("PATH").unwrap());
-    praxis(&made, &["init"]);
+    [&["init"][..], &["key", "me"]].iter().for_each(|args| {
+        praxis(&made, args);
+    });
     [
         "Deploys run only on weekdays",
         "The payments deploy runs on Saturday",
@@ -77,7 +72,7 @@ fn a_level_writes_the_claims_that_its_sets_lack_and_its_check_lists_those_sets()
     ]
     .iter()
     .for_each(|statement| {
-        praxis(&made, &["claim", statement]);
+        praxis(&made, &["claim", "--key", "me", statement]);
     });
     assert_eq!(
         ran(&made, "level", &["--check", "2"]),
@@ -90,7 +85,7 @@ fn a_level_writes_the_claims_that_its_sets_lack_and_its_check_lists_those_sets()
             ]
         )
     );
-    assert_eq!(ran(&made, "level", &["2"]).0, Some(0));
+    assert_eq!(ran(&made, "level", &["--key", "me", "2"]).0, Some(0));
     assert_eq!(listed(&made, &["(image (converse premise) *)"]).len(), 9);
     assert_eq!(
         ran(&made, "level", &["--check", "2"]),
@@ -109,7 +104,7 @@ fn a_level_writes_the_claims_that_its_sets_lack_and_its_check_lists_those_sets()
         ),
         "one level does not stand in for another"
     );
-    assert_eq!(ran(&made, "level", &["3"]).0, Some(0));
+    assert_eq!(ran(&made, "level", &["--key", "me", "3"]).0, Some(0));
     assert_eq!(
         listed(&made, &["(image (converse premise) *)"]).len(),
         13,

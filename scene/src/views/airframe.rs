@@ -1,7 +1,7 @@
 use crate::draw::{Item, item, real};
 use crate::views::{Applies, Context, Relations, Surface};
-use crate::world::{Kind, Mark, glyph};
-use praxis_log::{Exit, Type, View};
+use crate::world::{Mark, glyph};
+use praxis_log::{Exit, View};
 use std::collections::BTreeSet;
 use std::f64::consts::{FRAC_PI_2, TAU};
 
@@ -585,9 +585,7 @@ fn draw(context: &Context<'_>) -> Result<Item, String> {
     let scale = plane.scale;
     let whole_box = [0.0, 0.0, WIDE, HIGH];
     let focus = (context.id)(&context.state.focus);
-    let current: Option<String> = read.view.actions.last().map(|action| match &action.r#type {
-        Type::Claim { claim } | Type::Sign { claim, .. } => claim.clone(),
-    });
+    let current: Option<String> = read.view.actions.last().map(|action| action.claim.clone());
     let subject: Option<String> = match whole.claims.contains_key(&focus) {
         true => Some(focus.clone()),
         false => current.clone(),
@@ -1078,21 +1076,16 @@ fn draw(context: &Context<'_>) -> Result<Item, String> {
         read.view
             .actions
             .iter()
-            .filter_map(|action| match &action.r#type {
-                Type::Sign {
-                    claim,
-                    machine,
-                    exit,
-                } if claim.as_str() == id => Some(format!(
-                    "{} {} {what}, signed by {}{}",
-                    (context.named)(Kind::Machine, machine),
-                    if *exit == Exit::Proved {
+            .filter_map(|action| match (&action.claim, action.exit) {
+                (claim, exit) if claim.as_str() == id => Some(format!(
+                    "{} {} {what}{}",
+                    (context.named)(&action.key),
+                    if exit == Exit::Proved {
                         "proved"
                     } else {
                         "did not prove"
                     },
-                    (context.named)(Kind::Key, &action.key),
-                    if read.view.machines.contains(machine) && read.view.keys.contains(&action.key) {
+                    if read.view.keys.contains(&action.key) {
                         ""
                     } else {
                         ", which this view does not count"

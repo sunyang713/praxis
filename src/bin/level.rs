@@ -2,7 +2,7 @@ use praxis::strategy::{self, Shape};
 use std::collections::BTreeSet;
 use std::process::ExitCode;
 
-const USAGE: &str = "usage: level [--store DIR] [--key FILE] [--view NAME] [--check] K...";
+const USAGE: &str = "usage: level [--store DIR] [--key NAME] [--view NAME] [--check] K...";
 
 fn sets(claims: &BTreeSet<String>, k: usize) -> Vec<BTreeSet<String>> {
     claims

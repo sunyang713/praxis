@@ -9,7 +9,7 @@ mod view;
 
 pub use cas::{hash, hex};
 pub use context::context;
-pub use entry::{Action, Claim, Exit, Type, encoded, lines};
+pub use entry::{Action, Claim, Exit, encoded, stated, unhex};
 pub use query::{Name, Order, Relation, Set, Term, Unknown, query};
 pub use view::{
     Cause, Provenance, Reason, View, Worse, accepted, diff, owed, provenance, seen, view, worse,
@@ -64,7 +64,7 @@ impl std::error::Error for Error {}
 pub fn last(actions: &[Action]) -> BTreeSet<String> {
     let named: BTreeSet<&String> = actions
         .iter()
-        .flat_map(|action| &action.predecessors)
+        .flat_map(|action| &action.from)
         .collect();
     actions
         .iter()
@@ -96,13 +96,10 @@ pub fn framed(log: &Log) -> Vec<u8> {
     };
     let spans: Vec<(usize, usize)> = log.actions.iter().fold(Vec::new(), |spans, action| {
         let from = spans.last().map_or(0, |(_, upto): &(usize, usize)| *upto);
-        let upto = match &action.r#type {
-            Type::Claim { claim } => numbered
-                .iter()
-                .position(|id| *id == claim)
-                .map_or(from, |at| from.max(at + 1)),
-            Type::Sign { .. } => from,
-        };
+        let upto = numbered
+            .iter()
+            .position(|id| **id == action.claim)
+            .map_or(from, |at| from.max(at + 1));
         spans.into_iter().chain([(from, upto)]).collect()
     });
     let written = spans.last().map_or(0, |(_, upto)| *upto);
@@ -110,20 +107,7 @@ pub fn framed(log: &Log) -> Vec<u8> {
         .iter()
         .zip(&log.actions)
         .flat_map(|((from, upto), action)| {
-            [
-                claims(*from, *upto),
-                record(
-                    "action",
-                    Action::form(
-                        &action.predecessors,
-                        &action.r#type,
-                        &action.key,
-                        &action.signature,
-                    )
-                    .as_bytes(),
-                ),
-            ]
-            .concat()
+            [claims(*from, *upto), record("action", &action.form())].concat()
         })
         .chain(claims(written, numbered.len()))
         .collect()
@@ -163,11 +147,7 @@ pub fn read(stream: &[u8]) -> Result<Log> {
     let actions = records
         .iter()
         .filter(|(head, ..)| *head == "action")
-        .map(|(_, bytes, _)| {
-            std::str::from_utf8(bytes)
-                .map_err(|e| Error::Malformed(e.to_string()))
-                .and_then(str::parse::<Action>)
-        })
+        .map(|(_, bytes, _)| Action::try_from(*bytes))
         .collect::<Result<Vec<Action>>>()?;
     Ok(Log {
         actions,

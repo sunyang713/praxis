@@ -1,6 +1,6 @@
 use praxis::Trusted;
 use praxis::strategy::{self, Options};
-use praxis_core::{Claim, Store, Type, View, discover, hash, last, open};
+use praxis_core::{Claim, Store, View, discover, hash, last, open};
 use praxis_z3::{Answer, Formula, Z3};
 use std::collections::{BTreeMap, BTreeSet};
 use std::error::Error;
@@ -8,7 +8,7 @@ use std::path::Path;
 use std::process::ExitCode;
 use std::time::Instant;
 
-const USAGE: &str = "usage: wardrobe [--store DIR] [--key FILE] [--view NAME]";
+const USAGE: &str = "usage: wardrobe [--store DIR] [--key NAME] [--view NAME]";
 
 #[derive(Clone, Copy)]
 struct Slot {
@@ -210,7 +210,7 @@ fn dropped(read: &View) -> (BTreeSet<String>, BTreeSet<u32>) {
 }
 
 fn viewed(store: &Store, at: &BTreeSet<String>, trusted: &Trusted) -> Result<View, Box<dyn Error>> {
-    let seen = praxis_core::view(store, at, &trusted.machines, &trusted.keys, &trusted.aside)?;
+    let seen = praxis_core::view(store, at, &trusted.keys, &trusted.aside)?;
     let every: BTreeSet<String> = seen.claims.keys().cloned().collect();
     let rejected: BTreeSet<&String> = seen.reject.iter().map(|(claim, _)| claim).collect();
     let contested: BTreeSet<String> = seen
@@ -267,10 +267,7 @@ fn weeks(
         .iter()
         .enumerate()
         .rev()
-        .filter_map(|(index, action)| match &action.r#type {
-            Type::Sign { machine, .. } => Some((machine.clone(), index)),
-            Type::Claim { .. } => None,
-        })
+        .map(|(index, action)| (action.key.clone(), index))
         .collect();
     let disputing: Vec<String> = base
         .accept
@@ -300,8 +297,8 @@ fn weeks(
                             .map_or("an unnamed machine", String::as_str)
                     ),
                     Trusted {
-                        machines: trusted
-                            .machines
+                        keys: trusted
+                            .keys
                             .iter()
                             .filter(|other| *other == machine || !several.contains(other))
                             .cloned()
@@ -519,18 +516,18 @@ fn turn(
     home: &Path,
     start: &Path,
     clock: &dyn Fn() -> Instant,
+    disk: praxis::Disk<'_>,
 ) -> Result<Ended, Box<dyn Error>> {
-    let me = given(options, "--key").map_or_else(
-        || praxis::person(home),
-        |file| praxis::from_key(&start.join(file)),
-    );
     let dir = given(options, "--store")
         .map_or_else(|| discover(start, home).to_owned(), |dir| start.join(dir));
-    let trusted = praxis::trusted(
+    let me = praxis::signer(
         &dir,
-        given(options, "--view").unwrap_or(praxis::FIRST_VIEW),
-        &me,
-    )?;
+        given(options, "--key").unwrap_or_default(),
+        disk,
+        Ok,
+        Err,
+    );
+    let trusted = praxis::trusted(&dir, given(options, "--view").unwrap_or(praxis::FIRST_VIEW))?;
     let mut store = open(&dir)?;
     let at = last(&store)?;
     let began = clock();
@@ -603,13 +600,19 @@ fn turn(
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let options = strategy::options(&args);
+    let disk = |file: &Path| match std::fs::read(file) {
+        Ok(bytes) => (vec![bytes], String::new()),
+        Err(e) => (Vec::new(), format!("{}: {e}", file.display())),
+    };
     let ended = if options.rest.is_empty() {
         std::env::var_os("HOME")
             .ok_or_else(|| Box::<dyn Error>::from("HOME is not set"))
             .and_then(|home| {
                 std::env::current_dir()
                     .map_err(Box::<dyn Error>::from)
-                    .and_then(|start| turn(&options, Path::new(&home), &start, &Instant::now))
+                    .and_then(|start| {
+                        turn(&options, Path::new(&home), &start, &Instant::now, &disk)
+                    })
             })
     } else {
         Err(USAGE.into())

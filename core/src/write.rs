@@ -1,43 +1,37 @@
 use crate::store::Store;
 use crate::store::log::{self, Log};
-use praxis_log::{self as entry, Action, Claim, Type};
+use praxis_log::{self as entry, Action, Claim, Exit};
 use crate::{Error, Refusal, Result};
-use ssh_key::encoding::Encode;
-use ssh_key::{HashAlg, PublicKey, SshSig};
+use fips205::slh_dsa_sha2_128s::PublicKey;
+use fips205::traits::{SerDes, Verifier};
 use std::collections::BTreeSet;
 
 #[derive(Clone, Copy)]
 pub struct Key<'a> {
     pub id: &'a str,
-    pub signature: &'a dyn Fn(&[u8]) -> std::io::Result<Vec<u8>>,
+    pub signature: &'a dyn Fn(&[u8]) -> Vec<u8>,
 }
 
-fn sealed(by: &Key<'_>, predecessors: BTreeSet<String>, r#type: Type) -> Result<Action> {
-    let refused = |why: String| {
-        Error::Refused(Refusal::Signature {
-            key: by.id.to_owned(),
-            why,
-        })
+fn sealed(by: &Key<'_>, from: BTreeSet<String>, claim: String, exit: Exit) -> Result<Action> {
+    let stated = entry::stated(by.id, &claim, exit, &from);
+    let signature = (by.signature)(&stated);
+    let valid = match (
+        <[u8; 32]>::try_from(entry::unhex(by.id)),
+        <[u8; 7856]>::try_from(signature.clone()),
+    ) {
+        (Ok(key), Ok(signed)) => match PublicKey::try_from_bytes(&key) {
+            Ok(public) => public.verify(&stated, &signed, &[]),
+            Err(_) => false,
+        },
+        (Ok(_) | Err(_), Ok(_) | Err(_)) => false,
     };
-    let lines = entry::lines(&predecessors, &r#type, by.id);
-    let signature =
-        SshSig::from_pem((by.signature)(lines.as_bytes())?).map_err(|e| refused(e.to_string()))?;
-    let public = signature.public_key();
-    (entry::hex(public.fingerprint(HashAlg::Sha256).as_bytes()) == by.id)
-        .then_some(())
-        .ok_or_else(|| refused("the signature is another key's".to_owned()))
-        .and_then(|()| {
-            PublicKey::from(public.clone())
-                .verify("praxis", lines.as_bytes(), &signature)
-                .map_err(|e| refused(e.to_string()))
-        })?;
-    let bytes = signature.encode_vec().map_err(|e| refused(e.to_string()))?;
-    Ok(Action::new(
-        predecessors,
-        r#type,
-        by.id.to_owned(),
-        entry::hex(&bytes),
-    ))
+    if valid {
+        Ok(Action::new(by.id.to_owned(), claim, exit, from, signature))
+    } else {
+        Err(Error::Refused(Refusal::Signature {
+            key: by.id.to_owned(),
+        }))
+    }
 }
 
 fn shaped(log: &Log, entry: &Claim) -> Result<Claim> {
@@ -85,62 +79,49 @@ pub fn claim(store: &mut Store, entry: &Claim, by: &Key<'_>) -> Result<String> {
         let log = log::read(conn)?;
         let entry = shaped(&log, entry)?;
         let id = entry.id();
-        if log.claims.contains_key(&id) {
-            Ok(id)
-        } else {
-            let action = sealed(
-                by,
-                log::last(&log.actions),
-                Type::Claim { claim: id.clone() },
-            )?;
-            log::append(
-                conn,
-                std::slice::from_ref(&action),
-                std::slice::from_ref(&entry),
-            )?;
-            Ok(id)
+        let pair = BTreeSet::from([(by.id.to_owned(), id.clone())]);
+        let signed: Vec<Exit> = log
+            .actions
+            .iter()
+            .filter(|action| pair.contains(&(action.key.clone(), action.claim.clone())))
+            .map(|action| action.exit)
+            .collect();
+        match signed.as_slice() {
+            [] => {
+                let action = sealed(by, log::last(&log.actions), id.clone(), Exit::Proved)?;
+                log::append(
+                    conn,
+                    std::slice::from_ref(&action),
+                    std::slice::from_ref(&entry),
+                )?;
+                Ok(id)
+            }
+            [Exit::Proved, ..] => Ok(id),
+            [Exit::NotProved | Exit::Declined, ..] => Err(Error::Refused(Refusal::Signed {
+                key: by.id.to_owned(),
+                claim: id,
+            })),
         }
     })
 }
 
-pub fn sign(
-    store: &mut Store,
-    claim: &str,
-    machine: &str,
-    exit: entry::Exit,
-    by: &Key<'_>,
-) -> Result<String> {
+pub fn sign(store: &mut Store, claim: &str, exit: Exit, by: &Key<'_>) -> Result<String> {
     store.write(|conn| {
         let log = log::read(conn)?;
         let claim = log::resolve(&log, claim)?;
-        let machine = (machine.len() == 64
-            && machine
-                .chars()
-                .all(|c| c.is_ascii_digit() || ('a'..='f').contains(&c)))
-        .then(|| machine.to_owned())
-        .ok_or_else(|| Error::Refused(Refusal::NotAHash(machine.to_owned())))?;
-        let signed = log.actions.iter().any(|action| {
-            action.key == by.id
-                && matches!(
-                    &action.r#type,
-                    Type::Sign { claim: on, machine: of, .. } if *on == claim && *of == machine
-                )
-        });
-        let r#type = if signed {
+        if log
+            .actions
+            .iter()
+            .any(|action| action.key == by.id && action.claim == claim)
+        {
             Err(Error::Refused(Refusal::Signed {
                 key: by.id.to_owned(),
-                machine,
                 claim,
             }))
         } else {
-            Ok(Type::Sign {
-                claim,
-                machine,
-                exit,
-            })
-        }?;
-        let action = sealed(by, log::last(&log.actions), r#type)?;
-        log::append(conn, std::slice::from_ref(&action), &[])?;
-        Ok(action.id)
+            let action = sealed(by, log::last(&log.actions), claim, exit)?;
+            log::append(conn, std::slice::from_ref(&action), &[])?;
+            Ok(action.id)
+        }
     })
 }

@@ -560,7 +560,7 @@ fn machines(read: &Read) -> Vec<String> {
         .filter(|id| !read.wide.claims.contains_key(*id))
         .chain(
             read.wide
-                .machines
+                .keys
                 .iter()
                 .filter(|machine| !read.wide.order.contains(machine)),
         )
@@ -601,7 +601,7 @@ fn focused(read: Read, focus: &Name, focused: &BTreeSet<String>) -> Read {
         ..view
     };
     let chosen = claimed(&read.view, focused);
-    let trusted = &members & &read.view.machines;
+    let trusted = &members & &read.view.keys;
     let aside = read.view.aside.clone();
     Read {
         view: added(
@@ -1802,9 +1802,9 @@ const KEYS: &[Binding] = &[
         transition: |state| {
             state.live(|state| {
                 state.on(MACHINES, |state, machine| {
-                    let effect = if state.read.view.machines.contains(&machine) {
+                    let effect = if state.read.view.keys.contains(&machine) {
                         Effect::Part(crate::Trusted {
-                            machines: BTreeSet::from([machine]),
+                            keys: BTreeSet::from([machine]),
                             ..crate::Trusted::default()
                         })
                     } else {

@@ -22,8 +22,11 @@ fn key_makes_a_private_key_in_the_store_once_and_prints_its_key() {
     std::fs::remove_dir_all(&dir).unwrap();
     let below = dir.join("below");
     std::fs::create_dir_all(&below).unwrap();
+    let home = std::path::PathBuf::from(std::env::var_os("HOME").unwrap());
     assert!(
-        praxis(&dir, &[("HOME", &dir)], &["init"]).status.success(),
+        praxis(&dir, &[("HOME", home.as_path())], &["init"])
+            .status
+            .success(),
         "praxis init makes the store"
     );
     let made = praxis(&below, &[], &["key", "me"]);

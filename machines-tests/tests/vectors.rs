@@ -3,7 +3,6 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 
 const VECTORS: &str = "../core/vectors";
-const KEY: &str = "077a5d46eba4b45740f733f18844dd8ff77a21389b28c2b7dd41c0662fc0ee5a";
 const NODES: &str = "7a75e690fa8f96b13f5c386f526abc1910d4be7edd5d03500ea0823f2d9fd403";
 const EACH: &str = "9fbb92fd631770f14f874b424a1b699cb04bba0667f448a21573d41befd5e359";
 const SUMMED: &str = "d319a15a6304c0bf4ef574d276362a27f3f0328c8358ba1f03a1acd84a9471be";
@@ -47,19 +46,6 @@ const CLAIMS: [(&str, Claim); 8] = [
     ),
 ];
 
-const ACTIONS: [&str; 10] = [
-    "e445bbdf57aece3216c24aaf06f93355fc145d15be8bbbf83be884f6bfc25c06",
-    "db2fc00b37bbc640e1f3d8bbcefe06cba50c455306aef0badbfa67185c8d286c",
-    "b58fedf604ff31a026e13c29f36a72b95a3a40ad5badf4ed9fc9882213b7e38c",
-    "438aae205d2a7cf6c2e54cb35fd38b4a68f1743519048078a9696391fed10492",
-    "e7738ea7fb4d2eeecbcc109391081fc63a8634adf6c855a56cfa33f7da35c237",
-    "ef0254a1439364eaadf8fae09c11cbedc13535e808f177420b4932d5b9704565",
-    "f95f283fdaf17951701c22e457d52140a3cd925ab2dbf07649ee0261c0ff9307",
-    "71dcd8d13e06baebdfd15d12f936ec24cfaa123470c078d07ac415fa111edd85",
-    "96fbe175c88f265ebe837b66e53357f1bee0a84b95811d3a57fbac4dfad2af5f",
-    "191cfc8cda6f22887873872067d802d909bf8554fbc22c1645078dc27f2120ea",
-];
-
 fn scratch(name: &str) -> PathBuf {
     let dir = std::fs::canonicalize("../target")
         .expect("the target directory")
@@ -78,7 +64,6 @@ fn praxis(home: &Path, args: &[&str], input: &[u8]) -> (Option<i32>, String, Str
     let mut child = Command::new(std::fs::canonicalize("../target/release/praxis").unwrap())
         .args(args)
         .current_dir(home)
-        .env("HOME", home)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -100,23 +85,18 @@ fn praxis(home: &Path, args: &[&str], input: &[u8]) -> (Option<i32>, String, Str
 #[test]
 fn praxis_claim_writes_each_claim_of_the_vectors_under_its_files_name() {
     let home = scratch("praxis-vectors-claims");
-    std::fs::create_dir_all(home.join(".ssh")).unwrap();
-    let made = Command::new("ssh-keygen")
-        .args(["-q", "-t", "ed25519", "-N", "", "-C", "", "-f"])
-        .arg(home.join(".ssh").join("id_ed25519"))
-        .status()
-        .unwrap();
-    assert!(made.success(), "ssh-keygen: {made}");
+    let made = [&["init", "--store", "."][..], &["key", "me"]].map(|args| praxis(&home, args, b"").0);
+    assert!(made == [Some(0), Some(0)], "praxis init and praxis key me");
     CLAIMS.iter().for_each(|(id, claim)| {
         let bytes = vector(id);
         let written = match claim {
             Claim::Statement(text) => {
                 assert_eq!(bytes, text.as_bytes(), "{id}");
-                praxis(&home, &["claim", "--store", "."], &bytes)
+                praxis(&home, &["claim", "--key", "me"], &bytes)
             }
             Claim::Premises(premises, conclusion) => {
                 assert_eq!(
-                    praxis(&home, &["claim", "--store", "."], &bytes),
+                    praxis(&home, &["claim", "--key", "me"], &bytes),
                     (
                         Some(1),
                         String::new(),
@@ -128,7 +108,7 @@ fn praxis_claim_writes_each_claim_of_the_vectors_under_its_files_name() {
                 );
                 praxis(
                     &home,
-                    &["claim", "--store", "."]
+                    &["claim", "--key", "me"]
                         .into_iter()
                         .chain(premises.iter().flat_map(|premise| ["--premise", *premise]))
                         .chain(
@@ -146,74 +126,77 @@ fn praxis_claim_writes_each_claim_of_the_vectors_under_its_files_name() {
 }
 
 #[test]
-fn a_store_that_holds_the_vectors_reads_each_claim_and_action_under_its_files_name() {
-    let dir = scratch("praxis-vectors-store");
-    let (code, _, err) = praxis(&dir, &["init", "--store", "."], b"");
-    assert_eq!((code, err.as_str()), (Some(0), ""));
+fn an_action_is_the_bytes_of_its_five_fields_and_its_id_is_their_hash() {
+    let dir = scratch("praxis-vectors-actions");
+    let (first_claim, _) = &CLAIMS[0];
+    let ran = [
+        praxis(&dir, &["init", "--store", "."], b""),
+        praxis(&dir, &["key", "me"], b""),
+        praxis(&dir, &["key", "judge"], b""),
+        praxis(&dir, &["claim", "--key", "me"], &vector(first_claim)),
+        praxis(&dir, &["sign", "--key", "judge", "px-1", "1"], b""),
+    ];
+    let key = |name: &str| -> Vec<u8> {
+        std::fs::read(dir.join(".praxis/keys").join(name))
+            .unwrap()
+            .into_iter()
+            .skip(32)
+            .collect()
+    };
+    let unhex = |digits: &str| -> Vec<u8> {
+        digits
+            .chars()
+            .map(|digit| digit.to_digit(16).unwrap())
+            .collect::<Vec<u32>>()
+            .chunks(2)
+            .map(|pair| u8::try_from(pair.iter().fold(0, |byte, digit| byte * 16 + digit)).unwrap())
+            .collect()
+    };
+    let hashed = |bytes: &[u8]| -> Vec<u8> {
+        std::fs::write(dir.join("entry"), bytes).unwrap();
+        Command::new("shasum")
+            .args(["-a", "256", "entry"])
+            .current_dir(&dir)
+            .output()
+            .unwrap()
+            .stdout
+            .into_iter()
+            .take(64)
+            .collect()
+    };
     let db = rusqlite::Connection::open(dir.join(".praxis").join("praxis.db")).unwrap();
-    CLAIMS.iter().for_each(|(id, _)| {
-        assert_eq!(
-            db.execute(
-                "INSERT INTO claim (id, entry) VALUES (?1, ?2)",
-                rusqlite::params![*id, vector(id)],
-            )
-            .unwrap(),
-            1
-        );
-    });
-    ACTIONS.iter().for_each(|id| {
-        assert_eq!(
-            db.execute(
-                "INSERT INTO action (id, entry) VALUES (?1, ?2)",
-                rusqlite::params![*id, String::from_utf8(vector(id)).unwrap()],
-            )
-            .unwrap(),
-            1
-        );
-    });
-    let views = dir.join(".praxis").join("views");
-    std::fs::create_dir_all(&views).unwrap();
-    std::fs::write(
-        views.join("vectors"),
-        format!("machine e0263707c14e9a0af0e2f8b3467588cf6aab1ec9c0d42235ca1187afb9fd6b37\nkey {KEY}\n"),
-    )
-    .unwrap();
-    let view = "vectors";
-    assert_eq!(
-        praxis(&dir, &["query", "--store", ".", "--view", view, "*"], b""),
-        (
-            Some(0),
-            "px-1 [not accepted] The fleet has 100 nodes\n\
-             px-2 [not accepted] Each node of the fleet has a capacity of 1,000 requests a second\n\
-             px-3 [not accepted] The fleet's capacity is the sum of the capacities of its nodes\n\
-             px-4 [not accepted] The fleet's capacity is 100,000 requests a second\n\
-             px-5 [not accepted] The fleet's capacity is 150,000 requests a second\n\
-             px-6 [accepted] {px-1, px-2, px-3} ⇒ px-4\n\
-             px-7 [not accepted] {px-1, px-2, px-3} ⇒ px-5\n\
-             px-8 [not accepted] {px-4, px-5}, no conclusion\n"
-                .to_owned(),
-            String::new()
+    let actions: Vec<(String, Vec<u8>)> = db
+        .prepare("SELECT id, entry FROM action ORDER BY seq")
+        .unwrap()
+        .query_map([], |row| {
+            Ok((
+                row.get_unwrap::<usize, String>(0),
+                row.get_unwrap::<usize, Vec<u8>>(1),
+            ))
+        })
+        .unwrap()
+        .map(|action| action.unwrap())
+        .collect();
+    let fields = |entry: &[u8], from: usize, count: usize| -> Vec<u8> {
+        entry.iter().skip(from).take(count).copied().collect()
+    };
+    match actions.as_slice() {
+        [(first, wrote), (second, judged)] => assert!(
+            wrote.len() == 7921
+                && fields(wrote, 0, 32) == key("me")
+                && fields(wrote, 32, 32) == unhex(first_claim)
+                && fields(wrote, 64, 1) == [0x00]
+                && [first.clone()].contains(&String::from_utf8(hashed(wrote)).unwrap())
+                && judged.len() == 7953
+                && fields(judged, 0, 32) == key("judge")
+                && fields(judged, 32, 32) == unhex(first_claim)
+                && fields(judged, 64, 1) == [0x01]
+                && fields(judged, 65, 32) == unhex(first)
+                && [second.clone()].contains(&String::from_utf8(hashed(judged)).unwrap()),
+            "writing a claim signs exit 0 on it with no action before it, and the judgement \
+             of exit 1 lists that action in its from field; each id is the SHA-256 of the \
+             action's bytes: {ran:?}"
         ),
-        "the store reads each record under its id, and the sign of exit 0 on px-6 is an accept"
-    );
-    assert_eq!(
-        praxis(
-            &dir,
-            &[
-                "query",
-                "--store",
-                ".",
-                "--view",
-                view,
-                "(image (converse reject) (image reject *))"
-            ],
-            b""
-        ),
-        (
-            Some(0),
-            "px-7 [not accepted] {px-1, px-2, px-3} ⇒ px-5\n".to_owned(),
-            String::new()
-        ),
-        "the sign of exit 1 on px-7 is a reject"
-    );
+        _ => panic!("the log has the two actions that the two commands signed: {ran:?}"),
+    }
 }

@@ -20,7 +20,7 @@ const HTML: &str = "text/html; charset=utf-8";
 
 const TEXT: &str = "text/plain; charset=utf-8";
 
-const USAGE: &str = "usage: praxis wui [--store DIR]... [--view NAME]... [--key FILE] \
+const USAGE: &str = "usage: praxis wui [--store DIR]... [--view NAME]... \
                      [--port PORT] [--site DIR] [--scene ADDRESS [--from ADDRESS] \
                      [--probe CHANGE] [--room WIDTHxHEIGHT]] [--measure]";
 
@@ -35,7 +35,6 @@ const APPLICATION: [&str; 4] = [
 struct Options {
     stores: Vec<String>,
     views: Vec<String>,
-    key: Option<String>,
     port: Option<String>,
     site: Option<String>,
     scene: Option<String>,
@@ -54,7 +53,6 @@ struct Served {
 
 struct Site {
     stores: Vec<Served>,
-    me: Result<crate::Person, String>,
     hosts: [String; 2],
 }
 
@@ -106,10 +104,6 @@ fn options(args: &[String], parsed: Options) -> Result<Options, String> {
                 }),
                 "--view" => Some(Options {
                     views: more(&parsed.views),
-                    ..parsed
-                }),
-                "--key" => Some(Options {
-                    key: named,
                     ..parsed
                 }),
                 "--port" => Some(Options {
@@ -213,13 +207,8 @@ pub fn main(args: &[String]) -> ExitCode {
             )
             .into());
         }
-        let me = options.key.as_deref().map_or_else(
-            || crate::person(&home),
-            |file| crate::from_key(&start.join(file)),
-        );
         let site = |hosts: [String; 2]| Site {
             stores: stores.clone(),
-            me: me.clone(),
             hosts,
         };
         let quiet = || site([String::new(), String::new()]);
@@ -288,8 +277,8 @@ fn logged(served: &Served) -> Result<Vec<u8>, Box<dyn Error>> {
     }
 }
 
-fn file(site: &Site, served: &Served) -> Result<String, String> {
-    crate::trusted(&served.store, &served.view, &site.me).map(|trusted| {
+fn file(served: &Served) -> Result<String, String> {
+    crate::trusted(&served.store, &served.view).map(|trusted| {
         crate::lines(&trusted)
             .iter()
             .map(|line| format!("{line}\n"))
@@ -415,7 +404,7 @@ fn reply(site: &Site, target: &str) -> Reply {
             |e| failed(&e.to_string()),
             |bytes| found("application/octet-stream", bytes),
         ),
-        (_, _, Some(served)) => file(site, served)
+        (_, _, Some(served)) => file(served)
             .map_or_else(|e| failed(&e), |lines| found(TEXT, lines.into_bytes())),
         (other, ..) => asset(other).map_or_else(
             || missing(&format!("no file {path}")),
@@ -681,7 +670,7 @@ fn written(out: &Path, site: &Site) -> Result<Vec<String>, Box<dyn Error>> {
         .iter()
         .map(|served| {
             let bytes = logged(served)?;
-            std::fs::write(next.join(format!("{}.view", served.name)), file(site, served)?)?;
+            std::fs::write(next.join(format!("{}.view", served.name)), file(served)?)?;
             std::fs::write(next.join(format!("{}.log", served.name)), &bytes)?;
             Ok(format!(
                 "{}: a log of {} bytes and the view's file",
@@ -708,7 +697,7 @@ fn said(made: &praxis_scene::World, id: &str) -> String {
 fn shown(site: &Site, options: &Options, address: &str) -> Result<String, Box<dyn Error>> {
     let state = State::parse(address);
     let served = picked(site, &state.store)?;
-    let made = world(&logged(served)?, &file(site, served)?)?;
+    let made = world(&logged(served)?, &file(served)?)?;
     let name = |id: &str| made.name(id);
     let stated = |id: &str| said(&made, id);
     match &options.probe {
@@ -758,7 +747,7 @@ fn measured(site: &Site, clock: &dyn Fn() -> Instant) -> Result<Vec<String>, Box
     site.stores
         .iter()
         .map(|served| {
-            let (bytes, view) = (logged(served)?, file(site, served)?);
+            let (bytes, view) = (logged(served)?, file(served)?);
             let began = clock();
             let made = world(&bytes, &view)?;
             let built = began.elapsed();

@@ -5,9 +5,9 @@ mod store;
 mod write;
 
 pub use praxis_log::{
-    Action, Cause, Claim, Exit, Log, Name, Order, Provenance, Reason, Relation, Set, Term, Type,
+    Action, Cause, Claim, Exit, Log, Name, Order, Provenance, Reason, Relation, Set, Term,
     Unknown, VOCABULARY, View, Worse, accepted, context, diff, framed, hash, hex, owed, provenance,
-    query, seen, worse,
+    query, seen, unhex, worse,
 };
 pub use store::{Store, action, discover, entries, last, open, view};
 pub use write::{Key, claim, sign};
@@ -30,16 +30,8 @@ pub enum Refusal {
     EncodedClaim,
     ConclusionAlone,
     NotAStatement(String),
-    NotAHash(String),
-    Signature {
-        key: String,
-        why: String,
-    },
-    Signed {
-        key: String,
-        machine: String,
-        claim: String,
-    },
+    Signature { key: String },
+    Signed { key: String, claim: String },
 }
 
 pub type Result<T> = std::result::Result<T, Error>;
@@ -85,20 +77,14 @@ impl fmt::Display for Refusal {
                 f,
                 "{id} is a claim with premises: each premise and each conclusion is a statement"
             ),
-            Self::NotAHash(text) => {
-                write!(f, "{text:?} is no hash: 64 lowercase hex digits")
-            }
-            Self::Signature { key, why } => write!(
+            Self::Signature { key } => write!(
                 f,
-                "the action carries no signature of the key {key} over its lines: {why}"
+                "the signature is not valid under the key {key}: sign the action's bytes before \
+                 the signature with the private key of that key"
             ),
-            Self::Signed {
-                key,
-                machine,
-                claim,
-            } => write!(
+            Self::Signed { key, claim } => write!(
                 f,
-                "the key {key} has already signed an exit of the machine {machine} on the claim {claim}"
+                "the key {key} has already signed an exit on the claim {claim}"
             ),
         }
     }

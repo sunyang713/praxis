@@ -1,11 +1,10 @@
-use crate::entry::{Action, Claim, Type};
+use crate::entry::{Action, Claim, Exit};
 use crate::{Error, Log, Result};
 use std::cmp::Reverse;
 use std::collections::{BTreeMap, BTreeSet};
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct View {
-    pub machines: BTreeSet<String>,
     pub keys: BTreeSet<String>,
     pub aside: BTreeSet<String>,
     pub actions: Vec<Action>,
@@ -119,7 +118,6 @@ pub fn accepted(view: &View, among: &BTreeSet<String>) -> BTreeSet<String> {
 pub fn view(
     log: &Log,
     at: &BTreeSet<String>,
-    machines: &BTreeSet<String>,
     keys: &BTreeSet<String>,
     aside: &BTreeSet<String>,
 ) -> Result<View> {
@@ -135,7 +133,7 @@ pub fn view(
         let before: BTreeSet<String> = frontier
             .iter()
             .filter_map(|id| named.get(id))
-            .flat_map(|action| action.predecessors.iter().cloned())
+            .flat_map(|action| action.from.iter().cloned())
             .collect();
         (!before.is_empty()).then_some(before)
     })
@@ -154,52 +152,34 @@ pub fn view(
         .into_values()
         .cloned()
         .collect();
-    Ok(seen(log, actions, machines, keys, aside))
+    Ok(seen(log, actions, keys, aside))
 }
 
 pub fn seen(
     log: &Log,
     actions: Vec<Action>,
-    machines: &BTreeSet<String>,
     keys: &BTreeSet<String>,
     aside: &BTreeSet<String>,
 ) -> View {
     let claims: BTreeMap<String, Claim> = actions
         .iter()
-        .filter_map(|action| match &action.r#type {
-            Type::Claim { claim } => log
-                .claims
-                .get(claim)
-                .map(|entry| (claim.clone(), entry.clone())),
-            Type::Sign { .. } => None,
+        .flat_map(|action| {
+            log.claims
+                .get(&action.claim)
+                .into_iter()
+                .map(|entry| (action.claim.clone(), entry.clone()))
         })
         .collect();
-    let counting: Vec<&Action> = actions
-        .iter()
-        .filter(|action| keys.contains(&action.key))
-        .collect();
-
-    let signed = |exit: crate::entry::Exit| -> BTreeSet<(String, String)> {
-        counting
+    let signed = |exit: Exit| -> BTreeSet<(String, String)> {
+        actions
             .iter()
-            .filter_map(|action| match &action.r#type {
-                Type::Sign {
-                    claim,
-                    machine,
-                    exit: ended,
-                } if *ended == exit && machines.contains(machine) => {
-                    Some((claim.clone(), machine.clone()))
-                }
-                Type::Claim { .. } | Type::Sign { .. } => None,
-            })
+            .filter(|action| action.exit == exit && keys.contains(&action.key))
+            .map(|action| (action.claim.clone(), action.key.clone()))
             .collect()
     };
     let firsts: BTreeMap<String, usize> = actions
         .iter()
-        .flat_map(|action| match &action.r#type {
-            Type::Claim { claim } => vec![claim.clone()],
-            Type::Sign { claim, machine, .. } => vec![claim.clone(), machine.clone()],
-        })
+        .flat_map(|action| [action.claim.clone(), action.key.clone()])
         .enumerate()
         .map(|(index, id)| (id, index))
         .collect::<Vec<_>>()
@@ -207,7 +187,6 @@ pub fn seen(
         .rev()
         .collect();
     View {
-        machines: machines.clone(),
         keys: keys.clone(),
         aside: aside
             .iter()
@@ -243,9 +222,9 @@ pub fn seen(
                     .map(|conclusion| (id.clone(), conclusion.clone()))
             })
             .collect(),
-        reject: signed(crate::entry::Exit::NotProved),
-        decline: signed(crate::entry::Exit::Declined),
-        accept: signed(crate::entry::Exit::Proved),
+        reject: signed(Exit::NotProved),
+        decline: signed(Exit::Declined),
+        accept: signed(Exit::Proved),
         sets: BTreeMap::new(),
         relations: BTreeMap::new(),
         claims,
@@ -257,20 +236,11 @@ pub fn owed(
     view: &View,
     claims: &BTreeSet<String>,
     machines: &[String],
-    key: Option<&str>,
 ) -> Vec<(String, String)> {
     let signs: BTreeSet<(&String, &String)> = view
         .actions
         .iter()
-        .filter_map(|action| match &action.r#type {
-            Type::Sign { claim, machine, .. }
-                if key == Some(action.key.as_str())
-                    || (view.machines.contains(machine) && view.keys.contains(&action.key)) =>
-            {
-                Some((claim, machine))
-            }
-            Type::Sign { .. } | Type::Claim { .. } => None,
-        })
+        .map(|action| (&action.claim, &action.key))
         .collect();
     let signed = &signs;
     view.order
@@ -310,7 +280,6 @@ pub struct Provenance {
     pub rests: BTreeSet<(String, String)>,
     pub ends: BTreeSet<String>,
     pub accepts: BTreeSet<(String, String)>,
-    pub keys: BTreeSet<(String, String, String)>,
     pub chain: usize,
     pub contested: BTreeSet<String>,
 }
@@ -323,22 +292,9 @@ pub enum Reason {
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Cause {
-    Sign {
-        claim: String,
-        machine: String,
-    },
-    Machine {
-        claim: String,
-        machine: String,
-    },
-    Key {
-        claim: String,
-        machine: String,
-        key: String,
-    },
-    Aside {
-        claim: String,
-    },
+    Sign { claim: String, key: String },
+    Key { claim: String, key: String },
+    Aside { claim: String },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -409,21 +365,6 @@ pub fn provenance(view: &View, accepted: &BTreeSet<String>, named: &str) -> Prov
     });
     let rests = rests_of(&reached);
     Provenance {
-        keys: view
-            .actions
-            .iter()
-            .filter_map(|action| match &action.r#type {
-                Type::Sign {
-                    claim,
-                    machine,
-                    exit: crate::entry::Exit::Proved,
-                } => (reached.contains(claim)
-                    && view.machines.contains(machine)
-                    && view.keys.contains(&action.key))
-                .then(|| (claim.clone(), machine.clone(), action.key.clone())),
-                Type::Sign { .. } | Type::Claim { .. } => None,
-            })
-            .collect(),
         chain: chain(
             &rests,
             &view.premise,
@@ -462,42 +403,18 @@ fn cause(
     provenance
         .accepts
         .iter()
-        .flat_map(|(from, to)| {
-            let keys: Vec<&String> = read
-                .actions
-                .iter()
-                .filter(|action| {
-                    read.keys.contains(&action.key)
-                        && matches!(
-                            &action.r#type,
-                            Type::Sign { claim, machine, exit: crate::entry::Exit::Proved }
-                                if claim == from && machine == to
-                        )
-                })
-                .map(|action| &action.key)
-                .collect();
-            match (
-                other.machines.contains(to),
-                other.accept.contains(&(from.clone(), to.clone())),
-                keys.iter().any(|key| other.keys.contains(*key)),
-            ) {
-                (false, _, _) => vec![Cause::Machine {
+        .filter(|accept| !other.accept.contains(*accept))
+        .map(|(from, key)| {
+            if other.keys.contains(key) {
+                Cause::Sign {
                     claim: from.clone(),
-                    machine: to.clone(),
-                }],
-                (true, true, _) => Vec::new(),
-                (true, false, true) => vec![Cause::Sign {
+                    key: key.clone(),
+                }
+            } else {
+                Cause::Key {
                     claim: from.clone(),
-                    machine: to.clone(),
-                }],
-                (true, false, false) => keys
-                    .into_iter()
-                    .map(|key| Cause::Key {
-                        claim: from.clone(),
-                        machine: to.clone(),
-                        key: key.clone(),
-                    })
-                    .collect(),
+                    key: key.clone(),
+                }
             }
         })
         .chain(

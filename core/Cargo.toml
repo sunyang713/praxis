@@ -9,4 +9,4 @@ test = false
 [dependencies]
 rusqlite = { version = "0.42", features = ["bundled"] }
 praxis-log = { path = "../log" }
-ssh-key = { version = "0.7.0-rc.12", features = ["crypto", "mldsa44-ed25519"] }
+fips205 = "0.4"

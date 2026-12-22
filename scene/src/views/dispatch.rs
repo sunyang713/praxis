@@ -1,7 +1,7 @@
 use crate::draw::{Item, item, real};
 use crate::views::{Applies, Context, Relations, Surface};
-use crate::world::{Kind, Mark};
-use praxis_log::{Claim, Exit, Type, provenance};
+use crate::world::Mark;
+use praxis_log::{Claim, Exit, provenance};
 use std::collections::{BTreeMap, BTreeSet};
 
 pub const VIEW: Surface = Surface {
@@ -586,9 +586,7 @@ impl<'a> Map<'a> {
             read.view
                 .actions
                 .last()
-                .and_then(|action| match &action.r#type {
-                    Type::Claim { claim } | Type::Sign { claim, .. } => pick(claim),
-                });
+                .and_then(|action| pick(&action.claim));
         let focus = (context.id)(&context.state.focus);
         let subject = pick(&focus).or(acted).map(|id| {
             match end
@@ -797,7 +795,7 @@ impl<'a> Map<'a> {
         pairs
             .iter()
             .filter(|(of, _)| of == id)
-            .map(|(_, machine)| (self.context.named)(Kind::Machine, machine))
+            .map(|(_, machine)| (self.context.named)(machine))
             .collect()
     }
 
@@ -1508,13 +1506,9 @@ impl<'a> Map<'a> {
             .view
             .actions
             .iter()
-            .filter_map(|action| match &action.r#type {
-                Type::Sign {
-                    claim,
-                    machine,
-                    exit,
-                } if claim == report => Some((machine.as_str(), *exit)),
-                Type::Sign { .. } | Type::Claim { .. } => None,
+            .filter_map(|action| match (&action.claim, &action.key) {
+                (claim, machine) if claim == report => Some((machine.as_str(), action.exit)),
+                _ => None,
             })
             .collect();
         firsts(signs.iter().map(|(machine, _)| *machine))
@@ -1523,8 +1517,8 @@ impl<'a> Map<'a> {
                 let proved = signs
                     .iter()
                     .any(|(by, exit)| *by == machine && *exit == Exit::Proved);
-                let trusted = read.view.machines.contains(machine);
-                let name = (self.context.named)(Kind::Machine, machine);
+                let trusted = read.view.keys.contains(machine);
+                let name = (self.context.named)(machine);
                 let act = format!("trust {machine}");
                 item(
                     "button",

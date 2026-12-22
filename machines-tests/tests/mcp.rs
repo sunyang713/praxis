@@ -9,7 +9,6 @@ fn served(praxis: &Path, home: &Path, sent: &[Value]) -> Vec<Value> {
         .args(["mcp", "--store"])
         .arg(home)
         .current_dir(home)
-        .env("HOME", home)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -67,13 +66,7 @@ fn trust_asks_the_person_and_changes_the_named_view_only_on_an_accept() {
     let dir = target.join("tmp").join("praxis-mcp-trust");
     dir.exists().then(|| std::fs::remove_dir_all(&dir).unwrap());
     let home = dir.join("home");
-    std::fs::create_dir_all(home.join(".ssh")).unwrap();
-    let made = Command::new("ssh-keygen")
-        .args(["-q", "-t", "ed25519", "-N", "", "-C", "", "-f"])
-        .arg(home.join(".ssh").join("id_ed25519"))
-        .status()
-        .unwrap();
-    assert!(made.success(), "ssh-keygen: {made}");
+    std::fs::create_dir_all(&home).unwrap();
     let praxis = target.join("release").join("praxis");
     let named = home.join(".praxis/views/default");
     let (accepted, declined, unasked) = ("a".repeat(64), "b".repeat(64), "c".repeat(64));
@@ -108,7 +101,7 @@ fn trust_asks_the_person_and_changes_the_named_view_only_on_an_accept() {
     assert!(text(&asked[4]).contains("unchanged"), "{asked:?}");
     let trusted = std::fs::read_to_string(&named).unwrap();
     assert!(
-        trusted.contains(&format!("machine {accepted}")) && !trusted.contains(&declined),
+        trusted.contains(&format!("trust {accepted}")) && !trusted.contains(&declined),
         "{trusted}"
     );
 
@@ -133,32 +126,37 @@ fn trust_asks_the_person_and_changes_the_named_view_only_on_an_accept() {
 }
 
 #[test]
-fn work_runs_a_machine_named_by_its_file_and_signs_its_exit() {
+fn work_runs_an_assigned_machine_and_signs_its_exit_with_the_machines_key() {
     let target = std::fs::canonicalize("../target").unwrap();
     let dir = target.join("tmp").join("praxis-mcp-work");
     let cleared = std::fs::remove_dir_all(&dir);
     let home = dir.join("home");
-    std::fs::create_dir_all(home.join(".ssh")).unwrap();
-    let made = Command::new("ssh-keygen")
-        .args(["-q", "-t", "ed25519", "-N", "", "-C", "", "-f"])
-        .arg(home.join(".ssh").join("id_ed25519"))
-        .status()
-        .unwrap();
+    std::fs::create_dir_all(&home).unwrap();
     let praxis = target.join("release").join("praxis");
     let did = |args: &[&str]| {
         Command::new(&praxis)
             .args(args)
             .current_dir(&home)
-            .env("HOME", &home)
             .output()
             .unwrap()
     };
-    let claimed = did(&["claim", "--store", ".", "2 + 2 = 4"]);
     let yes = home.join("yes");
     std::fs::write(&yes, "#!/bin/sh\nexit 0\n").unwrap();
     std::fs::set_permissions(&yes, std::fs::Permissions::from_mode(0o700)).unwrap();
+    let made = [did(&["init"]), did(&["view", "machine", "yes"])];
+    let signer: String = std::fs::read_dir(home.join(".praxis/keys"))
+        .unwrap()
+        .flat_map(|entry| std::fs::read(entry.unwrap().path()).unwrap())
+        .skip(32)
+        .map(|byte| format!("{byte:02x}"))
+        .collect();
+    let claimed = [
+        did(&["key", "me"]),
+        did(&["claim", "--key", "me", "2 + 2 = 4"]),
+        did(&["view", "assign", &signer]),
+    ];
     let call: Value = serde_json::from_str(
-        r#"{"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "work", "arguments": {"q": ["px-1"], "machines": ["yes"]}}}"#,
+        r#"{"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "work", "arguments": {"q": ["px-1"]}}}"#,
     )
     .unwrap();
     let replies = served(
@@ -169,15 +167,15 @@ fn work_runs_a_machine_named_by_its_file_and_signs_its_exit() {
             .chain([call])
             .collect::<Vec<_>>(),
     );
-    let trusted = did(&["view", "trust", "yes"]);
+    let trusted = did(&["view", "trust", &signer]);
     let accepted = did(&["query", "accepted"]);
     let printed = String::from_utf8_lossy(&accepted.stdout);
     let listed: &str = &printed;
     match listed {
         "px-1 [accepted] 2 + 2 = 4\n" => (),
         _ => panic!(
-            "the tool work runs the machine named by its file and signs its exit, so the claim \
-             is accepted once the named view trusts the machine: {cleared:?} {made:?} \
+            "the tool work runs the assigned machine and signs its exit with the machine's \
+             key, so the claim is accepted once the named view trusts that key: {cleared:?} {made:?} \
              {claimed:?} {replies:?} {trusted:?} {accepted:?}"
         ),
     }

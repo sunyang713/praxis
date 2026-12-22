@@ -1,6 +1,6 @@
 use crate::state::{Order, State};
 use praxis_kit::Parsed;
-use praxis_log::{Action, Log, Reason, Term, Type, VOCABULARY, View, owed, query, seen, worse};
+use praxis_log::{Action, Log, Reason, Term, VOCABULARY, View, owed, query, seen, worse};
 use std::cell::{OnceCell, RefCell};
 use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
@@ -21,27 +21,12 @@ const SETS: [&str; 7] = [
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Choices {
-    pub machines: BTreeSet<String>,
     pub keys: BTreeSet<String>,
     pub aside: BTreeSet<String>,
     pub goals: BTreeSet<String>,
     pub assigned: BTreeSet<String>,
+    pub machines: BTreeMap<String, String>,
     pub names: BTreeMap<String, String>,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub enum Kind {
-    Machine,
-    Key,
-}
-
-impl Kind {
-    pub fn word(self) -> &'static str {
-        match self {
-            Self::Machine => "machine",
-            Self::Key => "key",
-        }
-    }
 }
 
 fn naming(rest: &str) -> (&str, Option<&str>) {
@@ -65,14 +50,24 @@ pub fn choices(file: &str) -> Result<Choices, String> {
         };
         match line.split_once(' ') {
             Some(("machine", rest)) => {
-                let (id, name) = naming(rest);
-                Ok(Choices {
-                    machines: with(&choices.machines, id),
-                    names: called(id, name),
-                    ..choices
-                })
+                let (key, hash) = naming(rest);
+                match hash {
+                    Some(hash) => Ok(Choices {
+                        machines: choices
+                            .machines
+                            .iter()
+                            .map(|(held, of)| (held.clone(), of.clone()))
+                            .chain([(key.to_owned(), hash.to_owned())])
+                            .collect(),
+                        ..choices
+                    }),
+                    None => Err(format!(
+                        "the view's file: {line:?} gives a machine's key and no hash of its \
+                         program: write `machine <key> <hash>`"
+                    )),
+                }
             }
-            Some(("key", rest)) => {
+            Some(("trust", rest)) => {
                 let (id, name) = naming(rest);
                 Ok(Choices {
                     keys: with(&choices.keys, id),
@@ -93,8 +88,8 @@ pub fn choices(file: &str) -> Result<Choices, String> {
                 ..choices
             }),
             _ => Err(format!(
-                "the view's file: {line:?} is none of `machine <hash> [<name>]`, \
-                 `key <id> [<name>]`, `aside <id>`, `goal <id>`, and `assign <hash>`"
+                "the view's file: {line:?} is none of `trust <key> [<name>]`, `aside <id>`, \
+                 `goal <id>`, `assign <key>`, and `machine <key> <hash>`"
             )),
         }
     })
@@ -104,7 +99,6 @@ pub fn choices(file: &str) -> Result<Choices, String> {
 pub struct Basis {
     pub order: Order,
     pub count: usize,
-    pub machines: BTreeSet<String>,
     pub keys: BTreeSet<String>,
     pub aside: BTreeSet<String>,
     pub goals: BTreeSet<String>,
@@ -194,7 +188,8 @@ pub struct World {
     pub whole: View,
     pub depths: BTreeMap<String, usize>,
     pub readings: BTreeMap<String, String>,
-    kinds: BTreeMap<String, Kind>,
+    pub known: BTreeSet<String>,
+    pub written: BTreeSet<String>,
     parsed: Vec<Parsed>,
     ordered: Rc<Vec<Action>>,
     derivation: OnceCell<Result<Rc<Vec<Action>>, String>>,
@@ -306,37 +301,34 @@ pub fn world(stream: &[u8], file: &str) -> Result<World, String> {
             .actions
             .iter()
             .map(|action| Action {
-                signature: String::new(),
+                signature: Vec::new(),
                 ..action.clone()
             })
             .collect(),
         ..read
     };
     let none = BTreeSet::new();
-    let whole = praxis_log::view(&log, &praxis_log::last(&log.actions), &none, &none, &none)
+    let whole = praxis_log::view(&log, &praxis_log::last(&log.actions), &none, &none)
         .map_err(|e| e.to_string())?;
     let parsed = praxis_kit::statements(&log.claims);
     let chosen = choices(file)?;
     Ok(World {
-        kinds: whole
+        known: whole
             .actions
             .iter()
-            .flat_map(|action| {
-                let machine = match &action.r#type {
-                    Type::Sign { machine, .. } => Some((machine.clone(), Kind::Machine)),
-                    Type::Claim { .. } => None,
-                };
-                machine
-                    .into_iter()
-                    .chain([(action.key.clone(), Kind::Key)])
-            })
-            .chain(
-                chosen
-                    .machines
-                    .iter()
-                    .map(|id| (id.clone(), Kind::Machine)),
-            )
-            .chain(chosen.keys.iter().map(|id| (id.clone(), Kind::Key)))
+            .map(|action| &action.key)
+            .chain(&chosen.keys)
+            .chain(chosen.machines.keys())
+            .cloned()
+            .collect(),
+        written: whole
+            .actions
+            .iter()
+            .rev()
+            .map(|action| (&action.claim, &action.id))
+            .collect::<BTreeMap<&String, &String>>()
+            .into_values()
+            .cloned()
             .collect(),
         choices: chosen,
         depths: depths(&whole),
@@ -391,12 +383,6 @@ fn named(read: View, (name, text): &(&str, &str)) -> Result<View, String> {
     })
 }
 
-fn claimed(action: &Action) -> &String {
-    match &action.r#type {
-        Type::Claim { claim } | Type::Sign { claim, .. } => claim,
-    }
-}
-
 impl World {
     pub fn label(&self, id: &str) -> String {
         self.log
@@ -429,43 +415,14 @@ impl World {
         self.readings.get(id).cloned().unwrap_or_default()
     }
 
-    pub fn kind(&self, id: &str) -> Option<Kind> {
-        self.kinds.get(id).copied()
-    }
-
-    pub fn called(&self, kind: Kind, id: &str) -> String {
-        self.choices
-            .names
-            .get(id)
-            .cloned()
-            .unwrap_or_else(|| format!("an unnamed {}", kind.word()))
-    }
-
-    pub fn members(&self, kind: Kind) -> Vec<String> {
-        let (logged, chosen): (Vec<&String>, &BTreeSet<String>) = match kind {
-            Kind::Machine => (
-                self.whole
-                    .order
-                    .iter()
-                    .filter(|id| self.kind(id) == Some(Kind::Machine))
-                    .collect(),
-                &self.choices.machines,
-            ),
-            Kind::Key => (
-                self.whole.actions.iter().map(|action| &action.key).collect(),
-                &self.choices.keys,
-            ),
-        };
-        logged
-            .into_iter()
-            .chain(chosen)
-            .fold(Vec::new(), |seen: Vec<String>, id| {
-                if seen.contains(id) {
-                    seen
-                } else {
-                    seen.into_iter().chain([id.clone()]).collect()
-                }
-            })
+    pub fn called(&self, id: &str) -> String {
+        self.choices.names.get(id).cloned().unwrap_or_else(|| {
+            if self.choices.machines.contains_key(id) {
+                "an unnamed machine".to_owned()
+            } else {
+                "an unnamed key".to_owned()
+            }
+        })
     }
 
     pub fn numbered<'a>(&self, ids: impl IntoIterator<Item = &'a String>) -> Vec<&'a String> {
@@ -520,7 +477,7 @@ impl World {
                 .map(|(index, action)| {
                     (
                         (
-                            ranks.get(claimed(action)).copied().unwrap_or(usize::MAX),
+                            ranks.get(&action.claim).copied().unwrap_or(usize::MAX),
                             index,
                         ),
                         action.clone(),
@@ -565,7 +522,6 @@ impl World {
                 .at
                 .map_or(total, |at| at.clamp(1, total.max(1)))
                 .min(total),
-            machines: trusted("machine:", &self.choices.machines),
             keys: trusted("key:", &self.choices.keys),
             aside: claims(&self.choices.aside, &state.restore, &state.aside),
             goals: claims(&self.choices.goals, &state.ungoal, &state.goal),
@@ -579,13 +535,7 @@ impl World {
                 .get(..basis.count.min(ordered.len()))
                 .unwrap_or_default()
                 .to_vec();
-            let seen = seen(
-                &self.log,
-                actions,
-                &basis.machines,
-                &basis.keys,
-                &basis.aside,
-            );
+            let seen = seen(&self.log, actions, &basis.keys, &basis.aside);
             let view = VOCABULARY.iter().take(3).try_fold(
                 praxis_kit::within(
                     &self.parsed,
@@ -679,7 +629,6 @@ impl World {
                 &wide,
                 &wide.sets.get("needed").cloned().unwrap_or_default(),
                 &self.choices.assigned.iter().cloned().collect::<Vec<_>>(),
-                None,
             )
             .into_iter()
             .map(|(claim, _)| claim)

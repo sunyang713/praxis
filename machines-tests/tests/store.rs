@@ -1,465 +1,472 @@
-use std::path::{Path, PathBuf};
 use std::io::Write;
-use std::process::{Command, Output, Stdio};
-
-fn scratch(name: &str) -> PathBuf {
-    let dir = std::fs::canonicalize("../target")
-        .expect("the target directory")
-        .join("tmp")
-        .join(name);
-    dir.exists().then(|| std::fs::remove_dir_all(&dir).unwrap());
-    std::fs::create_dir_all(&dir).unwrap();
-    dir
-}
-
-fn praxis(home: &Path, folder: &Path, args: &[&str]) -> (Option<i32>, String, String) {
-    let Output {
-        status,
-        stdout,
-        stderr,
-    } = Command::new(std::fs::canonicalize("../target/release/praxis").unwrap())
-        .args(args)
-        .current_dir(folder)
-        .env("HOME", home)
-        .output()
-        .unwrap();
-    (
-        status.code(),
-        String::from_utf8(stdout).unwrap(),
-        String::from_utf8(stderr).unwrap(),
-    )
-}
+use std::os::unix::fs::PermissionsExt;
+use std::path::Path;
+use std::process::{Command, Stdio};
 
 #[test]
 fn init_makes_a_store_in_the_directory_and_changes_nothing_where_a_store_is() {
-    let dir = scratch("praxis-init");
+    let program = std::fs::canonicalize("../target/release/praxis").unwrap();
+    let dir = std::fs::canonicalize("../target")
+        .unwrap()
+        .join("tmp")
+        .join("praxis-init");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::remove_dir_all(&dir).unwrap();
     let trial = dir.join("trial");
     std::fs::create_dir_all(&trial).unwrap();
+    let praxis = |folder: &Path, args: &[&str]| {
+        Command::new(&program)
+            .args(args)
+            .current_dir(folder)
+            .output()
+            .unwrap()
+    };
     let store = trial.join(".praxis");
-    assert_eq!(
-        praxis(&dir, &trial, &["init"]),
-        (
-            Some(0),
-            format!("made a store in {}\n", store.display()),
-            String::new()
-        )
+    let made = praxis(&trial, &["init"]);
+    assert!(
+        made.status.success()
+            && made.stderr.is_empty()
+            && made.stdout == Vec::from(format!("made a store in {}\n", store.display()))
+            && store.join("praxis.db").is_file(),
+        "praxis init makes the store: {made:?}"
     );
-    assert!(store.join("praxis.db").is_file());
-    assert_eq!(
-        praxis(&dir, &trial, &["init"]),
-        (
-            Some(0),
-            format!("found a store in {}; nothing changed\n", store.display()),
-            String::new()
-        ),
-        "this version opens a store it made"
+    let found = praxis(&trial, &["init"]);
+    assert!(
+        found.status.success()
+            && found.stderr.is_empty()
+            && found.stdout
+                == Vec::from(format!(
+                    "found a store in {}; nothing changed\n",
+                    store.display()
+                )),
+        "this version opens a store it made: {found:?}"
     );
-    assert_eq!(
-        praxis(&dir, &dir, &["init", "--store", "named"]),
-        (
-            Some(0),
-            format!("made a store in {}\n", dir.join("named/.praxis").display()),
-            String::new()
-        )
+    let named = praxis(&dir, &["init", "--store", "named"]);
+    assert!(
+        named.status.success()
+            && named.stdout
+                == Vec::from(format!(
+                    "made a store in {}\n",
+                    dir.join("named/.praxis").display()
+                ))
+            && !dir.join(".praxis").exists(),
+        "praxis init --store makes the store in the folder named: {named:?}"
     );
-    assert!(!dir.join(".praxis").exists(), "{}", dir.display());
 }
 
 #[test]
 fn a_store_whose_tables_differ_is_refused_before_anything_is_written() {
-    let dir = scratch("praxis-other-tables");
+    let program = std::fs::canonicalize("../target/release/praxis").unwrap();
+    let dir = std::fs::canonicalize("../target")
+        .unwrap()
+        .join("tmp")
+        .join("praxis-other-tables");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::remove_dir_all(&dir).unwrap();
     let store = dir.join(".praxis");
     std::fs::create_dir_all(&store).unwrap();
     let earlier = rusqlite::Connection::open(store.join("praxis.db")).unwrap();
     earlier
         .execute_batch(
             "CREATE TABLE action (seq INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT NOT NULL UNIQUE, \
-             entry TEXT NOT NULL);\n\
-             CREATE TABLE lease (claim TEXT NOT NULL, machine TEXT NOT NULL, worker TEXT NOT NULL, \
-             token INTEGER NOT NULL CHECK (token > 0), expires REAL NOT NULL, \
-             PRIMARY KEY (claim, machine));",
+             entry TEXT NOT NULL);",
         )
         .unwrap();
-    let tables = || -> Vec<String> {
+    let tables = || -> Vec<Vec<u8>> {
         earlier
             .prepare("SELECT name FROM sqlite_master ORDER BY name")
             .unwrap()
-            .query_map([], |row| row.get(0))
+            .query_map([], |row| Ok(Vec::from(row.get_unwrap::<usize, String>(0))))
             .unwrap()
-            .collect::<rusqlite::Result<_>>()
-            .unwrap()
+            .map(|table| table.unwrap())
+            .collect()
     };
     let before = tables();
-    assert_eq!(
-        praxis(&dir, &dir, &["query", "*"]),
-        (
-            Some(1),
-            String::new(),
-            format!(
-                "praxis: {} is a store whose tables differ from those this version of Praxis \
-                 makes; move the folder aside to start a new store there\n",
-                store.display()
-            )
-        )
+    let refused = Command::new(&program)
+        .args(["query", "*"])
+        .current_dir(&dir)
+        .output()
+        .unwrap();
+    assert!(
+        refused.status.code().unwrap() == 1
+            && refused.stdout.is_empty()
+            && refused.stderr
+                == Vec::from(format!(
+                    "praxis: {} is a store whose tables differ from those this version of \
+                     Praxis makes; move the folder aside to start a new store there\n",
+                    store.display()
+                ))
+            && tables() == before,
+        "a store whose action table keeps text is refused, and stays as it was: {refused:?}"
     );
-    assert_eq!(tables(), before, "the refused store is as it was");
-}
-
-fn fed(home: &Path, args: &[&str], input: &[u8]) -> (Option<i32>, String, String) {
-    let child = Command::new(std::fs::canonicalize("../target/release/praxis").unwrap())
-        .args(args)
-        .current_dir(home)
-        .env("HOME", home)
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .unwrap();
-    child.stdin.as_ref().unwrap().write_all(input).unwrap();
-    let Output {
-        status,
-        stdout,
-        stderr,
-    } = child.wait_with_output().unwrap();
-    (
-        status.code(),
-        String::from_utf8(stdout).unwrap(),
-        String::from_utf8(stderr).unwrap(),
-    )
-}
-
-fn keyed(name: &str) -> PathBuf {
-    let dir = scratch(name);
-    std::fs::create_dir_all(dir.join(".ssh")).unwrap();
-    let made = Command::new("ssh-keygen")
-        .args(["-q", "-t", "ed25519", "-N", "", "-C", "", "-f"])
-        .arg(dir.join(".ssh").join("id_ed25519"))
-        .status()
-        .unwrap();
-    assert!(made.success(), "ssh-keygen: {made}");
-    dir
 }
 
 #[test]
 fn bytes_are_a_statement_unless_they_are_the_encoding_of_a_claim_with_premises() {
-    let dir = keyed("praxis-encoding");
-    let [one, two, three] = ["1", "2", "3"].map(|digit| digit.repeat(64));
-    [
+    let program = std::fs::canonicalize("../target/release/praxis").unwrap();
+    let dir = std::fs::canonicalize("../target")
+        .unwrap()
+        .join("tmp")
+        .join("praxis-encoding");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::remove_dir_all(&dir).unwrap();
+    std::fs::create_dir_all(&dir).unwrap();
+    let fed = |args: &[&str], input: &[u8]| {
+        let child = Command::new(&program)
+            .args(args)
+            .current_dir(&dir)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        child.stdin.as_ref().unwrap().write_all(input).unwrap();
+        child.wait_with_output().unwrap()
+    };
+    let made = [fed(&["init"], b""), fed(&["key", "me"], b"")];
+    let [one, two, three, upper] =
+        ['1', '2', '3', 'A'].map(|digit| std::iter::repeat_n(digit, 64).collect::<String>());
+    let refused = [
         format!("premise {one}\n"),
         format!("premise {one}\npremise {two}\nconclusion {three}\n"),
     ]
-    .iter()
-    .for_each(|bytes| {
-        assert_eq!(
-            fed(&dir, &["claim", "--store", "."], bytes.as_bytes()),
-            (
-                Some(1),
-                String::new(),
-                "praxis: a statement that is the encoding of a claim with premises is that \
-                 claim: write it with its premises\n"
-                    .to_owned()
-            ),
-            "{bytes:?}"
-        );
-    });
+    .map(|bytes| fed(&["claim", "--key", "me"], &Vec::from(bytes)));
+    assert!(
+        refused.iter().all(|wrote| {
+            wrote.status.code().unwrap() == 1
+                && wrote.stdout.is_empty()
+                && wrote.stderr
+                    == b"praxis: a statement that is the encoding of a claim with premises is \
+                         that claim: write it with its premises\n"
+        }),
+        "the encoding of a claim with premises is no statement: {made:?} {refused:?}"
+    );
     let statements = [
-        format!("premise {two}\npremise {one}\n"),
-        format!("premise {one}\npremise {one}\n"),
-        format!("conclusion {one}\n"),
-        format!("premise {one}\nconclusion {two}\nconclusion {three}\n"),
-        format!("premise {}\n", "A".repeat(64)),
-        "premise 1234\n".to_owned(),
-        format!("premise {one}\nconclusion {two}"),
-    ];
-    statements.iter().for_each(|bytes| {
-        let wrote = fed(&dir, &["claim", "--store", "."], bytes.as_bytes());
-        assert_eq!((wrote.0, wrote.2.as_str()), (Some(0), ""), "{bytes:?}");
-    });
-    assert_eq!(
-        praxis(&dir, &dir, &["query", "--store", ".", "*"]),
         (
-            Some(0),
-            statements
-                .iter()
-                .enumerate()
-                .map(|(index, bytes)| {
-                    let text = bytes.trim_end();
-                    format!(
-                        "px-{} [not accepted] {}\n",
-                        index + 1,
-                        text.split_once('\n')
-                            .map_or_else(|| text.to_owned(), |(line, _)| format!("{line} …"))
-                    )
-                })
-                .collect::<String>(),
-            String::new()
+            format!("premise {two}\npremise {one}\n"),
+            format!("premise {two} …"),
         ),
-        "each statement reads back as the statement it was written as"
+        (
+            format!("premise {one}\npremise {one}\n"),
+            format!("premise {one} …"),
+        ),
+        (format!("conclusion {one}\n"), format!("conclusion {one}")),
+        (
+            format!("premise {one}\nconclusion {two}\nconclusion {three}\n"),
+            format!("premise {one} …"),
+        ),
+        (
+            format!("premise {upper}\n"),
+            format!("premise {upper}"),
+        ),
+        ("premise 1234\n".to_owned(), "premise 1234".to_owned()),
+        (
+            format!("premise {one}\nconclusion {two}"),
+            format!("premise {one} …"),
+        ),
+    ];
+    let wrote: Vec<i32> = statements
+        .iter()
+        .map(|(bytes, _)| {
+            fed(&["claim", "--key", "me"], &Vec::from(bytes.clone()))
+                .status
+                .code()
+                .unwrap()
+        })
+        .collect();
+    let listed = fed(&["query", "*"], b"");
+    assert!(
+        wrote == [0; 7]
+            && listed.stdout
+                == statements
+                    .iter()
+                    .enumerate()
+                    .flat_map(|(index, (_, shown))| {
+                        Vec::from(format!("px-{} [not accepted] {shown}\n", index + 1))
+                    })
+                    .collect::<Vec<u8>>(),
+        "each statement reads back as the statement it was written as: {listed:?}"
     );
 }
 
 #[test]
 fn a_claim_whose_premise_or_conclusion_has_premises_is_refused() {
-    let dir = keyed("praxis-premise-with-premises");
-    ["2 + 2 = 4", "4 is even"].iter().for_each(|statement| {
-        let wrote = praxis(&dir, &dir, &["claim", "--store", ".", statement]);
-        assert_eq!(wrote.0, Some(0), "{wrote:?}");
-    });
-    let (code, joined, err) = praxis(
-        &dir,
-        &dir,
-        &["claim", "--premise", "px-1", "--conclusion", "px-2"],
-    );
-    assert_eq!((code, err.as_str()), (Some(0), ""), "{joined}");
-    let joined = joined.trim_end();
-    [
-        ["--premise", joined, "--conclusion", "px-1"],
-        ["--premise", "px-1", "--conclusion", joined],
-    ]
-    .iter()
-    .for_each(|args| {
-        assert_eq!(
-            praxis(&dir, &dir, &[&["claim"][..], &args[..]].concat()),
-            (
-                Some(1),
-                String::new(),
-                format!(
-                    "praxis: {joined} is a claim with premises: each premise and each \
-                     conclusion is a statement\n"
-                )
-            ),
-            "praxis claim {args:?}"
-        );
-    });
-}
-
-#[test]
-fn a_named_view_is_read_from_its_file_in_the_views_folder_and_its_change_is_written_there() {
-    let dir = scratch("praxis-views-folder");
-    let views = dir.join(".praxis/views");
-    std::fs::create_dir_all(&views).unwrap();
-    let (kept, added) = ("a".repeat(64), "b".repeat(64));
-    std::fs::write(views.join("old"), format!("machine {kept}\n")).unwrap();
-    assert_eq!(
-        praxis(&dir, &dir, &["view", "trust", "--store", ".", "--view", "old", &added]),
-        (
-            Some(0),
-            format!("machine {kept}\nmachine {added}\n"),
-            String::new()
-        )
-    );
-    assert_eq!(
-        std::fs::read_to_string(views.join("old")).unwrap(),
-        format!("machine {kept}\nmachine {added}\n")
-    );
-}
-
-#[test]
-fn praxis_trust_name_writes_a_name_on_the_line_and_each_later_change_keeps_it() {
-    let dir = scratch("praxis-views-names");
-    let views = dir.join(".praxis/views");
-    std::fs::create_dir_all(&views).unwrap();
-    std::fs::write(views.join("named"), "").unwrap();
-    let (solver, other) = ("a".repeat(64), "b".repeat(64));
-    assert_eq!(
-        praxis(
-            &dir,
-            &dir,
-            &["view", "trust", "--store", ".", "--view", "named", "--name", " the z3 solver ", &solver]
-        ),
-        (
-            Some(0),
-            format!("machine {solver} the z3 solver\n"),
-            String::new()
-        )
-    );
-    assert_eq!(
-        praxis(&dir, &dir, &["view", "trust", "--store", ".", "--view", "named", &other, &solver]),
-        (
-            Some(0),
-            format!("machine {solver} the z3 solver\nmachine {other}\n"),
-            String::new()
-        )
-    );
-    let (code, out, err) = praxis(
-        &dir,
-        &dir,
-        &["view", "trust", "--store", ".", "--view", "named", "--name", "both", &solver, &other],
-    );
-    assert!(
-        code == Some(1) && out.is_empty() && err.contains("--name"),
-        "praxis view trust refuses a name for two members: {code:?} {out} {err}"
-    );
-    assert_eq!(
-        praxis(
-            &dir,
-            &dir,
-            &["view", "trust", "--store", ".", "--view", "named", "--remove", &solver]
-        ),
-        (Some(0), format!("machine {other}\n"), String::new())
-    );
-    assert_eq!(
-        std::fs::read_to_string(views.join("named")).unwrap(),
-        format!("machine {other}\n"),
-        "praxis view trust --remove removes the line with its name"
-    );
-}
-
-#[test]
-fn view_trust_remove_takes_out_what_view_trust_added() {
-    let dir = scratch("praxis-view-trust-remove");
-    let views = dir.join(".praxis/views");
-    std::fs::create_dir_all(&views).unwrap();
-    let (kept, machine, key) = ("a".repeat(64), "b".repeat(64), "c".repeat(64));
-    std::fs::write(views.join("trial"), format!("machine {kept}\n")).unwrap();
-    let member = format!("key:{key}");
-    assert_eq!(
-        praxis(
-            &dir,
-            &dir,
-            &["view", "trust", "--store", ".", "--view", "trial", &machine, &member]
-        ),
-        (
-            Some(0),
-            format!("machine {kept}\nmachine {machine}\nkey {key}\n"),
-            String::new()
-        )
-    );
-    assert_eq!(
-        praxis(
-            &dir,
-            &dir,
-            &["view", "trust", "--store", ".", "--view", "trial", "--remove", &machine, &member]
-        ),
-        (Some(0), format!("machine {kept}\n"), String::new())
-    );
-    assert_eq!(
-        std::fs::read_to_string(views.join("trial")).unwrap(),
-        format!("machine {kept}\n"),
-        "the named view's file is as it was before praxis view trust"
-    );
-}
-
-#[test]
-fn a_view_and_a_machines_program_are_in_the_stores_folder_and_a_view_named_by_a_path_is_refused() {
     let program = std::fs::canonicalize("../target/release/praxis").unwrap();
-    let dir = scratch("praxis-store-folder");
-    let (home, folder) = (dir.join("home"), dir.join("folder"));
-    let (apart, views) = (home.join(".praxis/views"), folder.join(".praxis/views"));
-    std::fs::create_dir_all(&apart).unwrap();
+    let dir = std::fs::canonicalize("../target")
+        .unwrap()
+        .join("tmp")
+        .join("praxis-premise-with-premises");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::remove_dir_all(&dir).unwrap();
+    std::fs::create_dir_all(&dir).unwrap();
+    let praxis = |args: &[&str]| {
+        Command::new(&program)
+            .args(args)
+            .current_dir(&dir)
+            .output()
+            .unwrap()
+    };
+    let made = [
+        &["init"][..],
+        &["key", "me"],
+        &["claim", "--key", "me", "2 + 2 = 4"],
+        &["claim", "--key", "me", "4 is even"],
+    ]
+    .map(praxis);
+    let joined = praxis(&[
+        "claim",
+        "--key",
+        "me",
+        "--premise",
+        "px-1",
+        "--conclusion",
+        "px-2",
+    ]);
+    let refused = [
+        praxis(&[
+            "claim",
+            "--key",
+            "me",
+            "--premise",
+            "px-3",
+            "--conclusion",
+            "px-1",
+        ]),
+        praxis(&[
+            "claim",
+            "--key",
+            "me",
+            "--premise",
+            "px-1",
+            "--conclusion",
+            "px-3",
+        ]),
+    ];
+    let said: Vec<u8> = [
+        b"praxis: ".to_vec(),
+        joined.stdout.iter().take(64).copied().collect(),
+        b" is a claim with premises: each premise and each conclusion is a statement\n".to_vec(),
+    ]
+    .concat();
+    assert!(
+        joined.status.success()
+            && refused.iter().all(|wrote| {
+                wrote.status.code().unwrap() == 1 && wrote.stdout.is_empty() && wrote.stderr == said
+            }),
+        "a premise and a conclusion are statements: {made:?} {joined:?} {refused:?}"
+    );
+}
+
+#[test]
+fn a_named_views_file_has_the_five_lines_and_any_other_line_is_refused() {
+    let program = std::fs::canonicalize("../target/release/praxis").unwrap();
+    let dir = std::fs::canonicalize("../target")
+        .unwrap()
+        .join("tmp")
+        .join("praxis-view-lines");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::remove_dir_all(&dir).unwrap();
+    let views = dir.join(".praxis/views");
     std::fs::create_dir_all(&views).unwrap();
     let praxis = |args: &[&str]| {
         Command::new(&program)
             .args(args)
-            .current_dir(&folder)
-            .env_clear()
-            .env("HOME", &home)
+            .current_dir(&dir)
             .output()
             .unwrap()
     };
-    let kept = concat!(
-        "machine ", "aaaaaaaa", "aaaaaaaa", "aaaaaaaa", "aaaaaaaa", "aaaaaaaa", "aaaaaaaa",
-        "aaaaaaaa", "aaaaaaaa", "\n"
-    );
-    let added = concat!(
-        "bbbbbbbb", "bbbbbbbb", "bbbbbbbb", "bbbbbbbb", "bbbbbbbb", "bbbbbbbb", "bbbbbbbb",
-        "bbbbbbbb"
-    );
-    std::fs::write(apart.join("trial"), kept).unwrap();
-    std::fs::write(dir.join("kept"), kept).unwrap();
-    std::fs::write(dir.join("added"), format!("machine {added}\n")).unwrap();
-    std::fs::write(views.join("trial"), b"").unwrap();
-    std::fs::write(folder.join("sum"), b"#!/bin/sh\nexit 0\n").unwrap();
-    assert!(
-        praxis(&["init"]).status.success(),
-        "praxis init makes the store"
-    );
-    let trusted = praxis(&["view", "trust", "--view", "trial", added]);
-    assert!(
-        trusted.status.success()
-            && trusted.stderr.is_empty()
-            && trusted.stdout == std::fs::read(dir.join("added")).unwrap(),
-        "the command reads the named view in the store's folder, and none in the home folder: \
-         {trusted:?}"
-    );
-    let assigned = praxis(&["view", "assign", "--view", "trial", "sum"]);
-    assert!(
-        assigned.status.success()
-            && assigned.stderr.is_empty()
-            && std::fs::read(views.join("trial")).unwrap() == assigned.stdout,
-        "the command writes the named view in the store's folder: {assigned:?}"
-    );
-    let programs: Vec<Vec<u8>> = std::fs::read_dir(folder.join(".praxis/machines"))
-        .unwrap()
-        .map(|entry| std::fs::read(entry.unwrap().path()).unwrap())
-        .collect();
-    assert!(
-        programs == [std::fs::read(folder.join("sum")).unwrap()],
-        "the command keeps the machine's program in the store's folder: {programs:?}"
+    let made = praxis(&["init"]);
+    let [a, b, c, d, e] =
+        ['a', 'b', 'c', 'd', 'e'].map(|digit| std::iter::repeat_n(digit, 64).collect::<String>());
+    let lines = format!("trust {a} the forecaster\naside {c}\ngoal {c}\nassign {b}\nmachine {b} {d}\n");
+    std::fs::write(views.join("five"), &lines).unwrap();
+    let read = praxis(&["query", "--view", "five", "aside"]);
+    let trusted = praxis(&["view", "trust", "--view", "five", "--name", " the solver ", &e]);
+    let after = format!(
+        "trust {a} the forecaster\ntrust {e} the solver\naside {c}\ngoal {c}\nassign {b}\nmachine {b} {d}\n"
     );
     assert!(
-        std::fs::read(apart.join("trial")).unwrap() == std::fs::read(dir.join("kept")).unwrap(),
-        "the home folder's file of the same name is as it was"
+        made.status.success()
+            && read.status.success()
+            && read.stdout == Vec::from(format!("key {c}\n"))
+            && trusted.status.success()
+            && trusted.stdout == Vec::from(after.clone())
+            && std::fs::read(views.join("five")).unwrap() == Vec::from(after),
+        "a named view's file has the lines trust, aside, goal, assign and machine, and a \
+         change writes them back: {read:?} {trusted:?}"
     );
+    let removed = praxis(&["view", "trust", "--view", "five", "--remove", &e]);
+    let two = praxis(&["view", "trust", "--view", "five", "--name", "both", &a, &e]);
+    let prefixed = praxis(&["view", "trust", "--view", "five", &format!("key:{e}")]);
+    let unassignable = praxis(&["view", "assign", "--view", "five", &a]);
     assert!(
-        !home.join(".praxis/machines").exists(),
-        "no program is kept in the home folder"
-    );
-    ["./trial", ".praxis/views/trial"]
-        .into_iter()
-        .for_each(|path| {
-            let refused = praxis(&["query", "--view", path, "*"]);
-            assert!(
+        removed.status.success()
+            && removed.stdout == Vec::from(lines.clone())
+            && [&two, &prefixed, &unassignable].iter().all(|refused| {
                 refused.status.code().unwrap() == 1
                     && refused.stdout.is_empty()
-                    && refused
-                        .stderr
-                        .starts_with(b"praxis: a named view's name is a name"),
-                "praxis query --view {path} is refused: {refused:?}"
-            );
-        });
+                    && !refused.stderr.is_empty()
+            })
+            && std::fs::read(views.join("five")).unwrap() == Vec::from(lines),
+        "--remove takes a key out with its name, and the command refuses a name for two \
+         keys, a key with a prefix, and the assigning of a key with no machine line: \
+         {removed:?} {two:?} {prefixed:?} {unassignable:?}"
+    );
+    let refused = [
+        format!("key {a}\n"),
+        format!("machine {a}\n"),
+        format!("assign {a}\n"),
+    ]
+    .map(|line| {
+        std::fs::write(views.join("other"), line).unwrap();
+        praxis(&["query", "--view", "other", "*"])
+    });
+    assert!(
+        refused.iter().all(|read| {
+            read.status.code().unwrap() == 1 && read.stdout.is_empty() && !read.stderr.is_empty()
+        }),
+        "a key line, a machine line with no key, and an assign line with no machine line are \
+         refused: {refused:?}"
+    );
+    let pathed = ["./five", ".praxis/views/five"].map(|path| praxis(&["query", "--view", path, "*"]));
+    assert!(
+        pathed.iter().all(|read| {
+            read.status.code().unwrap() == 1
+                && read.stdout.is_empty()
+                && read
+                    .stderr
+                    .starts_with(b"praxis: a named view's name is a name")
+        }),
+        "a named view named by a path is refused: {pathed:?}"
+    );
 }
 
 #[test]
-fn each_removed_command_exits_1_with_the_usage_and_help_view_prints_the_four() {
-    let dir = scratch("praxis-removed-commands");
-    let (code, usage, err) = praxis(&dir, &dir, &["help"]);
-    assert_eq!((code, err.as_str()), (Some(0), ""), "{usage}");
-    let machine = "a".repeat(64);
-    [
-        &["trust", machine.as_str()][..],
-        &["distrust", machine.as_str()],
+fn view_machine_copies_the_program_under_its_hash_and_makes_its_pair_once() {
+    let program = std::fs::canonicalize("../target/release/praxis").unwrap();
+    let dir = std::fs::canonicalize("../target")
+        .unwrap()
+        .join("tmp")
+        .join("praxis-view-machine");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::remove_dir_all(&dir).unwrap();
+    std::fs::create_dir_all(&dir).unwrap();
+    let praxis = |args: &[&str]| {
+        Command::new(&program)
+            .args(args)
+            .current_dir(&dir)
+            .output()
+            .unwrap()
+    };
+    std::fs::write(dir.join("sum"), b"#!/bin/sh\nexit 0\n").unwrap();
+    let made = praxis(&["init"]);
+    let added = praxis(&["view", "machine", "sum"]);
+    let files = |folder: &str| -> Vec<std::path::PathBuf> {
+        std::fs::read_dir(dir.join(".praxis").join(folder))
+            .unwrap()
+            .map(|entry| entry.unwrap().path())
+            .collect()
+    };
+    let (programs, privates) = (files("machines"), files("keys"));
+    match (programs.as_slice(), privates.as_slice()) {
+        ([kept], [private]) => {
+            let pair = std::fs::read(private).unwrap();
+            let line = Vec::from(format!(
+                "machine {} {}\n",
+                pair.iter()
+                    .skip(32)
+                    .map(|byte| format!("{byte:02x}"))
+                    .collect::<String>(),
+                Path::new(kept.file_name().unwrap()).display()
+            ));
+            let key: Vec<u8> = line.iter().skip(8).take(64).copied().collect();
+            let again = praxis(&["view", "machine", "--view", "second", "sum"]);
+            let assigned = praxis(&["view", "assign", &String::from_utf8(key).unwrap()]);
+            let pathed = praxis(&["view", "assign", "sum"]);
+            assert!(
+                made.status.success()
+                    && added.status.success()
+                    && added.stdout == line
+                    && kept.file_name() == private.file_name()
+                    && std::fs::read(kept).unwrap() == std::fs::read(dir.join("sum")).unwrap()
+                    && std::fs::metadata(kept).unwrap().permissions().mode() & 0o777 == 0o555
+                    && std::fs::metadata(private).unwrap().permissions().mode() & 0o777 == 0o600
+                    && pair.len() == 64
+                    && again.status.success()
+                    && again.stdout == line
+                    && std::fs::read(private).unwrap() == pair
+                    && files("keys").len() == 1
+                    && assigned.status.success()
+                    && assigned.stdout.ends_with(&line)
+                    && pathed.status.code().unwrap() == 1
+                    && pathed.stdout.is_empty(),
+                "the command copies the program into the store's folder under its hash, makes \
+                 a pair under that hash once, and writes the machine line with the pair's \
+                 key; view assign takes that key and refuses a program's path: {added:?} \
+                 {again:?} {assigned:?} {pathed:?}"
+            );
+        }
+        _ => panic!("one program and one private key: {added:?} {programs:?} {privates:?}"),
+    }
+}
+
+#[test]
+fn each_removed_command_exits_1_with_the_usage_and_help_view_prints_the_five() {
+    let program = std::fs::canonicalize("../target/release/praxis").unwrap();
+    let dir = std::fs::canonicalize("../target")
+        .unwrap()
+        .join("tmp")
+        .join("praxis-removed-commands");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::remove_dir_all(&dir).unwrap();
+    std::fs::create_dir_all(&dir).unwrap();
+    let praxis = |args: &[&str]| {
+        Command::new(&program)
+            .args(args)
+            .current_dir(&dir)
+            .output()
+            .unwrap()
+    };
+    let made = praxis(&["init"]);
+    let usage = praxis(&["help"]);
+    let key: String = std::iter::repeat_n('a', 64).collect();
+    let removed = [
+        &["trust", &key][..],
+        &["distrust", &key],
         &["aside", "px-1"],
         &["goal", "px-1"],
-        &["order", machine.as_str()],
+        &["order", &key],
         &["run", "px-1"],
         &["view"],
-        &["view", "distrust", machine.as_str()],
-        &["view", "order", machine.as_str()],
+        &["view", "distrust", &key],
+        &["view", "order", &key],
+        &["view", "machine"],
+        &["sign", "px-1", &key, "0"],
+        &["work", "--key", "me"],
     ]
-    .iter()
-    .for_each(|args| {
-        assert_eq!(
-            praxis(&dir, &dir, args),
-            (Some(1), String::new(), usage.clone()),
-            "praxis {args:?}"
-        );
-    });
-    assert!(!dir.join(".praxis").exists(), "no named view was written");
-    assert_eq!(
-        praxis(&dir, &dir, &["view", "--help"]),
-        (Some(0), usage.clone(), String::new()),
-        "praxis view --help prints the usage"
-    );
-    let (code, described, err) = praxis(&dir, &dir, &["help", "view"]);
+    .map(praxis);
+    let described = praxis(&["help", "view"]);
     assert!(
-        code == Some(0)
-            && err.is_empty()
-            && described
-                .lines()
-                .filter_map(|line| line.strip_prefix("usage: praxis view "))
-                .filter_map(|rest| rest.split(' ').next())
-                .eq(["trust", "aside", "goal", "assign"]),
-        "{code:?} {described:?} {err:?}"
+        made.status.success()
+            && usage.status.success()
+            && removed.iter().all(|ran| {
+                ran.status.code().unwrap() == 1
+                    && ran.stdout.is_empty()
+                    && ran.stderr == [b"praxis: ".to_vec(), usage.stdout.clone()].concat()
+                    || ran.stderr == usage.stdout
+            })
+            && !dir.join(".praxis/views").exists()
+            && described.status.success()
+            && ["trust", "aside", "goal", "assign", "machine"]
+                .map(|word| Vec::from(format!("usage: praxis view {word} ")))
+                .iter()
+                .all(|line| {
+                    described
+                        .stdout
+                        .windows(line.len())
+                        .any(|window| window == line.as_slice())
+                }),
+        "each removed form prints the usage and writes nothing, and praxis help view \
+         describes the five view commands: {removed:?} {described:?}"
     );
 }

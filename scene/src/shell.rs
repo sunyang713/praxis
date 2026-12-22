@@ -2,8 +2,8 @@ use crate::draw::{Item, Scene, item};
 use crate::hood;
 use crate::state::{Order, State};
 use crate::views::{Applies, Context, LIST, Surface};
-use crate::world::{Basis, Kind, Mark, Marks, Read, World, glyph};
-use praxis_log::{Action, Exit, Type, View};
+use crate::world::{Basis, Mark, Marks, Read, World, glyph};
+use praxis_log::{Action, Exit, View};
 use std::collections::BTreeSet;
 use std::rc::Rc;
 
@@ -137,25 +137,25 @@ pub fn acted(world: &World, state: &State, act: &str) -> State {
                 ..state.clone()
             }
         }
-        "trust" => world.kind(rest).map_or_else(
-            || state.clone(),
-            |kind| {
-                let entry = format!("{}:{rest}", kind.word());
-                let held = match kind {
-                    Kind::Machine => world.choices.machines.contains(rest),
-                    Kind::Key => world.choices.keys.contains(rest),
-                };
-                let (add, drop) =
-                    toggled(base(held), &state.add, &state.drop, &entry, &|other| {
-                        *other == entry
-                    });
+        "trust" => {
+            if world.known.contains(rest) {
+                let entry = format!("key:{rest}");
+                let (add, drop) = toggled(
+                    base(world.choices.keys.contains(rest)),
+                    &state.add,
+                    &state.drop,
+                    &entry,
+                    &|other| *other == entry,
+                );
                 State {
                     add,
                     drop,
                     ..state.clone()
                 }
-            },
-        ),
+            } else {
+                state.clone()
+            }
+        }
         _ => state.clone(),
     }
 }
@@ -193,18 +193,12 @@ fn counted(count: usize, noun: &str) -> String {
     format!("{count} {noun}{}", if count == 1 { "" } else { "s" })
 }
 
-fn proved(whole: &View, machine: &str) -> (String, String) {
+fn proved(whole: &View, key: &str) -> (String, String) {
     let runs: Vec<(&String, bool)> = whole
         .actions
         .iter()
-        .filter_map(|action| match &action.r#type {
-            Type::Sign {
-                claim,
-                machine: by,
-                exit,
-            } if by == machine => Some((claim, matches!(exit, Exit::Proved))),
-            Type::Sign { .. } | Type::Claim { .. } => None,
-        })
+        .filter(|action| action.key == key)
+        .map(|action| (&action.claim, matches!(action.exit, Exit::Proved)))
         .collect();
     let ran: BTreeSet<&String> = runs.iter().map(|(claim, _)| *claim).collect();
     let held: BTreeSet<&String> = runs
@@ -218,30 +212,9 @@ fn proved(whole: &View, machine: &str) -> (String, String) {
         (ran, held) => format!("{held} of {}", counted(ran, "claim")),
     };
     let sentence = format!(
-        "it ran on {} and proved {}",
+        "it signed an exit on {} and exit 0 on {}",
         counted(ran.len(), "claim"),
         held.len()
-    );
-    (label, sentence)
-}
-
-fn signed(whole: &View, key: &str) -> (String, String) {
-    let (claims, signs) = whole
-        .actions
-        .iter()
-        .filter(|action| action.key == key)
-        .fold((0, 0), |(claims, signs), action| match &action.r#type {
-            Type::Claim { .. } => (claims + 1, signs),
-            Type::Sign { .. } => (claims, signs + 1),
-        });
-    let label = match claims + signs {
-        0 => "no action".to_owned(),
-        all => counted(all, "action"),
-    };
-    let sentence = format!(
-        "it signed {} and the results of {}",
-        counted(claims, "claim"),
-        counted(signs, "run")
     );
     (label, sentence)
 }
@@ -304,7 +277,6 @@ fn line(world: &World, read: &Read, id: &str, to: &dyn Fn(&str) -> String) -> It
 }
 
 struct Signed<'a> {
-    machine: &'a String,
     key: &'a String,
     exit: Exit,
     counts: bool,
@@ -314,49 +286,32 @@ fn signs<'a>(read: &'a Read, id: &str) -> Vec<Signed<'a>> {
     read.view
         .actions
         .iter()
-        .filter_map(|action| match &action.r#type {
-            Type::Sign {
-                claim,
-                machine,
-                exit,
-            } if claim == id => Some(Signed {
-                machine,
-                key: &action.key,
-                exit: *exit,
-                counts: read.view.machines.contains(machine)
-                    && read.view.keys.contains(&action.key),
-            }),
-            Type::Sign { .. } | Type::Claim { .. } => None,
+        .filter(|action| action.claim == id)
+        .map(|action| Signed {
+            key: &action.key,
+            exit: action.exit,
+            counts: read.view.keys.contains(&action.key),
         })
         .collect()
 }
 
-fn vouched(world: &World, read: &Read, sign: &Signed<'_>) -> Item {
-    let (machine, key) = (
-        world.called(Kind::Machine, sign.machine),
-        world.called(Kind::Key, sign.key),
-    );
+fn vouched(world: &World, sign: &Signed<'_>) -> Item {
+    let key = world.called(sign.key);
     let (class, mark, verb) = match sign.exit {
         Exit::Proved => ("proved", "✓", "proved"),
         Exit::NotProved => ("not-proved", "✗", "not proved"),
         Exit::Declined => ("declined", "–", "declined"),
     };
-    let doubt = match (
-        read.view.machines.contains(sign.machine),
-        read.view.keys.contains(sign.key),
-    ) {
-        (true, true) => String::new(),
-        (false, true) => {
-            format!(", which this view does not count: it does not trust {machine}")
-        }
-        (true, false) => format!(", which this view does not count: it does not trust {key}"),
-        (false, false) => ", which this view does not count: it trusts neither".to_owned(),
+    let doubt = if sign.counts {
+        String::new()
+    } else {
+        format!(", which this view does not count: it does not trust {key}")
     };
     item(
         "p",
         &format!("sign {class}{}", if sign.counts { "" } else { " foreign" }),
     )
-    .text(&format!("{mark} {verb} by {machine}, signed by {key}{doubt}"))
+    .text(&format!("{mark} {verb} by {key}{doubt}"))
 }
 
 fn earliest(
@@ -405,7 +360,7 @@ fn pane(
     let vouching = |counts: bool, exit: Exit| -> Vec<Item> {
         on.iter()
             .filter(|sign| sign.counts == counts && sign.exit == exit)
-            .map(|sign| vouched(world, read, sign))
+            .map(|sign| vouched(world, sign))
             .collect()
     };
     let proofs = vouching(true, Exit::Proved);
@@ -416,13 +371,7 @@ fn pane(
         signs(read, rule)
             .iter()
             .filter(|sign| sign.counts && sign.exit == Exit::Proved)
-            .map(|sign| {
-                format!(
-                    "{} proved and {} signed",
-                    world.called(Kind::Machine, sign.machine),
-                    world.called(Kind::Key, sign.key)
-                )
-            })
+            .map(|sign| format!("{} proved", world.called(sign.key)))
             .collect::<Vec<_>>()
             .join(" and that ")
     };
@@ -691,12 +640,10 @@ fn pane(
                         &format!("sign {class}{}", if sign.counts { "" } else { " foreign" }),
                     )
                     .text(&format!(
-                        "{mark} sign of exit {}: the machine {}, {}; the key {}, {}{}",
+                        "{mark} sign of exit {}: the key {}, {}{}",
                         sign.exit.code(),
-                        sign.machine,
-                        world.called(Kind::Machine, sign.machine),
                         sign.key,
-                        world.called(Kind::Key, sign.key),
+                        world.called(sign.key),
                         if sign.counts {
                             ""
                         } else {
@@ -754,7 +701,7 @@ pub fn scene(
     let id = |name: &str| world.id(name);
     let label = |id: &str| world.label(id);
     let reading = |id: &str| world.reading(id);
-    let named = |kind: Kind, id: &str| world.called(kind, id);
+    let named = |id: &str| world.called(id);
     let context = Context {
         state,
         read: &read,
@@ -851,16 +798,13 @@ pub fn scene(
             })),
         ),
     });
-    let switch = |kind: Kind, id: &String, (deed, sentence): (String, String)| -> Item {
-        let on = match kind {
-            Kind::Machine => basis.machines.contains(id),
-            Kind::Key => basis.keys.contains(id),
-        };
+    let switch = |id: &String, (deed, sentence): (String, String)| -> Item {
+        let on = basis.keys.contains(id);
         let act = format!("trust {id}");
-        let name = world.called(kind, id);
+        let name = world.called(id);
         item(
             "button",
-            &format!("switch {}{}", kind.word(), if on { " on" } else { "" }),
+            &format!("switch key{}", if on { " on" } else { "" }),
         )
         .key(id)
         .with([
@@ -873,7 +817,7 @@ pub fn scene(
         .title(&format!(
             "{name}, {deed}: {sentence} in this store{}; press to {} it",
             if lifted {
-                format!("; under the hood, the {} {id}", kind.word())
+                format!("; under the hood, the key {id}")
             } else {
                 String::new()
             },
@@ -886,15 +830,20 @@ pub fn scene(
         std::iter::once(item("span", "name").text("trust"))
             .chain(
                 world
-                    .members(Kind::Machine)
+                    .whole
+                    .actions
                     .iter()
-                    .map(|id| switch(Kind::Machine, id, proved(&world.whole, id))),
-            )
-            .chain(
-                world
-                    .members(Kind::Key)
-                    .iter()
-                    .map(|id| switch(Kind::Key, id, signed(&world.whole, id))),
+                    .map(|action| &action.key)
+                    .chain(&world.choices.keys)
+                    .fold(Vec::new(), |seen: Vec<&String>, id| {
+                        if seen.contains(&id) {
+                            seen
+                        } else {
+                            seen.into_iter().chain([id]).collect()
+                        }
+                    })
+                    .into_iter()
+                    .map(|id| switch(id, proved(&world.whole, id))),
             ),
     );
     let focus = world.id(&state.focus);
@@ -951,35 +900,21 @@ pub fn scene(
         world.hits(&basis, &state.q)?
     };
     let plain = |action: &Action| -> String {
-        match &action.r#type {
-            Type::Claim { claim } => format!(
-                "{} wrote: {}",
-                world.called(Kind::Key, &action.key),
-                world.said(claim)
-            ),
-            Type::Sign {
-                claim,
-                machine,
-                exit,
-            } => format!(
-                "{} {}, signed by {}: {}",
-                world.called(Kind::Machine, machine),
-                match exit {
-                    Exit::Proved => "proved",
-                    Exit::NotProved => "did not prove",
-                    Exit::Declined => "declined",
-                },
-                world.called(Kind::Key, &action.key),
-                world.said(claim)
-            ),
-        }
+        format!(
+            "{} {}: {}",
+            world.called(&action.key),
+            match (world.written.contains(&action.id), action.exit) {
+                (true, Exit::Proved) => "wrote",
+                (false, Exit::Proved) => "proved",
+                (_, Exit::NotProved) => "did not prove",
+                (_, Exit::Declined) => "declined",
+            },
+            world.said(&action.claim)
+        )
     };
     let told = |action: &Action| -> String {
-        let claim = match &action.r#type {
-            Type::Claim { claim } | Type::Sign { claim, .. } => claim,
-        };
         if lifted {
-            format!("{} · {}", world.label(claim), plain(action))
+            format!("{} · {}", world.label(&action.claim), plain(action))
         } else {
             plain(action)
         }
@@ -987,19 +922,11 @@ pub fn scene(
     let ticks = ordered.iter().enumerate().map(|(index, action)| {
         let classes = [
             Some("tick"),
-            match &action.r#type {
-                Type::Claim { .. } => Some("claim"),
-                Type::Sign {
-                    exit: Exit::Proved, ..
-                } => Some("proved"),
-                Type::Sign {
-                    exit: Exit::NotProved,
-                    ..
-                } => Some("not-proved"),
-                Type::Sign {
-                    exit: Exit::Declined,
-                    ..
-                } => None,
+            match (world.written.contains(&action.id), action.exit) {
+                (true, Exit::Proved) => Some("claim"),
+                (false, Exit::Proved) => Some("proved"),
+                (_, Exit::NotProved) => Some("not-proved"),
+                (_, Exit::Declined) => None,
             },
             (index < basis.count).then_some("past"),
             (index + 1 == basis.count).then_some("now"),

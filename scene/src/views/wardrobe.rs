@@ -1,7 +1,7 @@
 use crate::draw::{Item, item, real};
 use crate::views::{Applies, Context, Relations, Surface};
 use crate::world::Mark;
-use praxis_log::{Type, View};
+use praxis_log::View;
 use std::collections::{BTreeMap, BTreeSet};
 
 pub const VIEW: Surface = Surface {
@@ -534,9 +534,7 @@ fn draw(context: &Context<'_>) -> Result<Item, String> {
     let height =
         |value: i32| CURVE[0] + (high - f64::from(value)) / (high - low) * (CURVE[1] - CURVE[0]);
     let focus = (context.id)(&context.state.focus);
-    let now: Option<String> = read.view.actions.last().map(|action| match &action.r#type {
-        Type::Claim { claim } | Type::Sign { claim, .. } => claim.clone(),
-    });
+    let now: Option<String> = read.view.actions.last().map(|action| action.claim.clone());
     let concluded = |id: &String| -> Option<String> {
         end.claims
             .get(id)

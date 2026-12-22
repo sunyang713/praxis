@@ -132,7 +132,7 @@ enum Clean {
 
 type Ran = Result<(Vec<String>, Clean), Box<dyn Error>>;
 
-pub fn main(verb: &str, args: &[String]) -> ExitCode {
+pub fn main(verb: &str, args: &[String], disk: crate::Disk<'_>) -> ExitCode {
     let ran = (|| -> Ran {
         let home = PathBuf::from(env::var_os("HOME").ok_or("HOME is not set")?);
         let start = env::current_dir()?;
@@ -144,13 +144,6 @@ pub fn main(verb: &str, args: &[String]) -> ExitCode {
         {
             return Ok((vec![usage], Clean::Yes));
         }
-        let (args, machines) = match (verb, args.iter().position(|arg| arg == "--")) {
-            ("work", Some(at)) => {
-                let (before, after) = args.split_at(at);
-                (before, after.get(1..).unwrap_or_default())
-            }
-            _ => (args, &[][..]),
-        };
         let options = options(args, Options::default())?;
         let place = options.store.as_deref().map_or_else(
             || match verb {
@@ -161,9 +154,12 @@ pub fn main(verb: &str, args: &[String]) -> ExitCode {
         );
         let found = place.join(".praxis").join("praxis.db").is_file();
         let opened = || open(place);
-        let me = options.key.as_deref().map_or_else(
-            || crate::person(&home),
-            |file| crate::from_key(&start.join(file)),
+        let me = crate::signer(
+            place,
+            options.key.as_deref().unwrap_or_default(),
+            disk,
+            Ok,
+            Err,
         );
         let view = options.view.as_deref().unwrap_or(crate::FIRST_VIEW);
         let mut told = |line: &str, trace: &str| {
@@ -210,12 +206,7 @@ pub fn main(verb: &str, args: &[String]) -> ExitCode {
             }
             ("context", [name]) => {
                 let store = opened()?;
-                let read = crate::read(
-                    &store,
-                    &last(&store)?,
-                    &crate::trusted(place, view, &me)?,
-                    crate::own(&me),
-                )?;
+                let read = crate::read(&store, &last(&store)?, &crate::trusted(place, view)?)?;
                 let mut out = io::stdout().lock();
                 out.write_all(
                     &context(&read, &crate::named(&read, name)?)
@@ -224,15 +215,10 @@ pub fn main(verb: &str, args: &[String]) -> ExitCode {
                 .and_then(|()| out.flush())?;
                 Ok((Vec::new(), Clean::Yes))
             }
-            ("sign", [name, of @ .., code]) if of.len() < 2 => {
+            ("sign", [name, code]) => {
                 let mut store = opened()?;
                 let on = crate::named(
-                    &crate::read(
-                        &store,
-                        &last(&store)?,
-                        &crate::trusted(place, view, &me)?,
-                        crate::own(&me),
-                    )?,
+                    &crate::read(&store, &last(&store)?, &crate::trusted(place, view)?)?,
                     name,
                 )?;
                 let exit = Exit::ALL
@@ -244,26 +230,15 @@ pub fn main(verb: &str, args: &[String]) -> ExitCode {
                              not proved, or 77 for a claim of a form that is not checked"
                         )
                     })?;
-                match me {
-                    Err(e) => Err(Box::from(e)),
-                    Ok(signer) => {
-                        let machine = match of {
-                            [machine] => machine,
-                            _ => &signer.key,
-                        };
-                        Ok((
-                            vec![crate::by(&signer, |by| {
-                                sign(&mut store, &on, machine, exit, by)
-                            })?],
-                            Clean::Yes,
-                        ))
-                    }
-                }
+                Ok((
+                    vec![crate::by(&me?, |by| sign(&mut store, &on, exit, by))?],
+                    Clean::Yes,
+                ))
             }
             ("view goal" | "view aside", names @ [_, ..]) => {
                 let store = opened()?;
-                let before = crate::trusted(place, view, &me)?;
-                let read = crate::read(&store, &last(&store)?, &before, crate::own(&me))?;
+                let before = crate::trusted(place, view)?;
+                let read = crate::read(&store, &last(&store)?, &before)?;
                 let claims: BTreeSet<String> = names
                     .iter()
                     .map(|name| crate::named(&read, name))
@@ -287,15 +262,30 @@ pub fn main(verb: &str, args: &[String]) -> ExitCode {
                 crate::trust(place, view, &after)?;
                 Ok((crate::lines(&after), Clean::Yes))
             }
-            ("view assign", texts @ [_, ..]) => {
+            ("view assign" | "view machine", texts @ [_, ..]) => {
+                let (machines, assigned) = match (verb, texts) {
+                    ("view machine", [key, hash]) => Ok((
+                        BTreeMap::from([(key.clone(), hash.clone())]),
+                        BTreeSet::new(),
+                    )),
+                    ("view machine", _) => Err(usage.clone()),
+                    _ => texts.iter().try_fold(
+                        (BTreeMap::new(), BTreeSet::new()),
+                        |(machines, keys): (BTreeMap<String, String>, BTreeSet<String>), text| {
+                            crate::trusting(
+                                text,
+                                |member| Ok((machines.clone(), &keys | &member.keys)),
+                                Err,
+                            )
+                        },
+                    ),
+                }?;
                 let named = crate::Trusted {
-                    assigned: texts
-                        .iter()
-                        .map(|text| crate::identified(place, text, &start))
-                        .collect::<Result<_, _>>()?,
+                    machines,
+                    assigned,
                     ..crate::Trusted::default()
                 };
-                let before = crate::trusted(place, view, &me)?;
+                let before = crate::trusted(place, view)?;
                 let after = if options.remove {
                     crate::parted(&before, &named)
                 } else {
@@ -306,12 +296,7 @@ pub fn main(verb: &str, args: &[String]) -> ExitCode {
             }
             ("query", [text]) => {
                 let store = opened()?;
-                let read = crate::read(
-                    &store,
-                    &last(&store)?,
-                    &crate::trusted(place, view, &me)?,
-                    crate::own(&me),
-                )?;
+                let read = crate::read(&store, &last(&store)?, &crate::trusted(place, view)?)?;
                 Ok((
                     query(&read, &text.parse::<Term>()?)?
                         .iter()
@@ -320,21 +305,14 @@ pub fn main(verb: &str, args: &[String]) -> ExitCode {
                     Clean::Yes,
                 ))
             }
-            ("work", queries) => {
+            ("work", queries) if options.key.is_none() => {
                 let mut store = opened()?;
                 let terms = queries
                     .iter()
                     .map(|text| text.parse::<Term>())
                     .collect::<Result<Vec<_>, _>>()?;
-                let choices = crate::trusted(place, view, &me)?;
-                let named = match machines {
-                    [] => crate::assigned(place, &choices)?,
-                    named => named
-                        .iter()
-                        .map(|text| crate::machine(place, text, &start))
-                        .collect::<Result<Vec<_>, _>>()?,
-                };
-                match named.as_slice() {
+                let choices = crate::trusted(place, view)?;
+                match crate::assigned(place, &choices, disk, Ok, Err)?.as_slice() {
                     [] => Ok((Vec::new(), Clean::Yes)),
                     named => {
                         let terminal = crate::work::terminal()?;
@@ -344,10 +322,7 @@ pub fn main(verb: &str, args: &[String]) -> ExitCode {
                             view,
                             &terms,
                             named,
-                            &crate::Agent {
-                                me: &me.clone()?,
-                                terminal: terminal.as_ref(),
-                            },
+                            terminal.as_ref(),
                             &mut told,
                         )?;
                         Ok((
@@ -362,24 +337,20 @@ pub fn main(verb: &str, args: &[String]) -> ExitCode {
             }
             ("diff", actions @ ([] | [_] | [_, _])) => {
                 let store = opened()?;
-                let trusted = crate::trusted(place, view, &me)?;
+                let trusted = crate::trusted(place, view)?;
                 let wider = options.with.as_deref().map_or_else(
                     || Ok(trusted.clone()),
-                    |with| {
-                        crate::trusted(place, with, &me)
-                            .map(|other| crate::joined(&trusted, &other))
-                    },
+                    |with| crate::trusted(place, with).map(|other| crate::joined(&trusted, &other)),
                 )?;
                 let read = |given: Option<&String>,
                             trusted: &crate::Trusted|
                  -> Result<View, Box<dyn Error>> {
                     match given {
-                        None => crate::read(&store, &last(&store)?, trusted, crate::own(&me)),
+                        None => crate::read(&store, &last(&store)?, trusted),
                         Some(prefix) => crate::read(
                             &store,
                             &BTreeSet::from([action(&store, prefix)?]),
                             trusted,
-                            crate::own(&me),
                         ),
                     }
                 };
@@ -421,10 +392,8 @@ pub fn main(verb: &str, args: &[String]) -> ExitCode {
                             .iter()
                             .map(|cause| match cause {
                                 Cause::Aside { claim } => (stated(claim), None),
-                                Cause::Sign { claim, machine }
-                                | Cause::Machine { claim, machine }
-                                | Cause::Key { claim, machine, .. } => {
-                                    (stated(claim), Some(crate::abbrev(machine)))
+                                Cause::Sign { claim, key } | Cause::Key { claim, key } => {
+                                    (stated(claim), Some(crate::abbrev(key)))
                                 }
                             })
                             .fold(BTreeMap::new(), |causes, (claim, machine)| {
@@ -499,29 +468,27 @@ pub fn main(verb: &str, args: &[String]) -> ExitCode {
                 let members = texts
                     .iter()
                     .try_fold(crate::Trusted::default(), |named, text| {
-                        crate::member(text, place, &start)
-                            .map(|member| crate::joined(&named, &member))
+                        crate::trusting(text, |member| Ok(crate::joined(&named, &member)), Err)
                     })?;
                 let named = match (options.name.as_deref().map(str::trim), options.remove, texts) {
                     (None, ..) => Ok(members),
                     (Some(noun), false, [_]) if !noun.is_empty() && !noun.contains('\n') => {
                         Ok(crate::Trusted {
                             names: members
-                                .machines
+                                .keys
                                 .iter()
-                                .chain(&members.keys)
                                 .map(|id| (id.clone(), noun.to_owned()))
                                 .collect(),
                             ..members
                         })
                     }
                     (Some(_), ..) => Err(
-                        "--name gives one machine or one key that praxis view trust adds a name, \
-                         a noun phrase on one line: praxis view trust --name NOUN <machine or key>"
+                        "--name gives one key that praxis view trust adds a name, a noun \
+                         phrase on one line: praxis view trust --name NOUN <key>"
                             .to_owned(),
                     ),
                 }?;
-                let before = crate::trusted(place, view, &me)?;
+                let before = crate::trusted(place, view)?;
                 let after = if options.remove {
                     crate::parted(&before, &named)
                 } else {

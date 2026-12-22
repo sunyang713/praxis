@@ -68,10 +68,10 @@ fn work(
         Command::new(&shell.praxis)
             .arg(verb)
             .args(["--store", &shell.root.display().to_string()])
-            .args(shell.person.as_ref().map_or_else(
-                |_| Vec::new(),
-                |me| vec!["--key".to_owned(), me.file.display().to_string()],
-            ))
+            .args(match job {
+                Job::Prove(_) => vec!["--key".to_owned(), shell.key.clone()],
+                Job::Work(_) => Vec::new(),
+            })
             .args(["--view", named_view, &named])
             .args(&machines)
             .current_dir(&shell.start)
@@ -111,7 +111,7 @@ fn work(
     Ok(master)
 }
 
-pub fn main(args: &[String]) -> ExitCode {
+pub fn main(args: &[String], disk: crate::Disk<'_>) -> ExitCode {
     let ended = (|| -> Result<(), Box<dyn Error>> {
         signal_hook::flag::register(
             signal_hook::consts::SIGINT,
@@ -119,7 +119,7 @@ pub fn main(args: &[String]) -> ExitCode {
         )?;
         let home = PathBuf::from(env::var_os("HOME").ok_or("HOME is not set")?);
         let start = env::current_dir()?;
-        let (dir, person) = crate::started("tui", args, &home, &start)?;
+        let (dir, key) = crate::started("tui", args, &home, &start)?;
         let mut store = open(&dir)?;
         let root = store
             .dir
@@ -134,7 +134,8 @@ pub fn main(args: &[String]) -> ExitCode {
             root,
             home: home.clone(),
             start: start.clone(),
-            person,
+            person: crate::signer(&dir, &key, disk, Ok, Err),
+            key,
             work: work_to,
             answer,
         };

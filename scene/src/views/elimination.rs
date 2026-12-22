@@ -1,7 +1,7 @@
 use crate::draw::{Item, item, real};
 use crate::views::{Applies, Context, Relations, Surface};
-use crate::world::{Kind, Mark, Read};
-use praxis_log::{Claim, Exit, Type, View, provenance};
+use crate::world::{Mark, Read};
+use praxis_log::{Claim, Exit, View, provenance};
 use std::collections::{BTreeMap, BTreeSet};
 
 pub const VIEW: Surface = Surface {
@@ -438,17 +438,8 @@ fn voices<'a>(read: &'a Read, claim: &str, sign: Exit) -> Vec<(&'a String, bool)
     read.view
         .actions
         .iter()
-        .filter_map(|action| match &action.r#type {
-            Type::Sign {
-                claim: signed,
-                machine,
-                exit,
-            } if signed == claim && *exit == sign => Some((
-                machine,
-                read.view.machines.contains(machine) && read.view.keys.contains(&action.key),
-            )),
-            Type::Sign { .. } | Type::Claim { .. } => None,
-        })
+        .filter(|action| action.claim == *claim && action.exit == sign)
+        .map(|action| (&action.key, read.view.keys.contains(&action.key)))
         .fold(
             Vec::new(),
             |found: Vec<(&String, bool)>, (machine, counts)| match found
@@ -534,9 +525,7 @@ fn draw(context: &Context<'_>) -> Result<Item, String> {
         })
     };
     let focus = (context.id)(&context.state.focus);
-    let now = read.view.actions.last().map(|action| match &action.r#type {
-        Type::Claim { claim } | Type::Sign { claim, .. } => claim.clone(),
-    });
+    let now = read.view.actions.last().map(|action| action.claim.clone());
     let chosen = std::iter::once((focus.as_str(), Role::Focus))
         .chain(now.as_deref().map(|claim| (claim, Role::Now)))
         .find_map(|(id, role)| about(&case, id).map(|found| (found, role)));
@@ -694,7 +683,7 @@ fn draw(context: &Context<'_>) -> Result<Item, String> {
         )
     };
     let quoted = |id: &String| format!("“{}”", (context.reading)(id));
-    let machine = |hash: &String| (context.named)(Kind::Machine, hash);
+    let machine = |hash: &String| (context.named)(hash);
     let sources = |id: &String| {
         voices(read, id, Exit::Proved)
             .into_iter()

@@ -10,10 +10,10 @@ pub(crate) fn read(conn: Conn<'_>) -> Result<Log> {
         .0
         .prepare("SELECT id, entry FROM action ORDER BY seq")?
         .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
-        .collect::<rusqlite::Result<Vec<(String, String)>>>()?
+        .collect::<rusqlite::Result<Vec<(String, Vec<u8>)>>>()?
         .into_iter()
         .map(|(id, form)| {
-            form.parse::<Action>().map_err(Error::from).and_then(|action| {
+            Action::try_from(form.as_slice()).map_err(Error::from).and_then(|action| {
                 if action.id == id {
                     Ok(action)
                 } else {
@@ -58,15 +58,7 @@ pub(crate) fn append(conn: Conn<'_>, actions: &[Action], entries: &[Claim]) -> R
         .map(|action| {
             conn.0.execute(
                 "INSERT INTO action (id, entry) VALUES (?1, ?2)",
-                params![
-                    action.id,
-                    Action::form(
-                        &action.predecessors,
-                        &action.r#type,
-                        &action.key,
-                        &action.signature
-                    )
-                ],
+                params![action.id, action.form()],
             )
         })
         .chain(entries.iter().map(|entry| {

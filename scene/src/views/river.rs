@@ -1,7 +1,7 @@
 use crate::draw::{Item, item, real};
 use crate::views::{Applies, Context, Relations, Surface};
-use crate::world::{Kind, Mark};
-use praxis_log::{Claim, Exit, Type, View};
+use crate::world::Mark;
+use praxis_log::{Claim, Exit, View};
 use std::collections::{BTreeMap, BTreeSet};
 
 pub const VIEW: Surface = Surface {
@@ -606,10 +606,7 @@ fn draw(context: &Context<'_>) -> Result<Item, String> {
         .filter(|(_, entry)| !entry.premises.is_empty() && entry.conclusion.is_none())
         .collect();
     let now: Option<&String> = read.view.actions.last().and_then(|action| {
-        let claim = match &action.r#type {
-            Type::Claim { claim } | Type::Sign { claim, .. } => claim,
-        };
-        end.claims.get_key_value(claim).map(|(id, _)| id)
+        end.claims.get_key_value(&action.claim).map(|(id, _)| id)
     });
     let picked: Option<&String> = end
         .claims
@@ -960,27 +957,17 @@ fn draw(context: &Context<'_>) -> Result<Item, String> {
         read.view
             .actions
             .iter()
-            .filter_map(|action| match &action.r#type {
-                Type::Sign {
-                    claim,
-                    machine,
-                    exit,
-                } if claim == id
-                    && read.view.machines.contains(machine)
-                    && read.view.keys.contains(&action.key) =>
-                {
-                    Some(format!(
-                        "{} by {}, signed by {}",
-                        match exit {
-                            Exit::Proved => "proved",
-                            Exit::NotProved => "not proved",
-                            Exit::Declined => "declined",
-                        },
-                        (context.named)(Kind::Machine, machine),
-                        (context.named)(Kind::Key, &action.key)
-                    ))
-                }
-                Type::Sign { .. } | Type::Claim { .. } => None,
+            .filter(|action| action.claim == *id && read.view.keys.contains(&action.key))
+            .map(|action| {
+                format!(
+                    "{} by {}",
+                    match action.exit {
+                        Exit::Proved => "proved",
+                        Exit::NotProved => "not proved",
+                        Exit::Declined => "declined",
+                    },
+                    (context.named)(&action.key)
+                )
             })
             .collect()
     };
@@ -1292,23 +1279,12 @@ fn draw(context: &Context<'_>) -> Result<Item, String> {
             .view
             .actions
             .iter()
-            .filter_map(|action| match &action.r#type {
-                Type::Sign {
-                    claim,
-                    machine,
-                    exit: Exit::Proved,
-                } if claim == step
-                    && read.view.machines.contains(machine)
-                    && read.view.keys.contains(&action.key) =>
-                {
-                    Some(format!(
-                        "{} proved and {} signed",
-                        (context.named)(Kind::Machine, machine),
-                        (context.named)(Kind::Key, &action.key)
-                    ))
-                }
-                Type::Sign { .. } | Type::Claim { .. } => None,
+            .filter(|action| {
+                action.claim == *step
+                    && action.exit == Exit::Proved
+                    && read.view.keys.contains(&action.key)
             })
+            .map(|action| format!("{} proved", (context.named)(&action.key)))
             .collect();
         match (live(step), read.accepted.contains(step)) {
             (true, _) => format!(", a step that {}", joined(&provers)),

@@ -13,6 +13,7 @@ pub struct Shell {
     pub home: PathBuf,
     pub start: PathBuf,
     pub person: Result<Person, String>,
+    pub key: String,
     pub work: Sender<Job>,
     pub answer: Sender<String>,
 }
@@ -28,13 +29,13 @@ fn basis(
             Time::Live => last(store)?,
             Time::At(action) => BTreeSet::from([action.clone()]),
         },
-        trusted: crate::trusted(&shell.root, named_view, &shell.person)?,
+        trusted: crate::trusted(&shell.root, named_view)?,
         named_views: crate::named_views(&shell.root),
     })
 }
 
 fn viewed(store: &Store, shell: &Shell, basis: Basis) -> Result<Read, Box<dyn Error>> {
-    let view = crate::read(store, &basis.at, &basis.trusted, crate::own(&shell.person))?;
+    let view = crate::read(store, &basis.at, &basis.trusted)?;
     let person = shell.person.as_ref().ok().map(|me| me.key.clone());
     let wide = praxis_core::view(
         store,
@@ -43,12 +44,11 @@ fn viewed(store: &Store, shell: &Shell, basis: Basis) -> Result<Read, Box<dyn Er
             .order
             .iter()
             .filter(|id| !view.claims.contains_key(*id))
-            .chain(&view.machines)
+            .chain(&view.keys)
             .chain(&person)
             .chain(&basis.trusted.assigned)
             .cloned()
             .collect(),
-        &view.keys,
         &view.aside,
     )?;
     Ok(Read {
@@ -72,16 +72,14 @@ pub fn perform(store: &mut Store, shell: &Shell, state: State, input: Input) -> 
     match std::iter::repeat(()).try_fold(update(state, input), |(state, effects), ()| {
         let mut pending = effects.into_iter();
         let trusted = || crate::Trusted {
-            machines: state.read.view.machines.clone(),
             keys: state.read.view.keys.clone(),
             ..state.read.basis.trusted.clone()
         };
         let kept = |trusted: &crate::Trusted| {
             crate::trust(&shell.root, &state.named_view, trusted).map(|()| {
                 format!(
-                    "the named view {} has {}, {} and {}, and sets aside {}",
+                    "the named view {} has {} and {}, and sets aside {}",
                     state.named_view,
-                    crate::plural(trusted.machines.len(), "machine"),
                     crate::plural(trusted.keys.len(), "key"),
                     crate::plural(trusted.goals.len(), "goal"),
                     crate::plural(trusted.aside.len(), "claim")
@@ -122,14 +120,13 @@ pub fn perform(store: &mut Store, shell: &Shell, state: State, input: Input) -> 
                 texts
                     .iter()
                     .try_fold(crate::Trusted::default(), |named, text| {
-                        crate::member(text, &shell.root, &shell.start)
-                            .map(|member| crate::joined(&named, &member))
+                        crate::trusting(text, |member| Ok(crate::joined(&named, &member)), Err)
                     })
                     .and_then(|named| {
                         kept(&crate::joined(&trusted(), &named)).map(|told| (named, told))
                     })
                     .map_or_else(Input::Failed, |(named, told)| {
-                        match named.machines.into_iter().next() {
+                        match named.keys.into_iter().next() {
                             Some(machine) => Input::Machine(machine, told),
                             None => Input::Told(told),
                         }

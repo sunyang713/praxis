@@ -63,13 +63,12 @@ pub fn entries(store: &Store) -> Result<praxis_log::Log> {
 pub fn view(
     store: &Store,
     at: &BTreeSet<String>,
-    machines: &BTreeSet<String>,
     keys: &BTreeSet<String>,
     aside: &BTreeSet<String>,
 ) -> Result<praxis_log::View> {
     store
         .read(log::read)
-        .and_then(|log| Ok(praxis_log::view(&log, at, machines, keys, aside)?))
+        .and_then(|log| Ok(praxis_log::view(&log, at, keys, aside)?))
 }
 
 impl Store {
