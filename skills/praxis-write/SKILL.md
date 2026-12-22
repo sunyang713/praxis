@@ -5,22 +5,22 @@ description: Write claims to a Praxis store with the Praxis MCP server's query a
 
 # The loop of claiming
 
-Your writing accepts nothing. A claim that you write is accepted only when a machine that the reading agent trusts proves it under a key that the reading agent trusts, or when the claim is derived from accepted claims. A claim is a statement in a store, or a claim with premises, which states that its premises imply its conclusion, and a machine is a program that runs on a claim and proves the claim or does not. Work backward from the person's own claim: write premises that imply the claim, and make the claim a goal, so that the claims that no machine has proved are the work left. `mutate` writes claims and changes the goals, and `praxis work` runs the machines; the skill `praxis-work` runs `praxis work` in your shell.
+You write for the person. The MCP server signs each claim that you write with the person's key, the private key named `me` in the store's folder, and writing a claim is signing exit 0 on it. A claim that you write therefore reads as accepted in each named view that trusts that key, the person's own among them, so write a statement as the person states it. Any other reader accepts the claim only when a key that the reader trusts signs exit 0 on it, or when the claim is derived from accepted claims. A claim is a statement in a store, or a claim with premises, which states that its premises imply its conclusion, and a machine is a program with a key of its own: the program runs on a claim and proves the claim or does not, and the machine's key signs the run's exit. Work backward from the person's own claim: write premises that imply the claim, and make the claim a goal, so that the claims that no machine has proved are the work left. `mutate` writes claims and changes the goals, and `praxis work` runs the machines; the skill `praxis-work` runs `praxis work` in your shell.
 
 ```mermaid
 flowchart TD
-  T["1. Take a claim that is not accepted"]
+  T["1. Take a claim that no machine has proved"]
   S["2. Search the store for it and for claims that imply it"]
   P["3. Divide it: write premises and the claim with premises"]
   E["4. Take each premise"]
   G["5. Make the person's claim a goal"]
   T --> S --> P --> E --> G
-  E -- "a premise that is not accepted" --> T
+  E -- "a premise that no machine has proved" --> T
 ```
 
 ## The steps
 
-1. Take a claim that is not accepted. The first is the person's own claim, in the person's words. Write it with `mutate {statement}`, whether or not it joins a claim in the store.
+1. Take a claim that no machine has proved. The first is the person's own claim, in the person's words. Write it with `mutate {statement}`, whether or not it joins a claim in the store.
 2. Search the store for a claim that states it, with `query {q: "(match \"<words>\")"}`, and for the claims that imply it, with `query {q: "(image (converse conclusion) \"px-N\")"}`.
    - If a claim states it in other words, write a claim with premises each way, `{premises: [a], conclusion: b}` and `{premises: [b], conclusion: a}`, which together state that the two claims are equivalent.
    - If claims already imply it, take their premises at step 4 before you propose others.
@@ -28,11 +28,11 @@ flowchart TD
 4. Take each premise in turn:
    - For a claim in the store, name the claim by its px-N.
    - For a proposition about a repository's code, name the repository's folder between backticks in the proposition, and write the proposition as the conclusion of a claim with premises whose one premise is the repository's commit.
-   - A statement that only the person can judge stays as it is, for the person's own `sign`.
-   - Leave any other premise not accepted, for step 1 to take.
-5. Make the person's own claim a goal of the session's named view, with `mutate {goals: ["px-N"]}`. The goals need the claim, every claim that concludes it, those claims' premises, and so on down, and `query {q: "(minus needed accepted)"}` lists the needed claims that are not accepted.
+   - A statement that only the person can judge rests on the person's key, which signed exit 0 on it when you wrote it.
+   - Leave any other premise for step 1 to take.
+5. Make the person's own claim a goal of the session's named view, with `mutate {goals: ["px-N"]}`. The goals need the claim, every claim that concludes it, those claims' premises, and so on down, and `query {q: "work-left"}` lists the needed claims on which an assigned machine still has to run.
 
-The loop ends when each premise that you wrote is a claim already in the store, a claim about a source, or a statement that only the person can prove. Then run the work with the skill `praxis-work`, and report to the person the claims you wrote, the claims still not accepted, and the claims the person is to prove, each claim by its number and its own words, such as px-6, "Deploys to production run only on weekdays", and each machine by its name. Leave ids, hashes, traces, and the tools' replies out of the report.
+The loop ends when each premise that you wrote is a claim already in the store, a claim about a source, or a statement that only the person can judge. Then run the work with the skill `praxis-work`, and report to the person the claims you wrote, the claims that a machine did not prove, and the claims that rest on the person's judgement alone, each claim by its number and its own words, such as px-6, "Deploys to production run only on weekdays", and each machine by its name. Leave ids, hashes, traces, and the tools' replies out of the report.
 
 ## A statement
 
@@ -42,7 +42,7 @@ Each premise and each conclusion is a statement. Write `{a} ⇒ ({b} ⇒ c)` as 
 
 ## A correction
 
-The log only grows, so a correction is a new claim and the setting aside of the old one. Write the new claim with `mutate {statement}`, and write again, with the new claim in the old claim's place, each claim with premises that named the old claim. Then ask the person to set the old claim aside, with the tool `trust`: `trust {aside: ["px-N"]}`. The tool asks the person and changes the named view only when the person accepts. A claim set aside is not accepted in the named view, whatever machine proved it, and neither is a statement derived only through it. Make the claims that the correction is to prove again goals, and run the work.
+The log only grows, so a correction is a new claim and the setting aside of the old one. Write the new claim with `mutate {statement}`, and write again, with the new claim in the old claim's place, each claim with premises that named the old claim. Then ask the person to set the old claim aside, with the tool `trust`: `trust {aside: ["px-N"]}`. The tool asks the person and changes the named view only when the person accepts. A claim set aside is not accepted in the named view, whatever key signed exit 0 on it, and neither is a statement derived only through it. Make the claims that the correction is to prove again goals, and run the work.
 
 To read what a correction would cost before the person sets the claim aside, ask the person to set the claim aside in a second named view, `trust {view: "trial", aside: ["px-N"]}`, and run `praxis diff --with trial` in a shell: it prints each claim that the second named view no longer accepts, with its cause.
 
@@ -63,7 +63,7 @@ A document, in a repository or anywhere else, enters by the skill `praxis-ingest
 
 ## The machines
 
-The loop of work runs each assigned machine of the named view once on each claim that the goals need, and records each exit: 0 when the machine proved the claim, 1 when it did not, and 77, a decline, when the claim is not of a form that the machine checks. The machines are files in the install's folder `libexec/praxis/`, beside the `bin/` folder of the file that `realpath "$(command -v praxis)"` prints.
+The loop of work runs each assigned machine of the named view once on each claim that the goals need, and signs each exit with the machine's own key: 0 when the machine proved the claim, 1 when it did not, and 77, a decline, when the claim is not of a form that the machine checks. The machines are files in the install's folder `libexec/praxis/`, beside the `bin/` folder of the file that `realpath "$(command -v praxis)"` prints.
 
 | Machine | Its file | It checks |
 |---|---|---|
@@ -74,4 +74,4 @@ The loop of work runs each assigned machine of the named view once on each claim
 | the commit's machine | a file the person made from `libexec/praxis/git-commit` and a key's id | a commit, from the commit's signature; the person runs it when setting the repository up |
 | `oracle` | `libexec/praxis/oracle` | any claim, by asking a model about the statements alone; it proves a claim only when the model is sure |
 
-`mutate {assign: [...]}` adds machines to the assigned machines of the session's named view. Assigning a machine does not trust it: an exit of a machine counts only in a named view that trusts the machine, so ask the person with the tool `trust`, `trust {trust: ["<the machine>"]}`, which shows the person a dialog and changes the named view only when the person accepts. A statement that only the person can judge takes no machine: the person states an exit on it with the person's own key. Tell the person to run `praxis sign px-N 0` in a terminal where the person judges the statement true, or `praxis sign px-N 1` where the person judges it not proved, and run neither command yourself.
+`mutate {assign: [...]}` adds machines to the assigned machines of the session's named view, each named by the key that its `machine` line in the named view gives. `praxis view machine <program>` in a shell writes that line and makes the machine's key. Assigning a machine does not trust its key: an exit of a machine counts only in a named view that trusts the machine's key, so ask the person with the tool `trust`, `trust {trust: ["<the machine's key>"]}`, which shows the person a dialog and changes the named view only when the person accepts. A statement that only the person can judge takes no machine: the person states an exit on it with the person's own key. Your session acts for the person, so when the person tells you their judgement of a claim that the person's key has not signed, sign it with that key in a shell: `praxis sign --key me px-N 0` where the person judges the claim true, or `praxis sign --key me px-N 1` where the person judges it not proved. Sign only the judgement that the person stated.

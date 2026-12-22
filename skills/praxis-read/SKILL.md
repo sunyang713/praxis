@@ -5,7 +5,7 @@ description: Read what a Praxis store contains before answering or writing: what
 
 # Reading a store
 
-A store contains claims, and the person reads them in a view: the store read with the person's choices, which are the machines and the keys that the person trusts and the claims that the person sets aside. A named view is a file that names one such set of choices, with the person's goals and assigned machines. A claim is accepted in a named view when a machine that the named view trusts proved the claim under a key that the named view trusts, or when the claim is the conclusion of an accepted claim whose premises are all accepted, and the named view does not set the claim aside. Not accepted means that no trusted machine has proved the claim and that the claim is not derived; not accepted never means false. In each answer from the store, name the claim, how the claim reads, and why.
+A store contains claims, and the person reads them in a view: the store read with the person's choices, which are the keys that the person trusts and the claims that the person sets aside. A named view is a file that names one such set of choices, with the person's goals and assigned machines. A claim is accepted in a named view when a key that the named view trusts signed exit 0 on the claim, or when the claim is the conclusion of an accepted claim whose premises are all accepted, and the named view does not set the claim aside. A key is a person's, which signs the person's judgement of a claim, or a machine's, which signs the exit of a run of the machine's program. Not accepted means that no trusted key has signed exit 0 on the claim and that the claim is not derived; not accepted never means false. In each answer from the store, name the claim, how the claim reads, and why.
 
 The MCP server's tool `query` reads the store. `query {q}` takes a query, and `query {id}` takes one claim, by px-N or id, and returns the claim in full: how it reads, what it waits for, its statement, its premises and conclusion, the claims that name it, its provenance, and its history.
 
@@ -17,17 +17,17 @@ The MCP server's tool `query` reads the store. `query {q}` takes a query, and `q
 | The goals, and the claims that they need | `goals`, `needed` |
 | The work left: each needed claim that is not set aside and on which an assigned machine still has to run | `work-left` |
 | What a machine ran on and did not prove | `(intersect (minus * accepted) (image (converse reject) (image reject *)))` |
-| Contested claims: a machine proved the claim and another did not | `contested` |
+| Contested claims: a trusted key signed exit 0 on the claim and another signed exit 1 | `contested` |
 | Claims in a contradiction: each a premise of an accepted NOT, a claim with premises and no conclusion, whose premises are all accepted | `contradiction` |
 | The claims set aside | `aside` |
 | The premises of a claim | `(image premise "px-N")` |
 | The claims that imply a claim | `(image (converse conclusion) "px-N")` |
 | The claims that name a claim as a premise | `(image (converse premise) "px-N")` |
-| The machines that proved a claim | `(image accept "px-N")` |
+| The trusted keys that signed exit 0 on a claim | `(image accept "px-N")` |
 
 ## Why a claim is accepted
 
-Trace a claim down: `query {id}` shows the claims that imply the claim, and each of those names its premises. Trace each premise in turn until each branch ends at a claim that a machine proved. Report that path to the person with the machine at each end, such as "px-12 is accepted because px-9 and px-10 imply it, and `entails` proved that they do; the person's key signed px-9 as true, and the commit's machine proved px-10."
+Trace a claim down: `query {id}` shows the claims that imply the claim, and each of those names its premises. Trace each premise in turn until each branch ends at a claim on which a trusted key signed exit 0, a machine's key or a person's. Report that path to the person with the signer at each end, such as "px-12 is accepted because px-9 and px-10 imply it, and `entails` proved that they do; the person's key signed px-9 as true, and the commit's machine proved px-10."
 
 ## A what-if
 
