@@ -15,4 +15,4 @@ A statement's file contains the statement's bytes, with no newline at the end. T
 | px-7 | `841710450191f87b0268e2560c7cccc6e36dc0abb71283a3a573fd5ced26de18` | A claim with premises and a conclusion: {px-1, px-2, px-3} ⇒ px-5 |
 | px-8 | `ab08f065f6439233284704ca615b059929589d9f80ac01d6e0c01e4d8d01ea0f` | A NOT: {px-4, px-5} ⇒ |
 
-The folder contains no action. An action's bytes include its key and the key's signature, and the signature of a new action differs at each signing, so the same test makes its actions through the `praxis` command and checks each one against the five fields of SPEC.md's section "Actions".
+The folder contains no action. An action's bytes include its key and the key's signature, and the test makes each of its keys anew, so the same test makes its actions through the `praxis` command and checks each one against the five fields of SPEC.md's section "Actions". A key has one signature over given bytes, so the test also signs one action in two stores with one key and finds one action id.

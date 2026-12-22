@@ -402,7 +402,7 @@ pub fn by<T>(me: &Person, write: impl FnOnce(&Key<'_>) -> T) -> T {
         signature: &|stated| {
             PrivateKey::try_from_bytes(&<[u8; 64]>::try_from(me.private.as_slice()).unwrap())
                 .unwrap()
-                .try_sign(stated, &[], true)
+                .try_sign(stated, &[], false)
                 .unwrap()
                 .to_vec()
         },

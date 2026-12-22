@@ -126,6 +126,39 @@ fn praxis_claim_writes_each_claim_of_the_vectors_under_its_files_name() {
 }
 
 #[test]
+fn one_key_signs_the_same_action_twice_under_the_same_id() {
+    let dir = scratch("praxis-vectors-one-signature");
+    let (first, second) = (dir.join("first"), dir.join("second"));
+    let made = [
+        praxis(&dir, &["init", "--store", "first"], b""),
+        praxis(&dir, &["init", "--store", "second"], b""),
+        praxis(&first, &["key", "me"], b""),
+        praxis(&first, &["key", "judge"], b""),
+    ];
+    std::fs::create_dir_all(second.join(".praxis/keys")).unwrap();
+    let copied = ["me", "judge"].map(|name| {
+        std::fs::copy(
+            first.join(".praxis/keys").join(name),
+            second.join(".praxis/keys").join(name),
+        )
+        .unwrap()
+    });
+    let signed = [&first, &second].map(|store| {
+        [
+            praxis(store, &["claim", "--key", "me"], &vector(NODES)),
+            praxis(store, &["sign", "--key", "judge", "px-1", "1"], b""),
+        ]
+    });
+    match &signed {
+        [[wrote, judged], [again, rejudged]] => assert!(
+            (wrote.0, judged.0) == (Some(0), Some(0)) && wrote == again && judged == rejudged,
+            "the key judge signs exit 1 on one claim, from one action, in two stores, and \
+             praxis sign prints one action id: {made:?} {copied:?} {signed:?}"
+        ),
+    }
+}
+
+#[test]
 fn an_action_is_the_bytes_of_its_five_fields_and_its_id_is_their_hash() {
     let dir = scratch("praxis-vectors-actions");
     let (first_claim, _) = &CLAIMS[0];
