@@ -1,6 +1,6 @@
 # Installing
 
-Homebrew or `make install` builds Praxis from source. An install writes files under one directory, `$PREFIX`, and leaves every store and every named view as it was. A store is a folder `.praxis` that contains claims and a log of the actions written to the store, and a named view is a file in a store's folder, in `.praxis/views/`, that names your choices: the machines and the keys that you trust, the claims that you set aside, your goals, and your assigned machines.
+Homebrew or `make install` builds Praxis from source. An install writes files under one directory, `$PREFIX`, and leaves every store and every named view as it was. A store is a folder `.praxis` that contains claims and a log of the actions written to the store, and a named view is a file in a store's folder, in `.praxis/views/`, that names your choices: the keys that you trust, the claims that you set aside, your goals, and your assigned machines.
 
 ## Homebrew
 
@@ -65,7 +65,7 @@ Before you upgrade, print the hash of each installed machine with `shasum -a 256
 
 A store is a SQLite database, and each version of Praxis creates the database's tables with one fixed layout. When an upgrade changes those tables, the new version refuses a store that an earlier version made: the command stops before it reads or writes the store, and prints the store's folder and the step to take. Move that folder aside, as with `mv .praxis .praxis.old`, and `praxis init` makes a new store there. Praxis converts no store from one version's tables to another's.
 
-A file whose bytes the upgrade changed is a new machine, with a new hash. Each `sign` of the earlier machine stays in the log, names the earlier machine, and still counts in each named view that trusts the earlier machine. The new machine's `sign` actions count only in a named view that trusts the new machine, so trust each new file with `praxis view trust`. A named view names its assigned machines by hash, and Praxis keeps their bytes in the store's folder, in `.praxis/machines/`, so `praxis work` runs the earlier assigned machines until you assign the new files with `praxis view assign` and remove the earlier ones with `praxis view assign --remove`. [A changed machine](05-machines.md#a-changed-machine) shows which `sign` actions count in each case.
+A file whose bytes the upgrade changed is a new machine, with a new hash and a new key. Each `sign` of the earlier machine stays in the log under the earlier machine's key, and still counts in each named view that trusts that key. Add each new file to a named view with `praxis view machine`, which makes the new machine's key. The new machine's `sign` actions count only in a named view that trusts that key, so trust it with `praxis view trust`. A named view names its assigned machines by their keys, and Praxis keeps the bytes of each machine's program in the store's folder, in `.praxis/machines/`, so `praxis work` runs the earlier assigned machines until you assign the new ones with `praxis view assign` and remove the earlier ones with `praxis view assign --remove`. [A changed machine](05-machines.md#a-changed-machine) shows which `sign` actions count in each case.
 
 ## Requirements
 
@@ -74,8 +74,5 @@ A file whose bytes the upgrade changed is a new machine, with a new hash. Each `
 | Stable Rust and its target `wasm32-unknown-unknown`, as [`rust-toolchain.toml`](../rust-toolchain.toml) names them | Building from a clone |
 | CMake on `PATH` | Building from a clone: the build compiles z3, which Praxis links into `solver` and `smt-decides` |
 | `cargo-nextest` and `cargo-deny` | `make check`, which runs the tests and the license check; `make install` builds and copies with no test |
-| An SSH key: the first of `id_mldsa44_ed25519`, `id_ed25519`, `id_ecdsa`, and `id_rsa` in `~/.ssh`, each with its `.pub` file, or the key that `--key FILE` names | Signing each action that you write |
-| The key added to ssh-agent with `ssh-add` | Signing with a key that has a passphrase |
-| OpenSSH 10.6 or later first on `PATH` | Signing with an `ssh-mldsa44-ed25519` key |
 | Claude Code's `claude` on `PATH` | The machines `entails`, `git-entails`, `oracle`, and `solver`, which ask a model |
 | `git` on `PATH` | The machine `git-entails` |

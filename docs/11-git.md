@@ -28,10 +28,10 @@ The diagram is a store after one commit, drawn by hand. Master moved from commit
 
 ## The commit's claim
 
-The statement of a commit's claim is the bytes git hashes for the commit: the word `commit`, a space, the commit's length in bytes, a zero byte, and the commit as `git cat-file commit` prints it. Write the claim for the commit at master's tip with `praxis claim`, which reads the statement from its standard input:
+The statement of a commit's claim is the bytes git hashes for the commit: the word `commit`, a space, the commit's length in bytes, a zero byte, and the commit as `git cat-file commit` prints it. Write the claim for the commit at master's tip with `praxis claim`, which reads the statement from its standard input and signs with the private key that `--key` names, here the key that `praxis key me` made in the store's folder:
 
 ```sh
-{ printf 'commit %s\0' "$(git cat-file -s master)"; git cat-file commit master; } | praxis claim --store <store>
+{ printf 'commit %s\0' "$(git cat-file -s master)"; git cat-file commit master; } | praxis claim --store <store> --key me
 ```
 
 A claim's id is the SHA-256 of its statement, so `praxis claim` prints one of two ids, by the hash that the repository uses:
@@ -45,7 +45,7 @@ Writing a claim already in the store writes nothing and prints the claim's id, s
 
 ## The commit's machine
 
-The commit's machine is the bytes of the file `$PREFIX/libexec/praxis/git-commit` and then the id of one key, where `$PREFIX` is [the install's directory](02-install.md#what-an-install-contains). The machine proves a commit that the key signed, and the machine decides from the statement alone whether the key signed the commit, so an agent trusts the machine once for every commit that the key signs.
+The commit's machine is the bytes of the file `$PREFIX/libexec/praxis/git-commit` and then the id of one key of git's, a key that signs commits, where `$PREFIX` is [the install's directory](02-install.md#what-an-install-contains). The machine proves a commit that the key signed, and the machine decides from the statement alone whether the key signed the commit, so an agent trusts the machine once for every commit that the key signs.
 
 A key's id is the SHA-256 of the public key's encoding in the SSH protocol, in 64 hex digits. Create the machine, in the file `commit-machine`, for the key that git signs your commits with, here `~/.ssh/id_ed25519.pub`:
 
@@ -88,17 +88,19 @@ The machine runs Claude Code's `claude` from `PATH`, so install Claude Code and 
 
 ## Setting up a repository
 
-Create `commit-machine` as the section on the commit's machine shows, then trust it and `git-entails`, assign both, and copy the hook into the repository. Run these commands in the repository, with the store's directory in place of `<store>`:
+Create `commit-machine` as the section on the commit's machine shows, then add it and `git-entails` to the store's named view `default`, trust and assign both, and copy the hook into the repository. Run these commands in the repository, with the store's directory in place of `<store>`, and with the key that each machine's line `machine KEY HASH` gives in place of `<the two machines' keys>`:
 
 ```sh
-praxis view trust commit-machine $PREFIX/libexec/praxis/git-entails
-praxis view assign commit-machine $PREFIX/libexec/praxis/git-entails
+praxis view machine --store <store> commit-machine
+praxis view machine --store <store> $PREFIX/libexec/praxis/git-entails
+praxis view trust --store <store> <the two machines' keys>
+praxis view assign --store <store> <the two machines' keys>
 git config praxis.store <store>
 git config praxis.branch master
 cp $PREFIX/share/praxis/git/reference-transaction "$(git rev-parse --git-common-dir)/hooks/reference-transaction"
 ```
 
-`praxis view trust` adds both machines to the named view `default`. `praxis view assign` adds both to the named view's assigned machines, which `praxis work` runs on each claim that the goals need. Each exits 77 on a claim that is not of its form, a decline that accepts nothing, so the commit's machine proves the commits and `git-entails` the claims about the code. An install puts the hook file at `$PREFIX/share/praxis/git/reference-transaction`, a copy of [`machines/git/reference-transaction`](../machines/git/reference-transaction). Git runs the hook only when the file is executable. The installed file is executable, and `cp` copies the file with its mode.
+`praxis view machine` copies a program into the store's folder, makes the machine's key there, and prints the named view's lines, among them the machine's line beside the hash of the program, which `shasum -a 256` prints. `praxis view trust` adds both keys to those that the named view `default` trusts. `praxis view assign` adds both machines to the named view's assigned machines, which `praxis work` runs on each claim that the goals need. Each exits 77 on a claim that is not of its form, a decline that accepts nothing, so the commit's machine proves the commits and `git-entails` the claims about the code. An install puts the hook file at `$PREFIX/share/praxis/git/reference-transaction`, a copy of [`machines/git/reference-transaction`](../machines/git/reference-transaction). Git runs the hook only when the file is executable. The installed file is executable, and `cp` copies the file with its mode.
 
 | Setting | Value | Without it |
 |---|---|---|
@@ -116,9 +118,9 @@ Git runs the hook after each change to a branch. When the branch that `praxis.br
 Write the claim about the code, write the claim that the commit implies it, make the claim about the code a goal, and run the work:
 
 ```sh
-{ printf 'commit %s\0' "$(git cat-file -s master)"; git cat-file commit master; } | praxis claim --store <store>
-praxis claim --store <store> 'At commit <hash> of the repository at `/home/you/app`, the function `open` checks each signature'
-praxis claim --store <store> --premise <the commit's claim> --conclusion <the claim about the code>
+{ printf 'commit %s\0' "$(git cat-file -s master)"; git cat-file commit master; } | praxis claim --store <store> --key me
+praxis claim --store <store> --key me 'At commit <hash> of the repository at `/home/you/app`, the function `open` checks each signature'
+praxis claim --store <store> --key me --premise <the commit's claim> --conclusion <the claim about the code>
 praxis view goal --store <store> <the claim about the code>
 praxis work --store <store>
 ```
@@ -129,12 +131,14 @@ After the branch moves to a later commit, the claim about the earlier commit sta
 
 ## After an upgrade of Praxis
 
-`commit-machine` is a file made from the installed `git-commit`, and Praxis keeps the bytes of each assigned machine in the store's folder, in `.praxis/machines/`, so an upgrade changes neither, and `praxis work` runs the earlier machines until you assign the new ones. To run a later release's machines, create `commit-machine` again, then trust and assign it and the new `git-entails`, and remove the earlier two:
+`commit-machine` is a file made from the installed `git-commit`, and Praxis keeps the bytes of each assigned machine in the store's folder, in `.praxis/machines/`, so an upgrade changes neither, and `praxis work` runs the earlier machines until you assign the new ones. To run a later release's machines, create `commit-machine` again, then add it and the new `git-entails`, trust and assign the two new keys, and remove the earlier two:
 
 ```sh
-praxis view trust commit-machine $PREFIX/libexec/praxis/git-entails
-praxis view assign commit-machine $PREFIX/libexec/praxis/git-entails
-praxis view assign --remove <the earlier two machines' hashes>
+praxis view machine --store <store> commit-machine
+praxis view machine --store <store> $PREFIX/libexec/praxis/git-entails
+praxis view trust --store <store> <the two new machines' keys>
+praxis view assign --store <store> <the two new machines' keys>
+praxis view assign --store <store> --remove <the earlier two machines' keys>
 ```
 
 [A changed machine](05-machines.md#a-changed-machine) shows which `sign` actions then count in each named view.
