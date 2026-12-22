@@ -124,13 +124,23 @@ fn bytes_are_a_statement_unless_they_are_the_encoding_of_a_claim_with_premises()
         child.wait_with_output().unwrap()
     };
     let made = [fed(&["init"], b""), fed(&["key", "me"], b"")];
-    let [one, two, three, upper] =
-        ['1', '2', '3', 'A'].map(|digit| std::iter::repeat_n(digit, 64).collect::<String>());
+    let record = |role: u8, digit: u8| -> Vec<u8> {
+        std::iter::once(role)
+            .chain(std::iter::repeat_n(digit, 32))
+            .collect()
+    };
+    let (conclusion, premise) = (0x00, 0x01);
+    let (one, two, three) = (b'1', b'2', b'3');
     let refused = [
-        format!("premise {one}\n"),
-        format!("premise {one}\npremise {two}\nconclusion {three}\n"),
+        record(premise, one),
+        [
+            record(conclusion, three),
+            record(premise, one),
+            record(premise, two),
+        ]
+        .concat(),
     ]
-    .map(|bytes| fed(&["claim", "--key", "me"], &Vec::from(bytes)));
+    .map(|bytes| fed(&["claim", "--key", "me"], &bytes));
     assert!(
         refused.iter().all(|wrote| {
             wrote.status.code().unwrap() == 1
@@ -142,33 +152,23 @@ fn bytes_are_a_statement_unless_they_are_the_encoding_of_a_claim_with_premises()
         "the encoding of a claim with premises is no statement: {made:?} {refused:?}"
     );
     let statements = [
-        (
-            format!("premise {two}\npremise {one}\n"),
-            format!("premise {two} …"),
-        ),
-        (
-            format!("premise {one}\npremise {one}\n"),
-            format!("premise {one} …"),
-        ),
-        (format!("conclusion {one}\n"), format!("conclusion {one}")),
-        (
-            format!("premise {one}\nconclusion {two}\nconclusion {three}\n"),
-            format!("premise {one} …"),
-        ),
-        (
-            format!("premise {upper}\n"),
-            format!("premise {upper}"),
-        ),
-        ("premise 1234\n".to_owned(), "premise 1234".to_owned()),
-        (
-            format!("premise {one}\nconclusion {two}"),
-            format!("premise {one} …"),
-        ),
+        [record(premise, two), record(premise, one)].concat(),
+        [record(premise, one), record(premise, one)].concat(),
+        record(conclusion, one),
+        [record(premise, one), record(conclusion, two)].concat(),
+        [
+            record(conclusion, one),
+            record(conclusion, two),
+            record(premise, three),
+        ]
+        .concat(),
+        record(0x02, one),
+        record(premise, one).into_iter().take(32).collect(),
     ];
     let wrote: Vec<i32> = statements
         .iter()
-        .map(|(bytes, _)| {
-            fed(&["claim", "--key", "me"], &Vec::from(bytes.clone()))
+        .map(|bytes| {
+            fed(&["claim", "--key", "me"], bytes)
                 .status
                 .code()
                 .unwrap()
@@ -181,11 +181,18 @@ fn bytes_are_a_statement_unless_they_are_the_encoding_of_a_claim_with_premises()
                 == statements
                     .iter()
                     .enumerate()
-                    .flat_map(|(index, (_, shown))| {
-                        Vec::from(format!("px-{} [not accepted] {shown}\n", index + 1))
+                    .flat_map(|(index, bytes)| {
+                        [
+                            Vec::from(format!("px-{} [not accepted] ", index + 1)),
+                            bytes.clone(),
+                            b"\n".to_vec(),
+                        ]
+                        .concat()
                     })
                     .collect::<Vec<u8>>(),
-        "each statement reads back as the statement it was written as: {listed:?}"
+        "premises that descend, a premise twice, a conclusion alone, a conclusion after a \
+         premise, two conclusions, another role byte, and a short record are each a statement \
+         that reads back as its bytes: {listed:?}"
     );
 }
 

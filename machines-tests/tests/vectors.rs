@@ -9,40 +9,38 @@ const SUMMED: &str = "d319a15a6304c0bf4ef574d276362a27f3f0328c8358ba1f03a1acd84a
 const HUNDRED: &str = "16e0bd9b2cd09a48c82fee7ae170f40e759f7d4455823e4326989459974bb63e";
 const HUNDRED_FIFTY: &str = "db41c78b9cebfe2685c0a106326be54c91b0733f942b2e7196aac6398518ce00";
 
-enum Claim {
-    Statement(&'static str),
-    Premises(&'static [&'static str], Option<&'static str>),
-}
-
-const CLAIMS: [(&str, Claim); 8] = [
-    (NODES, Claim::Statement("The fleet has 100 nodes")),
+const STATEMENTS: [(&str, &[u8]); 5] = [
+    (NODES, b"The fleet has 100 nodes"),
     (
         EACH,
-        Claim::Statement("Each node of the fleet has a capacity of 1,000 requests a second"),
+        b"Each node of the fleet has a capacity of 1,000 requests a second",
     ),
     (
         SUMMED,
-        Claim::Statement("The fleet's capacity is the sum of the capacities of its nodes"),
+        b"The fleet's capacity is the sum of the capacities of its nodes",
     ),
-    (
-        HUNDRED,
-        Claim::Statement("The fleet's capacity is 100,000 requests a second"),
-    ),
+    (HUNDRED, b"The fleet's capacity is 100,000 requests a second"),
     (
         HUNDRED_FIFTY,
-        Claim::Statement("The fleet's capacity is 150,000 requests a second"),
+        b"The fleet's capacity is 150,000 requests a second",
+    ),
+];
+
+const PREMISED: [(&str, &[&str], &[&str]); 3] = [
+    (
+        "d2830c3363c57ccfa3234d3d706dd0b0affe20983fb8879e509ce4b70b13534b",
+        &[NODES, EACH, SUMMED],
+        &[HUNDRED],
     ),
     (
-        "e7be7d780480f2fcc421e8ad711cf1dcf7703d592305461ad59698a4e68b3a04",
-        Claim::Premises(&[NODES, EACH, SUMMED], Some(HUNDRED)),
+        "80a720495e75c57ad5227dd7f028964363b30000cd587064cc0bb9df207b04be",
+        &[NODES, EACH, SUMMED],
+        &[HUNDRED_FIFTY],
     ),
     (
-        "841710450191f87b0268e2560c7cccc6e36dc0abb71283a3a573fd5ced26de18",
-        Claim::Premises(&[NODES, EACH, SUMMED], Some(HUNDRED_FIFTY)),
-    ),
-    (
-        "ab08f065f6439233284704ca615b059929589d9f80ac01d6e0c01e4d8d01ea0f",
-        Claim::Premises(&[HUNDRED, HUNDRED_FIFTY], None),
+        "f4535d395f1561faac376a6de1b85d44135bb66825f556ac8476030c9347e256",
+        &[HUNDRED, HUNDRED_FIFTY],
+        &[],
     ),
 ];
 
@@ -87,42 +85,96 @@ fn praxis_claim_writes_each_claim_of_the_vectors_under_its_files_name() {
     let home = scratch("praxis-vectors-claims");
     let made = [&["init", "--store", "."][..], &["key", "me"]].map(|args| praxis(&home, args, b"").0);
     assert!(made == [Some(0), Some(0)], "praxis init and praxis key me");
-    CLAIMS.iter().for_each(|(id, claim)| {
-        let bytes = vector(id);
-        let written = match claim {
-            Claim::Statement(text) => {
-                assert_eq!(bytes, text.as_bytes(), "{id}");
-                praxis(&home, &["claim", "--key", "me"], &bytes)
-            }
-            Claim::Premises(premises, conclusion) => {
-                assert_eq!(
-                    praxis(&home, &["claim", "--key", "me"], &bytes),
-                    (
-                        Some(1),
-                        String::new(),
-                        "praxis: a statement that is the encoding of a claim with premises is \
-                         that claim: write it with its premises\n"
-                            .to_owned()
-                    ),
-                    "the bytes of {id} parse as a claim with premises"
-                );
-                praxis(
-                    &home,
-                    &["claim", "--key", "me"]
-                        .into_iter()
-                        .chain(premises.iter().flat_map(|premise| ["--premise", *premise]))
-                        .chain(
-                            conclusion
-                                .iter()
-                                .flat_map(|conclusion| ["--conclusion", *conclusion]),
-                        )
-                        .collect::<Vec<&str>>(),
-                    b"",
-                )
-            }
-        };
-        assert_eq!(written, (Some(0), format!("{id}\n"), String::new()), "{id}");
-    });
+    let stated: Vec<(Option<i32>, String, String)> = STATEMENTS
+        .iter()
+        .map(|(id, _)| praxis(&home, &["claim", "--key", "me"], &vector(id)))
+        .collect();
+    let premised: Vec<(Option<i32>, String, String)> = PREMISED
+        .iter()
+        .map(|(_, premises, conclusion)| {
+            praxis(
+                &home,
+                &["claim", "--key", "me"]
+                    .into_iter()
+                    .chain(premises.iter().flat_map(|premise| ["--premise", *premise]))
+                    .chain(
+                        conclusion
+                            .iter()
+                            .flat_map(|conclusion| ["--conclusion", *conclusion]),
+                    )
+                    .collect::<Vec<&str>>(),
+                b"",
+            )
+        })
+        .collect();
+    let written = [stated, premised].concat();
+    assert!(
+        written
+            == STATEMENTS
+                .iter()
+                .map(|(id, _)| id)
+                .chain(PREMISED.iter().map(|(id, ..)| id))
+                .map(|id| (Some(0), format!("{id}\n"), String::new()))
+                .collect::<Vec<_>>(),
+        "praxis claim prints each claim's id, which is the name of the claim's file: \
+         {written:?}"
+    );
+    assert!(
+        STATEMENTS
+            .iter()
+            .map(|(id, _)| vector(id))
+            .collect::<Vec<_>>()
+            == STATEMENTS
+                .iter()
+                .map(|(_, bytes)| bytes.to_vec())
+                .collect::<Vec<_>>(),
+        "a statement's file contains the statement's bytes"
+    );
+    assert!(
+        PREMISED
+            .iter()
+            .map(|(id, ..)| vector(id))
+            .collect::<Vec<_>>()
+            == PREMISED
+                .iter()
+                .map(|(_, premises, conclusion)| {
+                    Vec::from(
+                        conclusion
+                            .iter()
+                            .map(|id| format!("00{id}\n"))
+                            .chain(premises.iter().map(|id| format!("01{id}\n")))
+                            .collect::<String>(),
+                    )
+                })
+                .collect::<Vec<_>>(),
+        "the file of a claim with premises has one line for each id, the role byte and the \
+         id in hexadecimal digits, the conclusion first and the premises in ascending order"
+    );
+    let hashed: Vec<Vec<u8>> = PREMISED
+        .iter()
+        .map(|(id, ..)| {
+            Command::new("sh")
+                .args([
+                    "-c",
+                    r#"perl -e 'local $/; $_ = <STDIN>; s/\s//g; print pack("H*", $_)' <"$1" | shasum -a 256"#,
+                    "sh",
+                    *id,
+                ])
+                .current_dir(VECTORS)
+                .output()
+                .unwrap()
+                .stdout
+        })
+        .collect();
+    assert!(
+        hashed
+            == PREMISED
+                .iter()
+                .map(|(id, ..)| Vec::from(format!("{id}  -\n")))
+                .collect::<Vec<_>>(),
+        "the name of the file of a claim with premises is the SHA-256 of the bytes that the \
+         file's digits state: {hashed:?}"
+    );
 }
 
 #[test]
@@ -161,7 +213,7 @@ fn one_key_signs_the_same_action_twice_under_the_same_id() {
 #[test]
 fn an_action_is_the_bytes_of_its_five_fields_and_its_id_is_their_hash() {
     let dir = scratch("praxis-vectors-actions");
-    let (first_claim, _) = &CLAIMS[0];
+    let first_claim = NODES;
     let ran = [
         praxis(&dir, &["init", "--store", "."], b""),
         praxis(&dir, &["key", "me"], b""),

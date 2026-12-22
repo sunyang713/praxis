@@ -13,16 +13,12 @@ impl Claim {
         if self.premises.is_empty() {
             self.statement.clone()
         } else {
-            self.premises
+            self.conclusion
                 .iter()
-                .map(|premise| format!("premise {premise}\n"))
-                .chain(
-                    self.conclusion
-                        .iter()
-                        .map(|conclusion| format!("conclusion {conclusion}\n")),
-                )
-                .collect::<String>()
-                .into_bytes()
+                .map(|conclusion| (0x00_u8, conclusion))
+                .chain(self.premises.iter().map(|premise| (0x01_u8, premise)))
+                .flat_map(|(role, id)| std::iter::once(role).chain(unhex(id)))
+                .collect()
         }
     }
 
@@ -31,43 +27,47 @@ impl Claim {
     }
 }
 
-pub fn encoded(form: &[u8]) -> Option<(BTreeSet<String>, Option<String>)> {
-    let records = std::str::from_utf8(form)
-        .ok()?
-        .strip_suffix('\n')?
-        .split('\n')
-        .map(|line| {
-            line.split_once(' ').filter(|(_, id)| {
-                id.len() == 64 && id.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
-            })
-        })
-        .collect::<Option<Vec<(&str, &str)>>>()?;
-    let (premises, conclusion) = match records.split_last()? {
-        (("conclusion", id), premises) => (premises, Some((*id).to_owned())),
-        _ => (records.as_slice(), None),
+pub fn encoded<R>(
+    form: &[u8],
+    premised: impl FnOnce(Claim) -> R,
+    stated: impl FnOnce() -> R,
+) -> R {
+    let records: Vec<&[u8]> = form.chunks(33).collect();
+    let ids = |role: u8| -> Vec<String> {
+        records
+            .iter()
+            .filter(|record| record.starts_with(&[role]))
+            .map(|record| hex(&record.iter().skip(1).copied().collect::<Vec<u8>>()))
+            .collect()
     };
-    premises
-        .iter()
-        .map(|record| match record {
-            ("premise", id) => Some(*id),
-            _ => None,
+    let (conclusions, premises) = (ids(0x00), ids(0x01));
+    if records.iter().all(|record| record.len() == 33)
+        && records.len() == conclusions.len() + premises.len()
+        && records
+            .iter()
+            .zip(records.iter().skip(1))
+            .all(|(earlier, later)| earlier < later)
+        && conclusions.len() <= 1
+        && !premises.is_empty()
+    {
+        premised(Claim {
+            statement: Vec::new(),
+            premises: premises.into_iter().collect(),
+            conclusion: conclusions.into_iter().next(),
         })
-        .collect::<Option<Vec<&str>>>()
-        .filter(|ids| !ids.is_empty() && ids.iter().zip(ids.iter().skip(1)).all(|(a, b)| a < b))
-        .map(|ids| (ids.into_iter().map(str::to_owned).collect(), conclusion))
+    } else {
+        stated()
+    }
 }
 
 impl From<&[u8]> for Claim {
     fn from(form: &[u8]) -> Self {
-        encoded(form).map_or_else(
+        encoded(
+            form,
+            |claim| claim,
             || Self {
                 statement: form.to_vec(),
                 ..Self::default()
-            },
-            |(premises, conclusion)| Self {
-                statement: Vec::new(),
-                premises,
-                conclusion,
             },
         )
     }

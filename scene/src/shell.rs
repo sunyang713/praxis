@@ -624,9 +624,16 @@ fn pane(
                 [
                     head("Under the hood"),
                     item("p", "ids").text(&format!("{} · {id}", world.label(id))),
-                    item("pre", "full").text(&entry.map_or_else(String::new, |entry| {
-                        String::from_utf8_lossy(&entry.form()).into_owned()
-                    })),
+                    item("pre", "full").text(&match entry {
+                        Some(entry) => {
+                            if entry.premises.is_empty() {
+                                format!("{}", String::from_utf8_lossy(&entry.statement))
+                            } else {
+                                praxis_log::hex(&entry.form())
+                            }
+                        }
+                        None => String::new(),
+                    }),
                 ]
                 .into_iter()
                 .chain(on.iter().map(|sign| {

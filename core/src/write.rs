@@ -48,30 +48,33 @@ fn shaped(log: &Log, entry: &Claim) -> Result<Claim> {
             .map(|conclusion| log::resolve(log, conclusion))
             .transpose()?,
     };
-    match (
+    let refusals: Vec<Refusal> = match (
         entry.statement.is_empty(),
         entry.premises.is_empty(),
         &entry.conclusion,
     ) {
-        (true, true, None) => Err(Refusal::NoStatement),
-        (_, true, Some(_)) => Err(Refusal::ConclusionAlone),
-        (false, false, _) => Err(Refusal::StatementBesidePremises),
-        (false, true, None) if entry::encoded(&entry.statement).is_some() => {
-            Err(Refusal::EncodedClaim)
+        (true, true, None) => vec![Refusal::NoStatement],
+        (_, true, Some(_)) => vec![Refusal::ConclusionAlone],
+        (false, true, None) if entry::encoded(&entry.statement, |_| true, || false) => {
+            vec![Refusal::EncodedClaim]
         }
         (false, true, None) | (true, false, _) => entry
             .premises
             .iter()
             .chain(&entry.conclusion)
-            .find(|named| {
-                log.claims
-                    .get(*named)
-                    .is_some_and(|found| !found.premises.is_empty())
+            .filter(|named| match log.claims.get(*named) {
+                Some(found) => !found.premises.is_empty(),
+                None => false,
             })
-            .map_or(Ok(()), |named| Err(Refusal::NotAStatement(named.clone()))),
+            .take(1)
+            .map(|named| Refusal::NotAStatement(named.clone()))
+            .collect(),
+        (false, false, _) => vec![Refusal::StatementBesidePremises],
+    };
+    match refusals.into_iter().next() {
+        Some(why) => Err(Error::Refused(why)),
+        None => Ok(entry),
     }
-    .map_err(Error::Refused)
-    .map(|()| entry)
 }
 
 pub fn claim(store: &mut Store, entry: &Claim, by: &Key<'_>) -> Result<String> {
