@@ -1,6 +1,6 @@
 # Corrections
 
-A claim never changes once it is written, because its id is the hash of its bytes, and the log only grows. A correction is therefore two acts: writing a new claim, and setting the old claim aside in your named view, the file that names your choices. A claim set aside is not accepted in your view, whatever machine proved it, and neither is a statement whose every derivation depends on it. The store records neither the correction nor which claim is the later one: [SPEC](../SPEC.md#setting-a-claim-aside) keeps both out of the log, so that two agents can read one log differently.
+A claim never changes once it is written, because its id is the hash of its bytes, and the log only grows. A correction is therefore two acts: writing a new claim, and setting the old claim aside in your named view, the file that names your choices. A claim set aside is not accepted in your view, whatever key signed exit 0 on it, and neither is a statement whose every derivation depends on it. The store records neither the correction nor which claim is the later one: [SPEC](../SPEC.md#setting-a-claim-aside) keeps both out of the log, so that two agents can read one log differently.
 
 ```mermaid
 flowchart LR
@@ -61,8 +61,8 @@ The two diagrams are the capacity claims of [the fleet sample](24-fleet.md) befo
 Write the new claim with `praxis claim`, write again each claim with premises that named the old claim, with the new claim in its place, and set the old claim aside with `praxis view aside`. In the fleet sample, the new claim is px-10:
 
 ```sh
-praxis claim "The fleet has 10 nodes"
-praxis claim --premise px-10 --premise px-2 --premise px-3 --conclusion px-4
+praxis claim --key me "The fleet has 10 nodes"
+praxis claim --key me --premise px-10 --premise px-2 --premise px-3 --conclusion px-4
 praxis view aside px-1
 praxis work
 ```
@@ -73,7 +73,7 @@ A model's session writes the claims and asks you before it sets a claim aside: t
 
 ## What stays
 
-Every `sign` on the old claim stays in the log and still counts for an agent that has not set the claim aside. `praxis view aside --remove px-1` restores the claim in your view. Writing the old claim's bytes again returns the old claim, because the same bytes are the same claim.
+Every `sign` on the old claim stays in the log and still counts for an agent that has not set the claim aside. `praxis view aside --remove px-1` restores the claim in your view. Writing the old claim's bytes again prints the old claim's id, because the same bytes are the same claim.
 
 A statement names each time and each version on which its truth depends, so a statement about an earlier version stays true when a later version exists. "At commit A, the function `run` takes a lease" and the same statement about commit B are two statements, and the store does not record which commit is the later one. A claim about the code at commit B is written with commit B as its premise, and a machine proves it or does not. [Git](11-git.md) covers the commit's machine and `git-entails`.
 

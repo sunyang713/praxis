@@ -1,47 +1,47 @@
 # How Praxis reads a store
 
-Praxis reads a store with one function, `view`, of four inputs: the store's actions, the machines that an agent trusts, the keys that the agent trusts, and the claims that the agent sets aside. The function returns the agent's view: the relations that the actions define, and which claims are accepted.
+Praxis reads a store with one function, `view`, of three inputs: the store's actions, the keys that an agent trusts, and the claims that the agent sets aside. The function returns the agent's view: the relations that the actions define, and which claims are accepted.
 
 ```text
-a view = view(actions, machines, keys, aside)
-              │        │         │     │
-              │        │         │     └── the claims this agent sets aside
-              │        │         └──────── the keys this agent trusts
-              │        └────────────────── the machines this agent trusts
-              └─────────────────────────── every claim and every `sign`, from every agent
+a view = view(actions, keys, aside)
+              │        │     │
+              │        │     └── the claims this agent sets aside
+              │        └──────── the keys this agent trusts
+              └───────────────── every claim and every `sign`, from every agent
 ```
 
-The actions are the entries of the store's log, and every agent reads the same log. The machines, the keys, and the claims set aside are each agent's own choices, and no action records them. A named view, a file in the store's folder, names those choices together with the agent's goals and assigned machines. Two agents that make different choices have two views of one log, and neither view changes the log.
+The actions are the entries of the store's log, and every agent reads the same log. The keys and the claims set aside are each agent's own choices, and no action records them. A named view, a file in the store's folder, names those choices together with the agent's goals, machines, and assigned machines. Two agents that make different choices have two views of one log, and neither view changes the log.
 
 ## The log
 
-A store contains claims and a log of signed actions, and every claim in the store is written by an action of the log. Every action is signed with the SSH key of the agent that wrote it, and the store checks the signature before it adds the action. No action is edited once added. Each action is one of two types:
+A store contains claims and a log of signed actions, and every claim in the store is named by an action of the log. Every action is signed with a key, a public key of SLH-DSA-SHA2-128s, and the store checks the signature before it adds the action. No action is edited once added. The log has one type of action, the `sign`: a key's signature that states an exit on a claim, `exit 0`, `exit 1`, or `exit 77`. Three kinds of key sign:
 
-- `claim` records a new claim.
-- `sign` records a machine's exit on a claim, `exit 0`, `exit 1`, or `exit 77`, signed by the agent that ran the machine.
+- A machine's key states the exit of the machine's run on the claim.
+- A person's key states the person's own judgement of the claim.
+- The key that writes a claim signs exit 0 on it, so a claim enters the store with its first `sign`.
 
-Each action also names its predecessors, the actions that were the latest in the store when the action was written, so an action's id depends on the ids of the actions before it. The store contains no machine, no trace of a run, and no time of writing: a `sign` names a machine by its hash, and the machine's bytes stay in its file, with a copy in the store's folder, under `.praxis/machines/`, for each machine that Praxis has met by its file.
+Each action also names its predecessors, the actions that were the latest in the store when the action was written, so an action's id depends on the ids of the actions before it. The log contains no machine, no trace of a run, and no time of writing: a `sign` names a key and no machine, and a machine's program is a file in the store's folder, under `.praxis/machines/`, for each machine that `praxis view machine` added.
 
 Praxis computes every query, every diff, and every screen of the terminal interface from the set of actions and from the agent's choices.
 
 ## Machines
 
-A machine is any executable. A machine reads a claim's context on stdin: the claim's statement, or the statements of the claim's premises and conclusion. The machine exits 0 when it proves the claim, 1 when it does not, and 77 when the claim is not of a form that it checks; any other exit is a failed run and leaves nothing to sign.
+A machine is a program together with a key that signs the exits of its runs, and the program is any executable. A machine reads a claim's context on stdin: the claim's statement, or the statements of the claim's premises and conclusion. The machine exits 0 when it proves the claim, 1 when it does not, and 77 when the claim is not of a form that it checks; any other exit is a failed run and leaves nothing to sign.
 
-Praxis names a machine by the SHA-256 of the machine's bytes, so an edited script is a different machine, and its `sign` actions count only in a named view that trusts it. [A changed machine](05-machines.md#a-changed-machine) shows which `sign` actions count after an edit.
+Praxis names a program by the SHA-256 of the program's bytes, and `praxis view machine` makes one key for each hash, so an edited script is a different machine with another key, and its `sign` actions count only in a named view that trusts that key. [A changed machine](05-machines.md#a-changed-machine) shows which `sign` actions count after an edit.
 
 ## A view
 
-Each type of action defines relations in a view, and the named view adds sets:
+The claims and the actions define relations in a view, and the named view adds sets:
 
 | Source | Relation or set |
 |---|---|
-| `claim` | The relations `premise` and `conclusion` |
-| `sign` | The relations `accept`, `reject`, and `decline` |
+| A claim with premises | The relations `premise` and `conclusion` |
+| A `sign` | The relations `accept`, `reject`, and `decline` |
 | The claims set aside | The set `aside` |
 | The goals | The set `goals` |
 
-A `sign` counts in an agent's view when the agent trusts both the machine that the `sign` names and the key that signed it. From the relations and the sets, `view` computes which claims are accepted:
+A `sign` counts in an agent's view when the agent trusts the key that signed it. From the relations and the sets, `view` computes which claims are accepted:
 
 - A `sign` of exit 0 that counts is an `accept`, a member of the relation `accept`, a `sign` of exit 1 that counts is a `reject`, and a `sign` of exit 77 that counts is a `decline`, which accepts nothing, rejects nothing, and contests nothing. The code font tells the two relations apart from accepted, the state of a claim.
 - A claim that is not set aside is accepted when it has an `accept`, or when it is the conclusion of an accepted claim whose premises are all accepted.
@@ -51,12 +51,12 @@ The states of a ticket tracker map to words like these, which Praxis computes an
 
 ## Two agents, one log
 
-The same claims can be accepted in one agent's view and not in another's. An agent that trusts the calendar's machine and the booking system's machine sees Alice's trip as accepted and the room as work to do. A second agent signs exit 0 on the plan's claims with a key kept for a what-if, the what-if key, and sees the whole plan as accepted in a named view that trusts that key:
+The same claims can be accepted in one agent's view and not in another's. An agent that trusts the keys of the calendar's machine and the booking system's machine sees Alice's trip as accepted and the room as work to do. A second agent signs exit 0 on the plan's claims with a key kept for a what-if, the what-if key, and sees the whole plan as accepted in a named view that trusts that key:
 
 ```mermaid
 flowchart LR
   accTitle: One plan in two views
-  subgraph known["The first agent's view: the calendar's machine and the booking system's machine"]
+  subgraph known["The first agent's view: the keys of the calendar's machine and the booking system's machine"]
     k1["px-1: Alice is in New York on Tuesday"]:::accepted
     k2["px-2: A room in New York is booked for Tuesday"]:::notaccepted
     k4(["px-4"]):::notaccepted
@@ -89,21 +89,21 @@ Each panel is the same claims in one view, and the diagram is drawn by hand. Gre
 The command line saves each named view in the store's folder, in a file of `.praxis/views/`, with one line for each member of each choice:
 
 ```text
-machine <the SHA-256 of a machine's bytes>
-key <the SHA-256 of a public key>
+trust <a key>
 aside <a claim's id>
 goal <a claim's id>
-assign <the SHA-256 of a machine's bytes>
+assign <a machine's key>
+machine <a machine's key> <the SHA-256 of the machine's program>
 ```
 
-The name is shorthand and nothing else: `view` takes the machines, the keys, and the claims set aside, and never a name, so two named views with the same three choices read the store as one view. The goals and the assigned machines decide the work, and leave the view unchanged.
+A key is written as 64 hexadecimal digits, and a `trust` line may end in a name for the key, which an interface shows in the key's place. The named view's name is shorthand and nothing else: `view` takes the keys and the claims set aside, and never a name, so two named views with the same two choices read the store as one view. The goals and the assigned machines decide the work, and leave the view unchanged.
 
 ## Not in Praxis
 
 Five parts of other systems for work are absent from Praxis, and Praxis has something else in the place of each:
 
 - A scheduler or a queue: `praxis work` reads the work left each time an agent runs it, and only an agent starts work.
-- A rule that resolves a disagreement: a `sign` of exit 0 and a `sign` of exit 1 leave a claim contested in the view of every agent that trusts both machines and both keys, and an agent that trusts the machine and the key of only one of the two `sign` actions counts that one alone.
-- A retry: one key signs one exit of one machine on one claim. An agent replaces a wrong machine by trusting another machine, and a wrong claim by writing a new claim and setting the old one aside.
+- A rule that resolves a disagreement: a `sign` of exit 0 and a `sign` of exit 1 leave a claim contested in the view of every agent that trusts both keys, and an agent that trusts the key of only one of the two `sign` actions counts that one alone.
+- A retry: one key signs one exit on one claim, and a machine has one key. An agent replaces a wrong machine by trusting another machine's key in its place, and a wrong claim by writing a new claim and setting the old one aside.
 - Version control: Praxis stores claims by their hashes and leaves files and repositories to the agents.
-- Roles and permissions: any key can sign any action, but a `sign` counts in an agent's view only when the agent trusts the action's key and machine.
+- Roles and permissions: any key can sign any action, but a `sign` counts in an agent's view only when the agent trusts the action's key.

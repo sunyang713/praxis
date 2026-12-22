@@ -1,10 +1,10 @@
 # Machines
 
-A machine is any executable that reads a claim's context, the claim's statement or the statements of the claim's premises and conclusion, and exits 0 when it proves the claim, 1 when it does not, and 77 when the claim is not of a form that it checks; any other exit is a failed run and leaves nothing to sign. Praxis installs six machines, and an agent can write others. A machine's `sign` actions count only in the view of an agent that trusts the machine and the key that signed each, and the assigned machines of the agent's named view are the machines that the loop of work runs on each claim.
+A machine is a program together with a key of its own, which signs the exits of the program's runs. The program is any executable that reads a claim's context, the claim's statement or the statements of the claim's premises and conclusion, and exits 0 when it proves the claim, 1 when it does not, and 77 when the claim is not of a form that it checks; any other exit is a failed run and leaves nothing to sign. Praxis installs the programs of six machines, and an agent can write others. `praxis view machine` adds a program to a named view as a machine and makes the machine's key. A machine's `sign` actions count only in the view of an agent that trusts the machine's key, and the assigned machines of the agent's named view are the machines that the loop of work runs on each claim.
 
 ## The machines that Praxis installs
 
-Each machine of an install is a file in `$PREFIX/libexec/praxis/`, where `$PREFIX` is [the install's directory](02-install.md#what-an-install-contains):
+The program of each machine of an install is a file in `$PREFIX/libexec/praxis/`, where `$PREFIX` is [the install's directory](02-install.md#what-an-install-contains):
 
 | Machine | Runs on | By |
 |---|---|---|
@@ -19,13 +19,14 @@ Each machine exits 77 on a claim that is not of the form in its row, and decides
 
 ## Trusting a machine
 
-SPEC's eighth statement says "A `sign` counts when the agent trusts its machine and its key." Your named view names the machines and the keys that you trust, and a named view with no file trusts your key, your key's id as a machine, which a `sign` of your own judgement names, and no other machine. Before a machine's first use, trust the machine by its file:
+SPEC's eighth statement says "A `sign` counts when the agent trusts its key." Your named view names the keys that you trust, and a named view with no file trusts no key. Before a machine's first use, add the machine to your named view by its program's file, then trust the machine's key:
 
 ```sh
-praxis view trust $PREFIX/libexec/praxis/entails $PREFIX/libexec/praxis/git-entails
+praxis view machine $PREFIX/libexec/praxis/entails
+praxis view trust <the machine's key>
 ```
 
-`praxis view trust` prints the named view's lines. Until you trust a machine in a named view, `praxis query accepted` with that named view counts none of the machine's `sign` actions, though `praxis work` still runs the machine and signs its exits.
+`praxis view machine` copies the program's bytes to the store's folder, in `.praxis/machines/`, in a read-only file named by the SHA-256 of the bytes, the program's hash, and makes the machine's private key in `.praxis/keys/` under that hash. It prints the named view's lines, among them the line `machine <key> <hash>`, which gives the machine's key beside the program's hash. `praxis view trust` takes that key and prints the named view's lines. Until you trust a machine's key in a named view, `praxis query accepted` with that named view counts none of the machine's `sign` actions, though `praxis work` still runs the machine and signs its exits.
 
 ```mermaid
 flowchart LR
@@ -33,45 +34,47 @@ flowchart LR
   claim["px-3: 2 + 2 = 4"]:::accepted
   sum[["sum"]]
   oracle[["oracle"]]
-  you(("you: sum and your key trusted"))
-  claim ---|proved, signed by your key| sum
-  claim ---|not proved, signed by another agent's key| oracle
-  you -->|trusts| sum
+  you(("you: the key of sum trusted"))
+  claim ---|proved, signed by the key of sum| sum
+  claim ---|not proved, signed by the key of oracle| oracle
+  you -->|trusts the key of| sum
   classDef accepted fill:#d4edda,stroke:#2e7d32,color:#000
 ```
 
-The diagram shows one claim with a `sign` from each of two machines, in the view of an agent that trusts `sum` and your key, drawn by hand. The `sign` of `sum`'s exit under your key counts, so px-3 is accepted, in green. The `sign` of `oracle`'s exit under another agent's key counts only in the view of an agent that trusts both `oracle` and that key, and where that agent also trusts `sum` and your key, px-3 is contested. The rectangle is a claim with a statement, the double-sided boxes are machines, the circle is you, an agent, each plain line is a `sign` labeled with the run's result and the key that signed it, and the arrow labeled "trusts" points from you to the machine you trust.
+The diagram shows one claim with a `sign` from each of two machines, in the view of an agent that trusts the key of `sum`, drawn by hand. The `sign` of `sum`'s exit, under the key of `sum`, counts, so px-3 is accepted, in green. The `sign` of `oracle`'s exit, under the key of `oracle`, counts only in the view of an agent that trusts that key, and where that agent also trusts the key of `sum`, px-3 is contested. The rectangle is a claim with a statement, the double-sided boxes are machines, the circle is you, an agent, each plain line is a `sign` labeled with the run's result and the key that signed it, and the arrow labeled "trusts the key of" points from you to the machine whose key you trust.
 
 ## The assigned machines
 
-The assigned machines of a named view are a set of machines. `praxis work` runs each assigned machine once on each claim that the goals need: a machine that has a `sign` on the claim that counts, or that your key signed, does not run on it again. Assign machines with `praxis view assign`, naming each machine by its file:
+The assigned machines of a named view are a set of machines. `praxis work` runs each assigned machine once on each claim that the goals need: a machine whose key has a `sign` on the claim does not run on it again. Assign machines with `praxis view assign`, naming each machine by the key that its `machine` line gives:
 
 ```sh
-praxis view assign $PREFIX/libexec/praxis/git-entails $PREFIX/libexec/praxis/entails
+praxis view assign <the key of git-entails> <the key of entails>
 ```
 
-The first time Praxis meets a machine by its file, it copies the machine's bytes to the store's folder, in `.praxis/machines/`, in a read-only file named by the machine's hash, and `praxis work` runs that copy, which remains when you move or delete the file. A machine exits 77 on a claim of a form that it does not check, and `praxis work` records that exit as a `sign` too, a decline, which accepts nothing and contests nothing. Two assigned machines that you trust and that exit 0 and 1 on one claim leave it contested. A named view with no assigned machine has no work left, so `praxis work` with no machine named runs nothing in it. Assigning a machine does not trust it. To run a machine on a claim that no goal needs, or a machine that is not assigned, name both: `praxis work px-3 -- <machine file>`. [Doing the work](07-working.md) describes the loop.
+`praxis view assign` refuses a key with no `machine` line in the named view. `praxis work` runs the copy of the program in `.praxis/machines/`, after checking that its bytes have the hash of the machine's line, and the copy remains when you move or delete the file that you added. A machine exits 77 on a claim of a form that it does not check, and `praxis work` records that exit as a `sign` too, a decline, which accepts nothing and contests nothing. Two assigned machines whose keys you trust and that exit 0 and 1 on one claim leave it contested. A named view with no assigned machine has no work left, so `praxis work` runs nothing in it. Assigning a machine does not trust its key. To run the assigned machines on a claim that no goal needs, name the claim: `praxis work px-3`. [Doing the work](07-working.md) describes the loop.
 
 ## A machine of your own
 
-You write a machine of one line in [A first store](03-first-store.md), and [SPEC's section on machines](../SPEC.md#machines) states the whole contract: the context on stdin, the trace on stderr, and the exit code. Trust a machine of your own by its file, as for an installed machine, and run it on one claim or assign it:
+You write a machine of one line in [A first store](03-first-store.md), and [SPEC's section on machines](../SPEC.md#machines) states the whole contract: the context on stdin, the trace on stderr, and the exit code. Add a machine of your own by its program's file, as for an installed machine, trust and assign its key, and run the work on one claim or on the claims that your goals need:
 
 ```sh
-praxis view trust ./mine
-praxis work px-1 -- ./mine
-praxis view assign ./mine
+praxis view machine ./mine
+praxis view trust <the machine's key>
+praxis view assign <the machine's key>
+praxis work px-1
 ```
 
 ## A changed machine
 
-Praxis names a machine by the SHA-256 of the machine's bytes, so an edited file, or a machine's file from a later release of Praxis, is another machine. Each `sign` of the earlier machine stays in the log and names the earlier machine. A named view names its assigned machines by hash, so `praxis work` runs the earlier machine's kept bytes until you assign the new file. To use the new bytes, trust and assign them, and remove the earlier machine:
+Praxis names a program by the SHA-256 of the program's bytes, and a machine's key belongs to that hash, so an edited file, or a program's file from a later release of Praxis, is another machine with another key. Each `sign` of the earlier machine stays in the log under the earlier machine's key. A named view names its assigned machines by key, so `praxis work` runs the earlier machine's kept bytes until you assign the new machine. To use the new bytes, add them as a machine, trust and assign the new machine's key, and remove the earlier machine from the assigned machines:
 
 ```sh
-praxis view trust ./mine
-praxis view assign ./mine
-praxis view assign --remove <the earlier machine's hash>
+praxis view machine ./mine
+praxis view trust <the new machine's key>
+praxis view assign <the new machine's key>
+praxis view assign --remove <the earlier machine's key>
 ```
 
-`shasum -a 256 <file>` prints a file's hash, and the lines that `praxis view trust` and `praxis view assign` print name each machine that the named view trusts, and each assigned machine, by hash. Before an upgrade of Praxis, note the earlier machine's hash, because the upgrade replaces the installed files.
+`shasum -a 256 <file>` prints a file's hash, and the `machine` lines that each `praxis view` command prints give each machine's key beside its program's hash. The earlier machine's program and private key stay in the store's folder after an upgrade of Praxis, which replaces only the installed files.
 
-Which `sign` actions count depends on the machines that you trust. While you trust both machines, the `sign` actions of both count. After `praxis view trust --remove <the earlier machine's hash>`, only the new machine's count, so a claim that only the earlier machine proved, and that no accepted claims derive, is no longer accepted, and is work left again where your goals need it. After `praxis view trust --remove <the new machine's hash>`, only the earlier machine's count.
+Which `sign` actions count depends on the keys that you trust. While you trust both machines' keys, the `sign` actions of both count. After `praxis view trust --remove <the earlier machine's key>`, only the new machine's count, so a claim that only the earlier machine proved, and that no accepted claims derive, is no longer accepted, and is work left for the new machine where your goals need it. After `praxis view trust --remove <the new machine's key>`, only the earlier machine's count.

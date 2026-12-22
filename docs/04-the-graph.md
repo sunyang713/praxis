@@ -1,6 +1,6 @@
 # Claims and the graph
 
-A store's claims form a graph. A claim is either a statement, such as "2 + 2 = 4", or a claim with premises, which names other claims of the store: with a conclusion, it states that its premises imply its conclusion, and with no conclusion it is a NOT, which states that its premises are not all true. A claim is accepted in your view when a machine that you trust proves the claim under a key that you trust, or when the claim is derived: when it is the conclusion of an accepted claim whose premises are all accepted. A claim that is not accepted is work to do. [SPEC's section on claims with premises](../SPEC.md#claims-with-premises) states the whole design.
+A store's claims form a graph. A claim is either a statement, such as "2 + 2 = 4", or a claim with premises, which names other claims of the store: with a conclusion, it states that its premises imply its conclusion, and with no conclusion it is a NOT, which states that its premises are not all true. A claim is accepted in your view when a key that you trust signs exit 0 on the claim, as the key of a machine does when the machine proves the claim, or when the claim is derived: when it is the conclusion of an accepted claim whose premises are all accepted. A claim that is not accepted is work to do. [SPEC's section on claims with premises](../SPEC.md#claims-with-premises) states the whole design.
 
 ```mermaid
 flowchart LR
@@ -35,12 +35,12 @@ A claim's premises and its conclusion are claims written before it, so a claim w
 | One or more | None | That its premises are not all true: a NOT |
 | None | One | Nothing, so `praxis claim` refuses it |
 
-A claim with premises has no statement of its own, because its premises and its conclusion are all that it states. Each of its premises and its conclusion is a statement, a claim with no premises, and `praxis claim` refuses a claim with premises in either place: write `{a} ⇒ ({b} ⇒ c)` as `{a, b} ⇒ c`. Write each shape with `praxis claim`, naming each claim by its number in the store:
+A claim with premises has no statement of its own, because its premises and its conclusion are all that it states. Each of its premises and its conclusion is a statement, a claim with no premises, and `praxis claim` refuses a claim with premises in either place: write `{a} ⇒ ({b} ⇒ c)` as `{a, b} ⇒ c`. Write each shape with `praxis claim`, naming each claim by its number in the store and the private key that signs the claim, here the key that `praxis key me` made:
 
 ```sh
-praxis claim "Each node serves 1,000 requests a second"
-praxis claim --premise px-1 --premise px-2 --conclusion px-3
-praxis claim --premise px-1 --premise px-4
+praxis claim --key me "Each node serves 1,000 requests a second"
+praxis claim --key me --premise px-1 --premise px-2 --conclusion px-3
+praxis claim --key me --premise px-1 --premise px-4
 ```
 
 The first command writes a statement. The second writes the claim that px-1 and px-2 together imply px-3, and the third writes the NOT of px-1 and px-4.
@@ -53,14 +53,14 @@ A claim with premises is true or false apart from its premises, so a machine pro
 
 ## Derived
 
-A claim is derived when it is the conclusion of an accepted claim whose premises are all accepted. Praxis computes that step itself, and no machine runs for it. A machine such as `entails` proves the claim with premises, that its premises imply its conclusion, whether or not the premises are accepted; derivation is the later step that accepts the conclusion once that claim and all of its premises are accepted. A claim that is only derived, with no `sign` of its own that counts, stops being derived in your view when you set aside a claim that every derivation of it depends on. A claim that a trusted machine proved stays accepted unless you set the claim itself aside. In a cycle of claims, where tracing the premises returns to the claim you started from, a claim of the cycle is derived only if a trusted machine proved some claim of the cycle.
+A claim is derived when it is the conclusion of an accepted claim whose premises are all accepted. Praxis computes that step itself, and no machine runs for it. A machine such as `entails` proves the claim with premises, that its premises imply its conclusion, whether or not the premises are accepted; derivation is the later step that accepts the conclusion once that claim and all of its premises are accepted. A claim that is only derived, with no `sign` of its own that counts, stops being derived in your view when you set aside a claim that every derivation of it depends on. A claim on which a key that you trust signed exit 0 stays accepted unless you set the claim itself aside. In a cycle of claims, where tracing the premises returns to the claim you started from, no claim is accepted through the cycle alone: a claim of the cycle is derived only if some claim of the cycle is accepted from outside the cycle.
 
 ## A NOT and a contradiction
 
 A machine proves a NOT when the statements of the NOT's premises cannot all be true, as a calendar tells that one person is not in two cities at 3pm. A machine reads only the statements, so it can prove a NOT before any of the NOT's premises is accepted. A NOT has no conclusion and removes no claim. A contradiction is an accepted NOT whose premises are all accepted, and each of those premises is then in a contradiction.
 
-A contradiction changes no `sign`, and every claim in it stays accepted. It ends in an agent's view when the agent sets aside the NOT or one of its premises, as [Corrections](08-revisions.md) describes, or stops trusting a machine or a key on which one of them depends. If a second trusted machine does not prove the NOT, the NOT is contested: a trusted machine proved it and a trusted machine did not. A contested claim is still accepted, so the contradiction remains. [Giving up a claim](18-giving-up-a-claim.md) gives the ways to give up one of the premises.
+A contradiction changes no `sign`, and every claim in it stays accepted. It ends in an agent's view when the agent sets aside the NOT or one of its premises, as [Corrections](08-revisions.md) describes, or stops trusting a key on which one of them depends. If a second machine whose key the agent trusts does not prove the NOT, the NOT is contested: one trusted key signed exit 0 on it and another signed exit 1. A contested claim is still accepted, so the contradiction remains. [Giving up a claim](18-giving-up-a-claim.md) gives the ways to give up one of the premises.
 
 ## What a claim contains
 
-A claim contains its statement, or its premises and its conclusion, and nothing else: no time, no key, and no machine. A `sign` names a claim from outside the claim. A claim's id is the SHA-256 of its bytes, so the same statement is the same claim in every store, and writing it again returns the claim already in the store. A store also numbers its claims px-1, px-2, and on, in the order that they were written to it, and only the id is the same in every store.
+A claim contains its statement, or its premises and its conclusion, and nothing else: no time, no key, and no machine. A `sign` names a claim from outside the claim. A claim's id is the SHA-256 of its encoding, which for a statement is the statement's bytes, so the same statement is the same claim in every store, and writing it again with the same key prints the id of the claim already in the store and adds no action. A store also numbers its claims px-1, px-2, and on, in the order that they were written to it, and only the id is the same in every store.

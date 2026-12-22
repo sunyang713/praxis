@@ -2,7 +2,7 @@
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="../brand/hero-animated-dark.svg"><img src="../brand/hero-animated.svg" alt="Praxis: the language of knowledge and work"></picture>
 
-Praxis is the language of knowledge and work. You write what you know, or want to know, as claims, and a claim is accepted when a machine that you trust proves it, or when it is derived from claims that are accepted; a claim that is not accepted is work to do. To start with Claude Code, read [A first session](01-first-session.md), and to start with the command line, read [A first store](03-first-store.md).
+Praxis is the language of knowledge and work. You write what you know, or want to know, as claims, and a claim is accepted when a key that you trust signs exit 0 on it, as the key of a machine does when the machine proves the claim, or when it is derived from claims that are accepted; a claim that is not accepted is work to do. To start with Claude Code, read [A first session](01-first-session.md), and to start with the command line, read [A first store](03-first-store.md).
 
 ## Start
 
@@ -91,26 +91,26 @@ Each word has one meaning on every page, the meaning that [SPEC's terms](../SPEC
 - NOT: a claim with premises and no conclusion, which states that its premises cannot all be true.
 - Derived: accepted as the conclusion of an accepted claim whose premises are all accepted.
 - Contradiction: an accepted NOT whose premises are all accepted, which Praxis computes and never writes.
-- Action: one entry of a store's log, a `claim` or a `sign`.
-- Key: the SSH key that signs an action.
+- Action: one entry of a store's log, a `sign`: a key's signature that states an exit on a claim.
+- Key: a public key of SLH-DSA-SHA2-128s, which signs an action; `praxis key` makes a person's key, and `praxis view machine` makes a machine's.
 - Agent: a holder of a key, such as a person, a model's session, or a script.
 - Interface: the command line, the terminal interface, the web interface, or the MCP server.
-- Machine: an executable that, run on a claim, exits 0 when it proves the claim, 1 when it does not, and 77 when the claim is not of a form that it checks.
-- Exit: what a `sign` records of a run, 0, proved, 1, not proved, or 77, declined, a claim of a form that the machine does not check.
+- Machine: a program together with a key of its own; run on a claim, the program exits 0 when it proves the claim, 1 when it does not, and 77 when the claim is not of a form that it checks, and the key signs the exit.
+- Exit: what a `sign` states on a claim, 0, proved, 1, not proved, or 77, declined, a claim of a form that the machine does not check.
 - Work: one run of a machine on a claim.
-- What-if machine: a machine that reads nothing and proves every claim that it runs on.
-- Trust: the machines and the keys that an agent chooses, whose `sign` actions count in its view.
-- Set aside: chosen by an agent to be left out of its view; a claim set aside, and each statement whose every derivation depends on it, is not accepted there, whatever machine proved it.
+- What-if key: a key kept for a what-if, which signs exit 0 on a claim and which only the named view of the what-if trusts.
+- Trust: the keys that an agent chooses, whose `sign` actions count in its view.
+- Set aside: chosen by an agent to be left out of its view; a claim set aside, and each statement whose every derivation depends on it, is not accepted there, whatever key signed exit 0 on it.
 - Goals: the claims that an agent wants accepted.
 - Assigned machines: the set of machines that the loop of work runs on each claim that the goals need.
 - View: the log read with one agent's trust and claims set aside.
-- Named view: a file of `.praxis/views/`, in the store's folder, that names one agent's trust, claims set aside, goals, and assigned machines.
-- Counts: a `sign` counts when the agent trusts its machine and its key.
+- Named view: a file of `.praxis/views/`, in the store's folder, that names one agent's trust, claims set aside, goals, assigned machines, and machines.
+- Counts: a `sign` counts when the agent trusts its key.
 - `accept`, `reject`, `decline`: a `sign` of exit 0, of exit 1, and of exit 77, that counts; a `reject` is no proof that the claim is false, and a `decline` says nothing of the claim.
-- Accepted: not set aside, and proved by an `accept` or derived.
+- Accepted: not set aside, and with an `accept` or derived.
 - Contested: with an `accept` and a `reject`, and still accepted unless set aside.
 - Needed: each goal and, for each needed statement, every claim that concludes the statement, with that claim's premises.
-- Work left: the runs that the goals still need, each pair of a needed claim that is not set aside and an assigned machine that has no `sign` on it that counts or that the agent's own key signed.
+- Work left: the runs that the goals still need, each pair of a needed claim that is not set aside and an assigned machine whose key has no `sign` on it.
 - Correction: a new claim and the setting aside of the old one.
 - Diff: the claims that are worse in one view than in another.
 - Provenance: the accepted claims under a claim, down to the `accept` actions on them.
@@ -136,7 +136,7 @@ Every diagram in these pages uses one notation, so a shape, a line, or a color m
 
 - A solid arrow with no label points from a premise to the claim that names it, or from a claim with premises to its conclusion.
 - A solid arrow with a label is the relation that the label names, such as "runs" or "trusts".
-- A plain line with a label joins a claim to a machine, and is a `sign` of the machine's exit on the claim, labeled proved, not proved, or declined.
+- A plain line with a label joins a claim to a machine or to a key, and is a `sign` on the claim: of a machine's exit, labeled proved, not proved, or declined, or of the exit that the key states.
 
 ### Colors
 
@@ -145,7 +145,7 @@ Each color is a claim's state in the diagram's view.
 - Green is accepted.
 - Gray is not accepted.
 - Gray with a dashed border is set aside.
-- Yellow, labeled "contested", is contested: a trusted machine proved the claim, and a trusted machine did not.
+- Yellow, labeled "contested", is contested: one trusted key signed exit 0 on the claim, and another signed exit 1.
 - Red with a thick border, labeled "in a contradiction", is in a contradiction.
 
 A diagram that shows a view of a store is drawn from a store that the page's own commands make. A diagram of a process or of the parts of Praxis is drawn by hand in the same notation.
