@@ -5,7 +5,6 @@ use serde_json::error::Category;
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
 use std::io::{self, BufRead, Write};
-use std::ops::ControlFlow;
 use std::path::{Path, PathBuf};
 
 type Failure = Box<dyn std::error::Error>;
@@ -28,25 +27,10 @@ pub struct Change {
     args: Vec<String>,
 }
 
-#[derive(Debug)]
-pub struct Working {
-    q: Vec<String>,
-    view: Option<String>,
-}
-
 #[derive(Clone, Copy, Debug)]
 pub enum Asks {
     Person,
     Nobody,
-}
-
-#[derive(Clone, Debug)]
-pub struct Work {
-    view: String,
-    queries: Vec<Term>,
-    machines: Vec<crate::Assigned>,
-    skipped: BTreeSet<(String, String)>,
-    lines: Vec<String>,
 }
 
 #[derive(Clone, Debug)]
@@ -338,6 +322,7 @@ pub fn main<R>(
     key: &str,
     program: &[u8],
     disk: Disk<'_>,
+    lease: crate::run::Lease<'_>,
     run: Runs<'_>,
     ended: impl FnOnce() -> R,
     failed: impl FnOnce(String) -> R,
@@ -365,6 +350,7 @@ pub fn main<R>(
                 session,
                 &line,
                 disk,
+                lease,
                 key,
                 run,
                 level,
@@ -599,108 +585,6 @@ fn changing(
     }
 }
 
-enum Next {
-    Ran(Work),
-    Done(Work),
-}
-
-fn step(store: &mut Store, session: &Session, work: Work) -> Result<Next, Failure> {
-    let keys: Vec<String> = work.machines.iter().map(|of| of.key.clone()).collect();
-    let trusted = crate::trusted(&session.dir, &work.view)?;
-    match crate::left(store, &trusted, &work.queries, &keys, &work.skipped)? {
-        None => Ok(Next::Done(work)),
-        Some(crate::Owed {
-            read,
-            claim,
-            machine,
-        }) => {
-            let run = format!("{} {}", crate::label(&read, &claim), crate::abbrev(&machine));
-            let running = work
-                .machines
-                .iter()
-                .find(|of| of.key == machine)
-                .ok_or_else(|| format!("no program of the machine {machine}"))?;
-            let (ended, trace) = crate::ran(store, &read, &claim, running, None)?;
-            let traced = match String::from_utf8_lossy(&trace).trim_end() {
-                "" => None,
-                text => Some(format!("trace of {run}:\n{text}")),
-            };
-            Ok(Next::Ran(Work {
-                lines: work
-                    .lines
-                    .iter()
-                    .cloned()
-                    .chain([format!(
-                        "{run}: {}",
-                        crate::said(&read, &work.view, &machine, ended)
-                    )])
-                    .chain(traced)
-                    .collect(),
-                skipped: work
-                    .skipped
-                    .iter()
-                    .cloned()
-                    .chain([(claim, machine)])
-                    .collect(),
-                ..work
-            }))
-        }
-    }
-}
-
-fn working(
-    store: &mut Store,
-    session: Session,
-    asked: Working,
-    disk: Disk<'_>,
-) -> (Session, Sent) {
-    let view = asked.view.clone().unwrap_or_else(|| session.view.clone());
-    let planned = (|| -> Result<Work, Failure> {
-        let queries = asked
-            .q
-            .iter()
-            .map(|text| text.parse::<Term>())
-            .collect::<Result<Vec<_>, _>>()?;
-        let machines = crate::assigned(
-            &session.dir,
-            &crate::trusted(&session.dir, &view)?,
-            disk,
-            Ok,
-            Err,
-        )?;
-        Ok(Work {
-            view: view.clone(),
-            queries,
-            machines,
-            skipped: BTreeSet::new(),
-            lines: Vec::new(),
-        })
-    })();
-    let ended = match planned {
-        Ok(work) => match std::iter::repeat(()).try_fold(work, |work, ()| {
-            match step(store, &session, work) {
-                Ok(Next::Ran(work)) => ControlFlow::Continue(work),
-                other => ControlFlow::Break(other),
-            }
-        }) {
-            ControlFlow::Break(other) => other,
-            ControlFlow::Continue(work) => Ok(Next::Done(work)),
-        },
-        Err(e) => Err(e),
-    };
-    let sent = match ended {
-        Ok(Next::Done(work) | Next::Ran(work)) => {
-            match (work.machines.as_slice(), work.lines.as_slice()) {
-                ([], _) => content("", Outcome::Done),
-                (_, []) => content("nothing to work\n", Outcome::Done),
-                (_, lines) => content(&format!("{}\n", lines.join("\n")), Outcome::Done),
-            }
-        }
-        Err(e) => content(&format!("praxis: {e}\n"), Outcome::Failed),
-    };
-    (session, Sent::Reply(Ok(sent)))
-}
-
 pub fn respond(
     start: &Path,
     stores: &[PathBuf],
@@ -708,6 +592,7 @@ pub fn respond(
     session: Session,
     line: &str,
     disk: Disk<'_>,
+    lease: crate::run::Lease<'_>,
     key: &str,
     run: Runs<'_>,
     level: usize,
@@ -957,15 +842,94 @@ pub fn respond(
                                                     (session, Sent::Reply(Ok(spawned(&args))))
                                                 }
                                             },
-                                            "work" => working(
-                                                Box::new(opened).as_mut(),
-                                                session,
-                                                Working {
-                                                    q: listed("query"),
-                                                    view: chosen(),
-                                                },
-                                                disk,
-                                            ),
+                                            "work" => {
+                                                let refused = |why: &dyn std::fmt::Display| {
+                                                    content(
+                                                        &format!("praxis: {why}\n"),
+                                                        Outcome::Failed,
+                                                    )
+                                                };
+                                                let view = match chosen() {
+                                                    Some(view) => view,
+                                                    None => session.view.clone(),
+                                                };
+                                                let piped =
+                                                    std::sync::mpsc::channel::<(String, String)>();
+                                                let sent = match listed("query")
+                                                    .iter()
+                                                    .map(|text| {
+                                                        <Term as std::str::FromStr>::from_str(text)
+                                                    })
+                                                    .collect::<Result<Vec<Term>, _>>()
+                                                {
+                                                    Ok(queries) => match crate::choices::trusted(
+                                                        &session.dir,
+                                                        &view,
+                                                    ) {
+                                                        Ok(choices) => crate::choices::assigned(
+                                                            &session.dir,
+                                                            &choices,
+                                                            disk,
+                                                            |machines| {
+                                                                crate::run::worked(
+                                                                    opened,
+                                                                    &|| match crate::choices::trusted(
+                                                                        &session.dir,
+                                                                        &view,
+                                                                    ) {
+                                                                        Ok(choices) => {
+                                                                            (vec![choices], String::new())
+                                                                        }
+                                                                        Err(e) => (Vec::new(), e),
+                                                                    },
+                                                                    &view,
+                                                                    &queries,
+                                                                    &machines,
+                                                                    &[],
+                                                                    disk,
+                                                                    lease,
+                                                                    &|line, traced| match piped.0.send((
+                                                                        line.to_owned(),
+                                                                        traced.to_owned(),
+                                                                    )) {
+                                                                        Ok(()) => Vec::new(),
+                                                                        Err(e) => vec![e.to_string()],
+                                                                    },
+                                                                    |count| match (machines.as_slice(), count) {
+                                                                        ([], _) => content("", Outcome::Done),
+                                                                        (_, 0) => content(
+                                                                            "nothing to work\n",
+                                                                            Outcome::Done,
+                                                                        ),
+                                                                        (_, _) => content(
+                                                                            &piped
+                                                                                .1
+                                                                                .try_iter()
+                                                                                .flat_map(|(line, traced)| {
+                                                                                    match traced.as_str() {
+                                                                                        "" => vec![line.clone()],
+                                                                                        _ => vec![
+                                                                                            line.clone(),
+                                                                                            traced.clone(),
+                                                                                        ],
+                                                                                    }
+                                                                                })
+                                                                                .map(|line| format!("{line}\n"))
+                                                                                .collect::<String>(),
+                                                                            Outcome::Done,
+                                                                        ),
+                                                                    },
+                                                                    |why| refused(&why),
+                                                                )
+                                                            },
+                                                            |why| refused(&why),
+                                                        ),
+                                                        Err(e) => refused(&e),
+                                                    },
+                                                    Err(e) => refused(&e),
+                                                };
+                                                (session, Sent::Reply(Ok(sent)))
+                                            }
                                             "trust" => changing(
                                                 &opened,
                                                 session,

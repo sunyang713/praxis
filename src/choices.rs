@@ -1,17 +1,11 @@
 pub use praxis_core::VOCABULARY;
 use fips205::slh_dsa_sha2_128s::PrivateKey;
 use fips205::traits::{SerDes, Signer as _};
-use praxis_core::{Exit, Key, Name, Store, Term, View, context, last, query, sign};
+use praxis_core::{Key, Name, Store, Term, View, query};
 use std::collections::{BTreeMap, BTreeSet};
 use std::error::Error;
-use std::fs::File;
 use std::io::ErrorKind;
-use std::ops::ControlFlow;
 use std::path::{Path, PathBuf};
-use std::time::Duration;
-use crate::work::{self, End};
-
-pub const LIMIT: Duration = Duration::from_secs(90 * 60);
 
 pub const FIRST_VIEW: &str = "default";
 
@@ -404,82 +398,6 @@ pub fn by<T>(me: &Person, write: impl FnOnce(&Key<'_>) -> T) -> T {
     })
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Ended {
-    Signed(Exit),
-    Failed(End),
-    Already,
-}
-
-impl std::fmt::Display for Ended {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::Signed(exit) => f.write_str(praxis_core::exit(
-                *exit,
-                || "proved",
-                || "not proved",
-                || "declined, exit 77: the machine does not check a claim of this form",
-            )),
-            Self::Failed(end) => write!(f, "no sign, {end}"),
-            Self::Already => {
-                f.write_str("no sign: the machine's key has already signed an exit on it")
-            }
-        }
-    }
-}
-
-pub(crate) fn ran(
-    store: &mut Store,
-    seen: &View,
-    claim: &str,
-    machine: &Assigned,
-    terminal: Option<&File>,
-) -> Result<(Ended, Vec<u8>), Box<dyn Error>> {
-    let stated = context(seen, claim).ok_or_else(|| format!("no claim {claim}"))?;
-    std::fs::create_dir_all(store.dir.join("lease"))?;
-    let held = std::fs::OpenOptions::new()
-        .read(true)
-        .write(true)
-        .create(true)
-        .truncate(false)
-        .open(store.dir.join("lease").join(format!("{claim}-{}", machine.key)))?;
-    held.lock()?;
-    let none = BTreeSet::new();
-    let again = praxis_core::view(store, &last(store)?, &none, &BTreeSet::new(), &none).unwrap();
-    let pair = BTreeSet::from([(claim.to_owned(), machine.key.clone())]);
-    if again
-        .actions
-        .iter()
-        .any(|action| pair.contains(&(action.claim.clone(), action.key.clone())))
-    {
-        Ok((Ended::Already, Vec::new()))
-    } else {
-        let file = store.dir.join("machines").join(&machine.hash);
-        let bytes = std::fs::read(&file).map_err(|e| format!("{}: {e}", file.display()))?;
-        (praxis_core::hash(&bytes) == machine.hash)
-            .then_some(())
-            .ok_or_else(|| {
-                format!(
-                    "{}: the file's bytes are not the program {}, so praxis runs nothing. \
-                     Remove the file, and add the program with `praxis view machine <program>`",
-                    file.display(),
-                    machine.hash
-                )
-            })?;
-        let ran = work::run(&file, stated, LIMIT, terminal, &held)?;
-        let ended = match ran.end {
-            End::Exit(code) => praxis_core::coded(code, Ended::Signed, || {
-                Ended::Failed(End::Exit(code))
-            }),
-            end @ (End::Signal(_) | End::Timeout) => Ended::Failed(end),
-        };
-        if let Ended::Signed(exit) = ended {
-            by(&machine.me, |by| sign(store, claim, exit, by))?;
-        }
-        Ok((ended, ran.trace))
-    }
-}
-
 pub fn told(
     emit: &mut dyn FnMut(&str, &str) -> std::io::Result<()>,
     run: &str,
@@ -493,126 +411,6 @@ pub fn told(
             text => format!("trace of {run}:\n{text}"),
         },
     )
-}
-
-pub fn said(read: &View, view: &str, key: &str, ended: Ended) -> String {
-    let bounded: BTreeSet<String> = read.limits.iter().map(|(of, _)| of.clone()).collect();
-    match (ended, read.keys.contains(key), bounded.contains(key)) {
-        (Ended::Failed(_) | Ended::Already, _, _) | (Ended::Signed(_), true, false) => {
-            ended.to_string()
-        }
-        (Ended::Signed(_), true, true) => format!(
-            "{ended}, and the sign does not count in the named view {view}, which limits the \
-             machine's key to actions that the log had before this sign"
-        ),
-        (Ended::Signed(_), false, _) => format!(
-            "{ended}, and the sign does not count in the named view {view}, which does not \
-             trust the machine's key"
-        ),
-    }
-}
-
-pub struct Owed {
-    pub read: View,
-    pub claim: String,
-    pub machine: String,
-}
-
-pub fn left(
-    store: &Store,
-    trusted: &Trusted,
-    queries: &[Term],
-    machines: &[String],
-    skipped: &BTreeSet<(String, String)>,
-) -> Result<Option<Owed>, Box<dyn Error>> {
-    let read = read(store, &last(store)?, trusted)?;
-    let read = View {
-        claims: read
-            .claims
-            .clone()
-            .into_iter()
-            .chain(store.given.iter().map(|entry| (entry.id(), entry.clone())))
-            .collect(),
-        order: read
-            .order
-            .iter()
-            .cloned()
-            .chain(
-                store
-                    .given
-                    .iter()
-                    .map(praxis_core::Claim::id)
-                    .filter(|id| !read.claims.contains_key(id)),
-            )
-            .collect(),
-        ..read
-    };
-    let claims: BTreeSet<String> = if queries.is_empty() {
-        read.sets.get("needed").cloned().unwrap_or_default()
-    } else {
-        queries
-            .iter()
-            .map(|term| query(&read, term))
-            .collect::<Result<Vec<_>, _>>()?
-            .into_iter()
-            .flatten()
-            .collect()
-    };
-    let run = praxis_core::owed(&read, &claims, machines)
-        .into_iter()
-        .find(|run| !skipped.contains(run));
-    Ok(run.map(|(claim, machine)| Owed {
-        read,
-        claim,
-        machine,
-    }))
-}
-
-pub(crate) fn worked(
-    store: &mut Store,
-    trusted: &Trusted,
-    view: &str,
-    queries: &[Term],
-    machines: &[Assigned],
-    terminal: Option<&File>,
-    emit: &mut dyn FnMut(&str, &str) -> std::io::Result<()>,
-) -> Result<usize, Box<dyn Error>> {
-    let keys: Vec<String> = machines.iter().map(|of| of.key.clone()).collect();
-    match std::iter::repeat(()).try_fold(
-        BTreeSet::new(),
-        |skipped: BTreeSet<(String, String)>, ()| {
-            let step = (|| -> Result<Option<(String, String)>, Box<dyn Error>> {
-                let Some(Owed {
-                    read,
-                    claim,
-                    machine,
-                }) = left(store, trusted, queries, &keys, &skipped)?
-                else {
-                    return Ok(None);
-                };
-                let running = machines
-                    .iter()
-                    .find(|of| of.key == machine)
-                    .ok_or_else(|| format!("no program of the machine {machine}"))?;
-                let (ended, trace) = ran(store, &read, &claim, running, terminal)?;
-                told(
-                    emit,
-                    &format!("{} {}", label(&read, &claim), abbrev(&machine)),
-                    &said(&read, view, &machine, ended),
-                    &trace,
-                )?;
-                Ok(Some((claim, machine)))
-            })();
-            match step {
-                Err(e) => ControlFlow::Break(Err(e)),
-                Ok(None) => ControlFlow::Break(Ok(skipped.len())),
-                Ok(Some(run)) => ControlFlow::Continue(skipped.into_iter().chain([run]).collect()),
-            }
-        },
-    ) {
-        ControlFlow::Break(worked) => worked,
-        ControlFlow::Continue(skipped) => Ok(skipped.len()),
-    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

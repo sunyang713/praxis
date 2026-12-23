@@ -140,7 +140,12 @@ enum Clean {
 
 type Ran = Result<(Vec<String>, Clean), Box<dyn Error>>;
 
-pub fn main(verb: &str, args: &[String], disk: crate::Disk<'_>) -> ExitCode {
+pub fn main(
+    verb: &str,
+    args: &[String],
+    disk: crate::choices::Disk<'_>,
+    lease: crate::run::Lease<'_>,
+) -> ExitCode {
     let ran = (|| -> Ran {
         let start = env::current_dir()?;
         let usage = crate::manual::usage().trim_end().to_owned();
@@ -179,7 +184,7 @@ pub fn main(verb: &str, args: &[String], disk: crate::Disk<'_>) -> ExitCode {
             Err,
         );
         let view = options.view.as_deref().unwrap_or(crate::FIRST_VIEW);
-        let mut told = |line: &str, trace: &str| {
+        let told = |line: &str, trace: &str| {
             let mut out = io::stdout().lock();
             out.write_all(format!("{line}\n").as_bytes())
                 .and_then(|()| out.flush())
@@ -357,7 +362,7 @@ pub fn main(verb: &str, args: &[String], disk: crate::Disk<'_>) -> ExitCode {
                     }),
                     Err(e) => Err(e),
                 };
-                let mut store = opened()?;
+                let store = opened()?;
                 let terms = queries
                     .iter()
                     .map(|text| text.parse::<Term>())
@@ -367,22 +372,33 @@ pub fn main(verb: &str, args: &[String], disk: crate::Disk<'_>) -> ExitCode {
                     [] => Ok((Vec::new(), Clean::Yes)),
                     named => {
                         let terminal = crate::work::terminal()?;
-                        let worked = crate::worked(
-                            &mut store,
-                            &choices,
+                        crate::run::worked(
+                            store,
+                            &|| (vec![choices.clone()], String::new()),
                             view,
                             &terms,
                             named,
-                            terminal.as_ref(),
-                            &mut told,
-                        )?;
-                        Ok((
-                            match worked {
-                                0 => vec!["nothing to work".to_owned()],
-                                _ => Vec::new(),
+                            &match terminal {
+                                Some(tty) => vec![tty],
+                                None => Vec::new(),
                             },
-                            Clean::Yes,
-                        ))
+                            disk,
+                            lease,
+                            &|line, traced| match told(line, traced) {
+                                Ok(()) => Vec::new(),
+                                Err(e) => vec![e.to_string()],
+                            },
+                            |count| {
+                                Ok((
+                                    match count {
+                                        0 => vec!["nothing to work".to_owned()],
+                                        _ => Vec::new(),
+                                    },
+                                    Clean::Yes,
+                                ))
+                            },
+                            |why| Err(Box::<dyn Error>::from(why)),
+                        )
                     }
                 }
             }

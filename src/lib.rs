@@ -7,10 +7,11 @@ pub mod work;
 pub mod wui;
 
 mod choices;
+mod run;
 
 pub use choices::{
-    Disk, Ended, FIRST_VIEW, LIMIT, Owed, Person, Trusted, VOCABULARY, abbrev, by, first_line,
-    joined, label, labels, left, lines, listed, machines, named, named_views, parted, plural, read,
-    said, signer, told, trust, trusted, without,
+    Disk, FIRST_VIEW, Person, Trusted, VOCABULARY, abbrev, by, first_line, joined, label, labels,
+    lines, listed, machines, named, named_views, parted, plural, read, signer, told, trust,
+    trusted, without,
 };
-pub(crate) use choices::{Assigned, assigned, entered, ran, trusting, worked};
+pub(crate) use choices::{assigned, entered, trusting};

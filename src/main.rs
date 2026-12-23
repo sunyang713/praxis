@@ -43,6 +43,22 @@ fn main() -> ExitCode {
         Ok(bytes) => (vec![bytes], String::new()),
         Err(e) => (Vec::new(), format!("{}: {e}", file.display())),
     };
+    let lease = |dir: &std::path::Path, name: &str| match std::fs::create_dir_all(dir) {
+        Ok(()) => match std::fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .create(true)
+            .truncate(false)
+            .open(dir.join(name))
+        {
+            Ok(held) => match held.lock() {
+                Ok(()) => (vec![held], String::new()),
+                Err(e) => (Vec::new(), e.to_string()),
+            },
+            Err(e) => (Vec::new(), e.to_string()),
+        },
+        Err(e) => (Vec::new(), e.to_string()),
+    };
     match args.iter().map(String::as_str).collect::<Vec<_>>().as_slice() {
         ["help" | "--help" | "-h"] | ["view" | "key" | "verify", "--help" | "-h", ..] => {
             print!("{}", manual::usage());
@@ -104,7 +120,7 @@ fn main() -> ExitCode {
         [
             verb @ ("init" | "claim" | "query" | "work" | "diff" | "context" | "sign"),
             ..,
-        ] => cli::main(verb, &rest, &disk),
+        ] => cli::main(verb, &rest, &disk, &lease),
         ["tui", ..] => {
             let start = std::env::current_dir().unwrap();
             let refused = |said: String| {
@@ -187,6 +203,7 @@ fn main() -> ExitCode {
                             &key,
                             &program,
                             &disk,
+                            &lease,
                             &|dir, args| match std::process::Command::new(&praxis)
                                 .args(args)
                                 .current_dir(dir)
@@ -343,6 +360,7 @@ fn main() -> ExitCode {
                 _ => rest.iter().skip(1).cloned().collect::<Vec<_>>(),
             },
             &disk,
+            &lease,
         ),
         ["key", form @ .., name] => {
             let start = std::env::current_dir().unwrap();
