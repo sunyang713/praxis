@@ -1,6 +1,5 @@
 use fips205::slh_dsa_sha2_128s::{KG, PrivateKey, PublicKey, SIG_LEN};
 use fips205::traits::{KeyGen, SerDes, Signer, Verifier};
-use rusqlite::Connection;
 use serde_json::{Value, json};
 
 fn hex(bytes: &[u8]) -> String {
@@ -8,14 +7,7 @@ fn hex(bytes: &[u8]) -> String {
 }
 
 fn bytes(case: &Value, field: &str) -> Vec<u8> {
-    Connection::open_in_memory()
-        .unwrap()
-        .query_row(
-            "SELECT unhex(?1)",
-            [case[field].as_str().unwrap()],
-            |row| Ok(row.get_unwrap::<usize, Vec<u8>>(0)),
-        )
-        .unwrap()
+    hex::decode(case[field].as_str().unwrap()).unwrap()
 }
 
 fn array<const N: usize>(case: &Value, field: &str) -> [u8; N] {
@@ -56,9 +48,14 @@ fn agrees(file: &str, count: usize, made: impl Fn(&Value) -> (Vec<u8>, Vec<u8>))
          cases), the deterministic cases of the external, pure interface for signing (7 cases), \
          and every case of the external, pure interface for verification (14 cases), each under \
          the tcId that it has in the original. This file has {count} cases of SLH-DSA-SHA2-128s \
-         and the crate fips205 agrees with each; for verification, 01 is an accepted signature \
-         and 00 a rejected signature, and a signature of a length other than {SIG_LEN} bytes is \
-         one that the crate's interface rejects before it verifies: {} cases, {failed:#?}",
+         and the crate fips205 agrees with each. For verification, each side is two bytes. The \
+         first is 01 for an accepted signature and 00 for a rejected signature. The second is \
+         01, on the crate's side, where the signature's length is other than {SIG_LEN} bytes, \
+         which the crate's interface admits no signature of, so this test counts the signature \
+         rejected and calls no code of the crate; on the file's side it is 01 where the case's \
+         stated reason is that the signature is too small or too large. A case whose signature \
+         has {SIG_LEN} bytes is therefore rejected only by the crate's verification: {} cases, \
+         {failed:#?}",
         cases.len()
     );
 }
@@ -96,15 +93,27 @@ fn the_crate_signs_deterministically_to_exactly_the_stated_signature_of_each_cas
 fn the_crate_accepts_or_rejects_the_stated_signature_as_each_case_states() {
     agrees(include_str!("acvp-sigVer.json"), 14, |case| {
         (
-            vec![u8::from(
-                match <[u8; SIG_LEN]>::try_from(bytes(case, "signature")) {
-                    Ok(signature) => PublicKey::try_from_bytes(&array(case, "pk"))
-                        .unwrap()
-                        .verify(&bytes(case, "message"), &signature, &bytes(case, "context")),
-                    Err(_) => false,
-                },
-            )],
-            vec![u8::from(case["testPassed"].as_bool().unwrap())],
+            match <[u8; SIG_LEN]>::try_from(bytes(case, "signature")) {
+                Ok(signature) => vec![
+                    u8::from(PublicKey::try_from_bytes(&array(case, "pk")).unwrap().verify(
+                        &bytes(case, "message"),
+                        &signature,
+                        &bytes(case, "context"),
+                    )),
+                    0,
+                ],
+                Err(_) => vec![0, 1],
+            },
+            vec![
+                u8::from(case["testPassed"].as_bool().unwrap()),
+                u8::from(
+                    [
+                        json!("invalid signature - too small"),
+                        json!("invalid signature - too large"),
+                    ]
+                    .contains(&case["reason"]),
+                ),
+            ],
         )
     });
 }
