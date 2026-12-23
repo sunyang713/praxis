@@ -47,9 +47,15 @@ pub const COMMANDS: [(&str, &str, &str); 18] = [
          runs the assigned machines on claims and signs each exit with the machine's key, as \
          praxis work does. The tool trust asks the person whether to change what a named view \
          trusts and sets aside. A claim that the session writes is signed with the private key \
-         that --key names, and the session refuses a write without it. Started with --key in a \
-         store whose named view default has no file, the command makes that file with the key \
-         of NAME trusted.",
+         that --key names, and the session refuses a write without it.\n\n\
+         The command starts in any directory and keeps nothing from its start but its \
+         arguments. At each call of a tool it looks for the store, and reads the private key \
+         then. Where it finds no store, the tool answers with the line that names praxis init, \
+         and the command keeps running. Where the store's folder has no private key of the \
+         name NAME, a tool that reads works, and a tool that writes a claim answers with a \
+         line that names the key's file and praxis key NAME. At a call that finds the store \
+         and the private key, where the named view default has no file, the command makes \
+         that file with the key of NAME trusted.",
     ),
     (
         "wui",

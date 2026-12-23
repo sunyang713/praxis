@@ -6,9 +6,7 @@ use serde_json::{Value, json};
 use std::collections::BTreeSet;
 use std::io::{self, BufRead, Write};
 use std::ops::ControlFlow;
-use std::path::PathBuf;
-use std::process::ExitCode;
-use std::{env, fs};
+use std::path::{Path, PathBuf};
 
 type Failure = Box<dyn std::error::Error>;
 
@@ -389,35 +387,50 @@ pub fn mutate(
     (session, mutated)
 }
 
-pub fn main(dir: PathBuf, key: String, disk: Disk<'_>) -> ExitCode {
-    let ran = (|| -> Result<(), Failure> {
-        let mut store = open(&dir)?;
-        let first = Session {
+pub fn main<R>(
+    start: &Path,
+    stores: &[PathBuf],
+    key: &str,
+    program: &[u8],
+    disk: Disk<'_>,
+    ended: impl FnOnce() -> R,
+    failed: impl FnOnce(String) -> R,
+) -> R {
+    let served: io::Result<Session> = io::stdin().lock().lines().try_fold(
+        Session {
             view: crate::FIRST_VIEW.to_owned(),
-            person: crate::entered(&dir, &key, disk, Ok, Err),
-            abbrev: format!("{:.6}", praxis_core::hash(&fs::read(env::current_exe()?)?)),
-            dir,
+            person: Err(String::new()),
+            abbrev: format!("{:.6}", praxis_core::hash(program)),
+            dir: PathBuf::new(),
             asks: Asks::Nobody,
             asking: None,
-        };
-        io::stdin()
-            .lock()
-            .lines()
-            .try_fold(first, |session, line| {
-                let (session, reply) = respond(&mut store, session, &line?, disk);
-                reply
-                    .map_or(Ok(()), |reply| writeln!(io::stdout(), "{reply}"))
-                    .map(|()| session)
-                    .map_err(Failure::from)
-            })
-            .map(drop)
-    })();
-    let (code, line) = ran.map_or_else(
-        |e| (ExitCode::FAILURE, format!("praxis mcp: {e}\n")),
-        |()| (ExitCode::SUCCESS, String::new()),
+        },
+        |session, line| match line {
+            Ok(line) => match respond(
+                start,
+                stores,
+                &|session, dir| Session {
+                    person: crate::entered(dir, key, disk, Ok, Err),
+                    dir: dir.to_owned(),
+                    ..session
+                },
+                session,
+                &line,
+                disk,
+            ) {
+                (session, Some(reply)) => match writeln!(io::stdout(), "{reply}") {
+                    Ok(()) => Ok(session),
+                    Err(e) => Err(e),
+                },
+                (session, None) => Ok(session),
+            },
+            Err(e) => Err(e),
+        },
     );
-    eprint!("{line}");
-    code
+    match served {
+        Ok(_) => ended(),
+        Err(e) => failed(e.to_string()),
+    }
 }
 
 #[derive(Deserialize)]
@@ -711,7 +724,9 @@ fn working(
 }
 
 pub fn respond(
-    store: &mut Store,
+    start: &Path,
+    stores: &[PathBuf],
+    enter: &dyn Fn(Session, &Path) -> Session,
     session: Session,
     line: &str,
     disk: Disk<'_>,
@@ -858,55 +873,73 @@ pub fn respond(
                         }
                     ]}))),
                 ),
-                "tools/call" => match serde_json::from_value::<Call>(params) {
-                    Err(e) => (session, Sent::Reply(Err((-32602, e.to_string())))),
-                    Ok(Call { name, arguments }) => match name.as_str() {
-                        "work" => match serde_json::from_value::<Working>(arguments) {
-                            Ok(asked) => working(store, session, asked, disk),
-                            Err(e) => (
-                                session,
-                                Sent::Reply(Ok(content(
-                                    &format!("{e}: {WORKING}"),
-                                    Outcome::Failed,
-                                ))),
-                            ),
+                "tools/call" => match (
+                    serde_json::from_value::<Call>(params),
+                    praxis_core::discover(
+                        start,
+                        stores,
+                        |dir| match open(dir) {
+                            Ok(store) => Ok((dir.to_owned(), store)),
+                            Err(e) => Err(e.to_string()),
                         },
-                        "trust" => match serde_json::from_value::<Change>(arguments) {
-                            Ok(asked) => changing(store, session, &id, asked),
-                            Err(e) => (
-                                session,
-                                Sent::Reply(Ok(content(
-                                    &format!("{e}: {CHANGE}"),
-                                    Outcome::Failed,
-                                ))),
-                            ),
-                        },
-                        tool => {
-                            let (session, replied) = match tool {
-                                "query" => match serde_json::from_value(arguments) {
-                                    Ok(asked) => ask(store, session, asked),
-                                    Err(e) => (session, Err(Failure::from(e))),
-                                },
-                                "mutate" => match serde_json::from_value(arguments) {
-                                    Ok(mutation) => mutate(store, session, mutation),
-                                    Err(e) => (session, Err(format!("{e}: {WRITE}").into())),
-                                },
-                                other => (
-                                    session,
-                                    Err(format!(
-                                        "no tool {other}: the tools are query, mutate, work, and \
-                                         trust"
-                                    )
-                                    .into()),
-                                ),
-                            };
+                        Err,
+                    ),
+                ) {
+                    (Ok(Call { name, arguments }), Ok((dir, opened))) => {
+                        let session = enter(session, &dir);
+                        let told = |(session, replied): (Session, Result<String, Failure>)| {
                             let (text, outcome) = match replied {
                                 Ok(text) => (text, Outcome::Done),
                                 Err(e) => (e.to_string(), Outcome::Failed),
                             };
                             (session, Sent::Reply(Ok(content(&text, outcome))))
+                        };
+                        match name.as_str() {
+                            "work" => match serde_json::from_value::<Working>(arguments) {
+                                Ok(asked) => {
+                                    working(Box::new(opened).as_mut(), session, asked, disk)
+                                }
+                                Err(e) => (
+                                    session,
+                                    Sent::Reply(Ok(content(
+                                        &format!("{e}: {WORKING}"),
+                                        Outcome::Failed,
+                                    ))),
+                                ),
+                            },
+                            "trust" => match serde_json::from_value::<Change>(arguments) {
+                                Ok(asked) => changing(&opened, session, &id, asked),
+                                Err(e) => (
+                                    session,
+                                    Sent::Reply(Ok(content(
+                                        &format!("{e}: {CHANGE}"),
+                                        Outcome::Failed,
+                                    ))),
+                                ),
+                            },
+                            "query" => told(match serde_json::from_value(arguments) {
+                                Ok(asked) => ask(&opened, session, asked),
+                                Err(e) => (session, Err(Failure::from(e))),
+                            }),
+                            "mutate" => told(match serde_json::from_value(arguments) {
+                                Ok(mutation) => {
+                                    mutate(Box::new(opened).as_mut(), session, mutation)
+                                }
+                                Err(e) => (session, Err(format!("{e}: {WRITE}").into())),
+                            }),
+                            _ => told((
+                                session,
+                                Err(Failure::from(format!(
+                                    "no tool {name}: the tools are query, mutate, work, and trust"
+                                ))),
+                            )),
                         }
-                    },
+                    }
+                    (Ok(_), Err(said)) => (
+                        session,
+                        Sent::Reply(Ok(content(&said, Outcome::Failed))),
+                    ),
+                    (Err(e), _) => (session, Sent::Reply(Err((-32602, e.to_string())))),
                 },
                 other => (
                     session,

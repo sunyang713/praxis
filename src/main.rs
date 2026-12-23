@@ -8,7 +8,7 @@ fn started<R>(
     verb: &str,
     args: &[String],
     start: &std::path::Path,
-    found: impl FnOnce(std::path::PathBuf, String) -> R,
+    found: impl FnOnce(Vec<std::path::PathBuf>, String) -> R,
     refused: impl FnOnce(String) -> R,
 ) -> R {
     let (stores, key, others) = args.chunks(2).fold(
@@ -23,7 +23,7 @@ fn started<R>(
         },
     );
     match others {
-        0 => praxis_core::discover(start, &stores, |dir| found(dir.to_owned(), key), refused),
+        0 => found(stores, key),
         _ => refused(format!("usage: praxis {verb} [--store DIR] [--key NAME]")),
     }
 }
@@ -105,26 +105,55 @@ fn main() -> ExitCode {
             verb @ ("init" | "claim" | "query" | "work" | "diff" | "context" | "sign"),
             ..,
         ] => cli::main(verb, &rest, &disk),
-        ["tui", ..] => started(
-            "tui",
-            &rest,
-            &std::env::current_dir().unwrap(),
-            |dir, key| tui::main(dir, key, &disk),
-            |said| {
+        ["tui", ..] => {
+            let start = std::env::current_dir().unwrap();
+            let refused = |said: String| {
                 eprintln!("praxis tui: {said}");
                 ExitCode::FAILURE
-            },
-        ),
-        ["mcp", ..] => started(
-            "mcp",
-            &rest,
-            &std::env::current_dir().unwrap(),
-            |dir, key| mcp::main(dir, key, &disk),
-            |said| {
+            };
+            started(
+                "tui",
+                &rest,
+                &start,
+                |stores, key| {
+                    praxis_core::discover(
+                        &start,
+                        &stores,
+                        |dir| tui::main(dir.to_owned(), key, &disk),
+                        refused,
+                    )
+                },
+                refused,
+            )
+        }
+        ["mcp", ..] => {
+            let start = std::env::current_dir().unwrap();
+            let refused = |said: String| {
                 eprintln!("praxis mcp: {said}");
                 ExitCode::FAILURE
-            },
-        ),
+            };
+            started(
+                "mcp",
+                &rest,
+                &start,
+                |stores, key| match std::env::current_exe() {
+                    Ok(praxis) => match std::fs::read(praxis) {
+                        Ok(program) => mcp::main(
+                            &start,
+                            &stores,
+                            &key,
+                            &program,
+                            &disk,
+                            || ExitCode::SUCCESS,
+                            refused,
+                        ),
+                        Err(e) => refused(e.to_string()),
+                    },
+                    Err(e) => refused(e.to_string()),
+                },
+                refused,
+            )
+        }
         ["wui", ..] => praxis::wui::main(&rest),
         ["verify"] | ["verify", "--store", _] => {
             let start = std::env::current_dir().unwrap();

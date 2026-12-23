@@ -185,7 +185,7 @@ It reads the store in the named view through the core's functions, since z3 need
 
 | A command finds | By | Without it |
 |---|---|---|
-| Its store | `--store DIR`, which opens `DIR/.praxis/`, the store that `praxis init --store DIR` makes | The nearest `.praxis/` in or above the directory that the command runs in; where no such folder exists, every command other than `praxis init` exits 1 with a line that begins `no store in` and names `praxis init` |
+| Its store | `--store DIR`, which opens `DIR/.praxis/`, the store that `praxis init --store DIR` makes | The nearest `.praxis/` in or above the directory that the command runs in; where no such folder exists, every command other than `praxis init` and `praxis mcp` exits 1 with a line that begins `no store in` and names `praxis init`, and `praxis mcp` keeps running and answers each call of a tool with that line |
 | A claim | Its number in the store, such as `px-3`, or its id | |
 | Its named view | `--view NAME`, which reads with the choices of the named view `NAME`; `NAME` is a name, the name of a file in `.praxis/views/` in the store's folder, and the command refuses a path, such as `--view ./view` | The named view `default` |
 | Its key | `--key NAME`, the private key in the file `.praxis/keys/NAME` of the store's folder, which `praxis key NAME` makes | No key: `praxis claim` and `praxis sign` write nothing and exit 1, and `praxis tui` and `praxis mcp` take the option for the writes of their sessions; every other command signs no action, refuses the option, and exits 1 |

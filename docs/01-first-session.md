@@ -19,7 +19,7 @@ claude plugin install praxis@praxis
 
 ## A store
 
-Praxis opens the nearest `.praxis` in the folder where a command or a session starts, or in a folder above it. If none of those folders contains a `.praxis`, every command other than `praxis init` exits 1 with a line that begins `no store in` and names `praxis init`. Make a new folder and a store in it:
+Praxis opens the nearest `.praxis` in the folder where a command or a session starts, or in a folder above it. If none of those folders contains a `.praxis`, every command other than `praxis init` and `praxis mcp` exits 1 with a line that begins `no store in` and names `praxis init`. `praxis mcp`, the MCP server that the plugin starts, keeps running, and each of its tools answers with that line. Make a new folder and a store in it:
 
 ```sh
 mkdir ~/praxis-first
@@ -37,7 +37,7 @@ Everything that you or your session writes to a store is recorded in the store's
 praxis key me
 ```
 
-`praxis key me` writes the private key to the file `.praxis/keys/me`, which only you can read, and prints the key as 64 hexadecimal digits. The plugin starts Praxis's MCP server as `praxis mcp --key me`, so your session signs each claim that it writes with that key, and the server's first start in the store makes your first named view, `default`, with that key trusted. A session that finds no store or no key named `me` makes each with the same two commands.
+`praxis key me` writes the private key to the file `.praxis/keys/me`, which only you can read, and prints the key as 64 hexadecimal digits. The plugin starts Praxis's MCP server as `praxis mcp --key me`, so your session signs each claim that it writes with that key. The server looks for the store and reads the key at each call of a tool, and at the first call that finds both, it makes your first named view, `default`, with that key trusted. A session that finds no store or no key named `me` makes each with the same two commands, and the session's next call of a tool finds both.
 
 ## The three requests
 

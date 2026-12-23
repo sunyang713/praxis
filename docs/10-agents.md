@@ -73,7 +73,7 @@ claude mcp add praxis -- praxis mcp --key me
 codex mcp add praxis -- praxis mcp --key me
 ```
 
-`--key` names the private key that signs the session's claims, here the key that `praxis key me` made in the store's folder. Praxis has no default key, and a server started without `--key` writes no claim.
+`--key` names the private key that signs the session's claims, here the key that `praxis key me` made in the store's folder. Praxis has no default key, and a server started without `--key` writes no claim. The server starts in any folder: at each call of a tool it looks for the store and reads the key. Where no store is found, the tool answers with a line that names `praxis init`, and where the store has no key of that name, a tool that writes a claim answers with a line that names `praxis key`.
 
 The server has four tools.
 

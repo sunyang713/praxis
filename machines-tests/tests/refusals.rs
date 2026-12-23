@@ -105,7 +105,6 @@ fn a_command_other_than_init_is_refused_where_no_store_is_found() {
         ("praxis: ", &["view", "assign", &key]),
         ("praxis: ", &["view", "machine", "sum"]),
         ("praxis: ", &["wui"]),
-        ("praxis mcp: ", &["mcp"]),
         ("praxis tui: ", &["tui"]),
         ("praxis key: ", &["key", "me"]),
     ]
@@ -158,25 +157,44 @@ fn a_session_started_with_a_key_makes_the_first_named_view_with_that_key_trusted
     ]
     .map(praxis);
     let key = praxis(&["key", "--public", "me"]).stdout;
-    let keyless = praxis(&["mcp"]);
+    let sent = dir.join("sent");
+    std::fs::write(
+        &sent,
+        "{\"jsonrpc\": \"2.0\", \"id\": 1, \"method\": \"tools/call\", \"params\": {\"name\": \
+         \"query\", \"arguments\": {\"q\": \"*\"}}}\n",
+    )
+    .unwrap();
+    let called = |args: &[&str]| {
+        Command::new(&program)
+            .args(args)
+            .current_dir(&dir)
+            .stdin(std::fs::File::open(&sent).unwrap())
+            .output()
+            .unwrap()
+    };
+    let keyless = called(&["mcp"]);
+    let waited = praxis(&["mcp", "--key", "me"]);
     let before = named.exists();
-    let started = praxis(&["mcp", "--key", "me"]);
+    let started = called(&["mcp", "--key", "me"]);
     let first = std::fs::read(&named).unwrap();
     let accepted = praxis(&["query", "accepted"]);
-    let again = praxis(&["mcp", "--key", "other"]);
+    let again = called(&["mcp", "--key", "other"]);
     let second = std::fs::read(&named).unwrap();
     assert!(
         made.iter().all(|ran| ran.status.success())
             && keyless.status.success()
+            && waited.status.success()
             && !before
             && started.status.success()
             && first == [b"trust ".to_vec(), key.clone()].concat()
             && accepted.stdout == b"px-1 [accepted] 2 + 2 = 4\n"
             && again.status.success()
             && second == first,
-        "a session with no key makes no named view; a session started with a key makes the \
-         named view default with that key trusted, so what the person wrote is accepted in \
-         it; and a session leaves a named view that has a file as it is: {made:?} \
-         {keyless:?} {started:?} {first:?} {accepted:?} {again:?} {second:?}"
+        "a session with no key makes no named view at a call of a tool, and a session with a \
+         key makes none while no tool is called; at a call of a tool, a session started with \
+         a key makes the named view default with that key trusted, so what the person wrote \
+         is accepted in it; and a session leaves a named view that has a file as it is: \
+         {made:?} {keyless:?} {waited:?} {started:?} {first:?} {accepted:?} {again:?} \
+         {second:?}"
     );
 }

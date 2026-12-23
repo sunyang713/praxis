@@ -8,9 +8,9 @@ The plugin contains no program of its own. It runs the `praxis` command, which m
 
 ## The store and the key
 
-The server opens the nearest store, a folder `.praxis`, in the folder where the session starts or in a folder above it. It signs each claim that the session writes with the private key named `me`, the file `.praxis/keys/me` of that store. Praxis has no default key: `me` is the name that this plugin's configuration gives to `--key`. Started in a store whose named view `default` has no file, the server makes that file with the key of `me` trusted.
+The server starts in any folder. At each call of a tool, it looks for the nearest store, a folder `.praxis`, in the folder where the session started or in a folder above it. It signs each claim that the session writes with the private key named `me`, the file `.praxis/keys/me` of that store, which it reads at the call. Praxis has no default key: `me` is the name that this plugin's configuration gives to `--key`. At a call that finds the store and the key, where the store's named view `default` has no file, the server makes that file with the key of `me` trusted.
 
-`praxis init` makes a store, and `praxis key me` makes the key. A session with the skill `praxis-work` runs both commands in its first session where the store or the key is absent. A server started where no store is found exits with a line that names `praxis init`, and a server started before the key exists refuses each write, so start the server again in the client after the two commands.
+`praxis init` makes a store, and `praxis key me` makes the key. A session with the skill `praxis-work` runs both commands in its first session where the store or the key is absent. Before the two commands, the server keeps running and makes no store, no key, and no named view. Where no store is found, each tool answers with a line that names `praxis init`. Where the store has no key named `me`, a tool that reads works, and a tool that writes a claim answers with a line that names the key's file and `praxis key me`. The first call of a tool after the two commands finds the store and the key.
 
 ## What the plugin sends
 

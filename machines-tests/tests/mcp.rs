@@ -1,5 +1,5 @@
 use serde_json::{Value, json};
-use std::io::Write;
+use std::io::{BufRead, BufReader, Write};
 use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 use std::process::{Command, Stdio};
@@ -185,4 +185,144 @@ fn work_runs_an_assigned_machine_and_signs_its_exit_with_the_machines_key() {
              {claimed:?} {replies:?} {trusted:?} {accepted:?}"
         ),
     }
+}
+
+#[test]
+fn a_server_started_in_an_empty_folder_serves_the_store_and_the_key_once_they_are_made() {
+    let praxis = std::fs::canonicalize("../target/release/praxis").unwrap();
+    let made = std::env::temp_dir().join("praxis-mcp-late");
+    let cleared = std::fs::remove_dir_all(&made);
+    std::fs::create_dir_all(&made).unwrap();
+    let dir = std::fs::canonicalize(&made).unwrap();
+    let (asked, to) = std::io::pipe().unwrap();
+    let (from, replied) = std::io::pipe().unwrap();
+    let child = Command::new(&praxis)
+        .args(["mcp", "--key", "me"])
+        .current_dir(&dir)
+        .stdin(asked)
+        .stdout(replied)
+        .spawn()
+        .unwrap();
+    let called = |id: u64, name: &str, arguments: Value| -> Value {
+        writeln!(
+            &to,
+            "{}",
+            json!({"jsonrpc": "2.0", "id": id, "method": "tools/call", "params": {
+                "name": name,
+                "arguments": arguments
+            }})
+        )
+        .unwrap();
+        serde_json::from_str(
+            &BufReader::new(&from)
+                .lines()
+                .take(1)
+                .map(|line| line.unwrap())
+                .collect::<String>(),
+        )
+        .unwrap()
+    };
+    let did = |args: &[&str]| {
+        Command::new(&praxis)
+            .args(args)
+            .current_dir(&dir)
+            .output()
+            .unwrap()
+    };
+    let refused = [
+        called(1, "query", json!({"q": "*"})),
+        called(2, "mutate", json!({"statement": "2 + 2 = 4"})),
+    ];
+    let waiting = std::fs::read_dir(&dir).unwrap().count();
+    let set = [did(&["init"]), did(&["key", "me"])];
+    let served = [
+        called(3, "query", json!({"q": "*"})),
+        called(4, "mutate", json!({"statement": "2 + 2 = 4"})),
+    ];
+    drop(to);
+    let ended = child.wait_with_output().unwrap();
+    let accepted = did(&["query", "accepted"]);
+    let said = json!(format!(
+        "no store in {} or above it. Make a store with `praxis init`",
+        dir.display()
+    ));
+    assert!(
+        waiting == 0
+            && refused.iter().all(|reply| {
+                reply["result"]["isError"] == true && reply["result"]["content"][0]["text"] == said
+            })
+            && set.iter().all(|ran| ran.status.success())
+            && served
+                .iter()
+                .all(|reply| reply["result"]["isError"] == false)
+            && ended.status.success()
+            && accepted.stdout == b"px-1 [accepted] 2 + 2 = 4\n",
+        "a server started where no store is found keeps running, makes nothing, and answers a \
+         tool that reads and a tool that writes with the refusal that names praxis init; once \
+         praxis init and praxis key me have run, the same tools work on the same process, and \
+         the call that finds the store and the key makes the named view default with the key \
+         trusted, so the claim that the session writes is accepted: {cleared:?} {refused:?} \
+         {waiting:?} {set:?} {served:?} {ended:?} {accepted:?}"
+    );
+}
+
+#[test]
+fn a_server_in_a_store_with_no_key_of_the_given_name_reads_and_refuses_to_write_a_claim() {
+    let target = std::fs::canonicalize("../target").unwrap();
+    let home = target.join("tmp").join("praxis-mcp-keyless");
+    std::fs::create_dir_all(&home).unwrap();
+    std::fs::remove_dir_all(&home).unwrap();
+    std::fs::create_dir_all(&home).unwrap();
+    let sent = target.join("tmp").join("praxis-mcp-keyless-sent");
+    std::fs::write(
+        &sent,
+        [
+            json!({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {
+                "name": "query",
+                "arguments": {"q": "*"}
+            }}),
+            json!({"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {
+                "name": "mutate",
+                "arguments": {"statement": "2 + 2 = 4"}
+            }}),
+        ]
+        .iter()
+        .flat_map(|line| [serde_json::to_vec(line).unwrap(), vec![b'\n']].concat())
+        .collect::<Vec<u8>>(),
+    )
+    .unwrap();
+    let praxis = |args: &[&str]| {
+        Command::new(target.join("release").join("praxis"))
+            .args(args)
+            .current_dir(&home)
+            .stdin(std::fs::File::open(&sent).unwrap())
+            .output()
+            .unwrap()
+    };
+    let made = praxis(&["init"]);
+    let ran = praxis(&["mcp", "--key", "me"]);
+    let replies: Vec<Value> = serde_json::Deserializer::from_slice(&ran.stdout)
+        .into_iter::<Value>()
+        .map(|reply| reply.unwrap())
+        .collect();
+    let file = home.join(".praxis/keys/me");
+    assert!(
+        made.status.success()
+            && ran.status.success()
+            && replies.len() == 2
+            && replies[0]["result"]["isError"] == false
+            && replies[1]["result"]["isError"] == true
+            && replies[1]["result"]["content"][0]["text"]
+                == json!(format!(
+                    "{}: No such file or directory (os error 2). Make the key with `praxis key \
+                     me`",
+                    file.display()
+                ))
+            && !home.join(".praxis/views").exists()
+            && !file.exists(),
+        "in a store with no private key of the name that --key gives, a tool that reads \
+         works, a tool that writes a claim answers with a refusal that names the key's file \
+         and the command that makes the key, and the server makes no key and no named view: \
+         {made:?} {ran:?} {replies:?}"
+    );
 }
