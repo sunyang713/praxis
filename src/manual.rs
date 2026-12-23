@@ -249,7 +249,10 @@ pub const COMMANDS: [(&str, &str, &str); 18] = [
          When a claim or an action breaks a rule, the command prints on standard error the \
          first one that does, by its id, with the rule, and exits 1. Praxis checks an action \
          by these rules when the action enters the store, so a broken rule shows that \
-         another program changed .praxis/praxis.db. The command takes no key, signs nothing, \
+         another program changed .praxis/praxis.db. The rule of one sign for each key and \
+         claim governs a write to one store, and the command does not apply it: a merged \
+         store keeps two signs of one key on one claim, so a store that contains two follows \
+         the rules. The command takes no key, signs nothing, \
          and writes nothing to the store.",
     ),
     (

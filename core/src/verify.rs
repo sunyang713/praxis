@@ -66,7 +66,6 @@ pub fn verify<R>(
                             &given,
                             |_| rules::verified(&action, Vec::new, |why| vec![why]),
                             |why| vec![why],
-                            |why| vec![why],
                         )
                     },
                     |why| vec![why],

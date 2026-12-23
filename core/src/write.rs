@@ -71,23 +71,32 @@ pub fn claim(store: &mut Store, entry: &Claim, by: &Key<'_>) -> Result<String> {
                     exit: Exit::Proved,
                     from: &from,
                 };
+                let held = rules::held(&log);
                 rules::admitted(
-                    &rules::held(&log),
+                    &held,
                     log.actions.len(),
                     &stated,
                     std::slice::from_ref(&entry),
                     |fresh| {
-                        sealed(
-                            by,
+                        rules::unsigned(
+                            &held,
+                            log.actions.len(),
                             &stated,
-                            |action| {
-                                log::append(conn, &action, &fresh);
-                                Ok(id.clone())
+                            || {
+                                sealed(
+                                    by,
+                                    &stated,
+                                    |action| {
+                                        log::append(conn, &action, &fresh);
+                                        Ok(id.clone())
+                                    },
+                                    |why| Err(Error::Refused(why)),
+                                )
                             },
+                            |_| Ok(id.clone()),
                             |why| Err(Error::Refused(why)),
                         )
                     },
-                    |_| Ok(id.clone()),
                     |why| Err(Error::Refused(why)),
                 )
             },
@@ -125,23 +134,32 @@ pub fn sign(store: &mut Store, claim: &str, exit: Exit, by: &Key<'_>) -> Result<
                         exit,
                         from: &from,
                     };
+                    let held = rules::held(&log);
                     rules::admitted(
-                        &rules::held(&log),
+                        &held,
                         log.actions.len(),
                         &stated,
                         &entries,
                         |fresh| {
-                            sealed(
-                                by,
+                            rules::unsigned(
+                                &held,
+                                log.actions.len(),
                                 &stated,
-                                |action| {
-                                    log::append(conn, &action, &fresh);
-                                    Ok(action.id)
+                                || {
+                                    sealed(
+                                        by,
+                                        &stated,
+                                        |action| {
+                                            log::append(conn, &action, &fresh);
+                                            Ok(action.id)
+                                        },
+                                        |why| Err(Error::Refused(why)),
+                                    )
                                 },
+                                |why| Err(Error::Refused(why)),
                                 |why| Err(Error::Refused(why)),
                             )
                         },
-                        |why| Err(Error::Refused(why)),
                         |why| Err(Error::Refused(why)),
                     )
                 }

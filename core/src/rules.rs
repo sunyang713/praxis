@@ -181,20 +181,12 @@ pub(crate) fn formed<R>(
     }
 }
 
-/// Whether what an action states, with the claims that the write gives, may
-/// enter the store before `before`: the claim that it names is in the store,
-/// or the write gives it and it is shaped; the log has each action that its
-/// from lists; and its key has signed no exit on its claim. Signing exit 0
-/// again on a claim is writing a claim that the same key has written, which
-/// adds no action: `already` takes the reason for a caller that refuses it.
-/// `accept` takes the given claims that enter the store with the action.
 pub(crate) fn admitted<'a, R>(
     held: &Held,
     before: usize,
     stated: &Stated<'_>,
     given: &'a [Claim],
     accept: impl FnOnce(Vec<&'a Claim>) -> R,
-    already: impl FnOnce(String) -> R,
     refuse: impl FnOnce(String) -> R,
 ) -> R {
     let offered: Vec<&Claim> = given
@@ -233,26 +225,32 @@ pub(crate) fn admitted<'a, R>(
             )
         })
         .collect();
-    let signed: Vec<Exit> = match held
-        .signed
-        .get(&(stated.key.to_owned(), stated.claim.to_owned()))
-    {
-        Some((place, exit)) if *place < before => vec![*exit],
-        Some(_) | None => Vec::new(),
-    };
+    match [unshaped, unnamed, unlisted].concat().into_iter().next() {
+        Some(why) => refuse(why),
+        None => accept(if contained { Vec::new() } else { offered }),
+    }
+}
+
+pub(crate) fn unsigned<R>(
+    held: &Held,
+    before: usize,
+    stated: &Stated<'_>,
+    accept: impl FnOnce() -> R,
+    already: impl FnOnce(String) -> R,
+    refuse: impl FnOnce(String) -> R,
+) -> R {
     let said = format!(
         "the key {} has already signed an exit on the claim {}",
         stated.key, stated.claim
     );
     match (
-        [unshaped, unnamed, unlisted].concat().into_iter().next(),
-        signed.as_slice(),
+        held.signed
+            .get(&(stated.key.to_owned(), stated.claim.to_owned())),
         stated.exit,
     ) {
-        (Some(why), _, _) => refuse(why),
-        (None, [], _) => accept(if contained { Vec::new() } else { offered }),
-        (None, [Exit::Proved, ..], Exit::Proved) => already(said),
-        (None, [_, ..], _) => refuse(said),
+        (Some((place, Exit::Proved)), Exit::Proved) if *place < before => already(said),
+        (Some((place, _)), _) if *place < before => refuse(said),
+        (Some(_) | None, _) => accept(),
     }
 }
 

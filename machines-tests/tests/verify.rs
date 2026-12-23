@@ -362,22 +362,52 @@ fn verify_names_an_action_whose_exit_is_not_0_1_or_77() {
 }
 
 #[test]
-fn verify_names_an_action_whose_key_has_already_signed_an_exit_on_its_claim() {
+fn verify_accepts_two_signs_of_one_key_on_one_claim_and_a_write_of_a_second_is_refused() {
     let run = |program: &str, args: &[&str]| {
         let ran = Command::new(program).args(args).output().unwrap();
         (ran.status.code().unwrap(), ran.stdout, ran.stderr)
     };
     let store = store(&run, "praxis-verify-signed-twice");
-    let forged = signed(&store, "judge", &hashed(ONE), 0x00, &[latest(&store)]);
-    appended(&store, &forged);
-    breaks(
+    appended(
         &store,
-        &format!("the action {}", id(&forged)),
-        &format!(
-            "the key {} has already signed an exit on the claim {}",
-            key(&store, "judge"),
-            id(ONE)
-        ),
+        &signed(&store, "judge", &hashed(ONE), 0x01, &[latest(&store)]),
+    );
+    let alike = praxis(&store, &["verify"], &[]);
+    appended(
+        &store,
+        &signed(&store, "judge", &hashed(ONE), 0x00, &[latest(&store)]),
+    );
+    let unlike = praxis(&store, &["verify"], &[]);
+    let again = praxis(&store, &["sign"], &["--key", "judge", "px-1", "77"]);
+    assert!(
+        alike
+            == (
+                0,
+                b"checked 3 claims and 5 actions: each claim's id, and each action's id, \
+                  signature, and from\n"
+                    .to_vec(),
+                Vec::new()
+            )
+            && unlike
+                == (
+                    0,
+                    b"checked 3 claims and 6 actions: each claim's id, and each action's id, \
+                      signature, and from\n"
+                        .to_vec(),
+                    Vec::new()
+                )
+            && again.0 == 1
+            && again.1.is_empty()
+            && again.2.starts_with(&Vec::from(format!(
+                "praxis: the key {} has already signed an exit on the claim {}",
+                key(&store, "judge"),
+                id(ONE)
+            )))
+            && logged(&store).len() == 6,
+        "praxis verify exits 0 on a store whose file contains a second valid sign of one key \
+         on one claim, of the same exit and then of another exit, and praxis sign refuses to \
+         write a further sign of that key on that claim and adds no action: {alike:?} \
+         {unlike:?} {again:?}"
     );
 }
 
