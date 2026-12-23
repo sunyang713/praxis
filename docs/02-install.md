@@ -28,7 +28,7 @@ make install prefix="$HOME/.local"
 
 | Path | Contains |
 |---|---|
-| `$PREFIX/bin/praxis` | The `praxis` command, which serves the command line, the terminal interface, and the MCP server |
+| `$PREFIX/bin/praxis` | The `praxis` command, which serves the command line, the terminal interface, and the two MCP servers |
 | `$PREFIX/libexec/praxis/` | The machines `entails`, `git-commit`, `git-entails`, `oracle`, `smt-decides`, and `solver`: programs that each run on a claim and prove the claim (exit 0), do not prove it (exit 1), or exit 77 on a claim that is not of a form that they check; and the strategy program [`level`](21-command-line.md#the-strategy-program) |
 | `$PREFIX/share/man/man1/praxis.1` | The manual page, which `man praxis` shows |
 | `$PREFIX/share/praxis/git/reference-transaction` | [Git's hook](11-git.md#setting-up-a-repository), which you copy into a repository's `hooks/` folder |
@@ -43,7 +43,7 @@ flowchart LR
   session(("a model's session"))
   git[/"git"/]
   subgraph prefix["$PREFIX"]
-    praxis[/"bin/praxis: the command line, the terminal interface, and the MCP server"/]
+    praxis[/"bin/praxis: the command line, the terminal interface, and the two MCP servers"/]
     machines[/"libexec/praxis/: the machines entails, git-commit, git-entails, oracle, smt-decides, and solver, with z3 linked into smt-decides and solver"/]
     manual[/"share/man/man1/praxis.1: the manual page"/]
     hook[/"share/praxis/git/reference-transaction: git's hook"/]

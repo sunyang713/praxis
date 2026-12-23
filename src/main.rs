@@ -5,7 +5,7 @@ use std::os::unix::fs::OpenOptionsExt;
 use std::process::ExitCode;
 
 fn started<R>(
-    verb: &str,
+    usage: &str,
     args: &[String],
     start: &std::path::Path,
     found: impl FnOnce(Vec<std::path::PathBuf>, String) -> R,
@@ -24,7 +24,7 @@ fn started<R>(
     );
     match others {
         0 => found(stores, key),
-        _ => refused(format!("usage: praxis {verb} [--store DIR] [--key NAME]")),
+        _ => refused(format!("usage: praxis {usage}")),
     }
 }
 
@@ -112,7 +112,7 @@ fn main() -> ExitCode {
                 ExitCode::FAILURE
             };
             started(
-                "tui",
+                "tui [--store DIR] [--key NAME]",
                 &rest,
                 &start,
                 |stores, key| {
@@ -126,15 +126,58 @@ fn main() -> ExitCode {
                 refused,
             )
         }
-        ["mcp", ..] => {
+        [first @ "mcp", ..] | [first @ "view", "mcp", ..] => {
             let start = std::env::current_dir().unwrap();
+            let (verb, options, given, level, told): (&str, &str, Vec<String>, usize, &str) =
+                match *first {
+                    "view" => (
+                        "view mcp",
+                        "[--store DIR]",
+                        rest.iter().skip(1).cloned().collect(),
+                        2,
+                        "You are an agent here, working for a person. This server, `praxis view \
+                         mcp`, changes a named view, the file of a person's choices: the keys \
+                         trusted, the claims set aside, the goals, the assigned machines, and \
+                         the machines. It takes no key and signs nothing, and no tool of it \
+                         writes to the store's log.\n\nThe server has one tool for each command \
+                         under `praxis view`: `trust`, `aside`, `goal`, `assign`, and `machine`. \
+                         A tool's description is the manual's text for its command. A tool \
+                         takes the command's arguments and options under their names, and \
+                         answers with what the command prints. `trust` and `aside` ask the \
+                         person before they change the keys that a named view trusts and the \
+                         claims that it sets aside. The commands of the top level of `praxis`, \
+                         such as `claim`, `query`, and `work`, are the tools of a second \
+                         server, `praxis mcp`.",
+                    ),
+                    _ => (
+                        "mcp",
+                        "[--store DIR] [--key NAME]",
+                        rest.clone(),
+                        1,
+                        "You are an agent here, working for a person, and each claim you write \
+                         is signed with the private key that `praxis mcp --key` named. A claim \
+                         you write is accepted in an agent's view only when the agent trusts a \
+                         key that signed exit 0 on it, or when it is derived from accepted \
+                         claims. A wrong proposal is a claim that stays not accepted for every \
+                         agent that does not trust the session's key.\n\nThis server, `praxis \
+                         mcp`, has one tool for each command of the top level of `praxis`: \
+                         `init`, `key`, `claim`, `sign`, `query`, `context`, `diff`, `work`, and \
+                         `verify`. A tool's description is the manual's text for its command. A \
+                         tool takes the command's arguments and options under their names, and \
+                         answers with what the command prints. A tool takes no key: each write \
+                         of the session is signed with the private key that `praxis mcp --key` \
+                         named. The commands under `praxis view` are the tools of a second \
+                         server, `praxis view mcp`: `trust`, `aside`, `goal`, `assign`, and \
+                         `machine`.",
+                    ),
+                };
             let refused = |said: String| {
-                eprintln!("praxis mcp: {said}");
+                eprintln!("praxis {verb}: {said}");
                 ExitCode::FAILURE
             };
             started(
-                "mcp",
-                &rest,
+                &format!("{verb} {options}"),
+                &given,
                 &start,
                 |stores, key| match std::env::current_exe() {
                     Ok(praxis) => match std::fs::read(&praxis) {
@@ -155,6 +198,8 @@ fn main() -> ExitCode {
                             },
                             || ExitCode::SUCCESS,
                             refused,
+                            level,
+                            told,
                         ),
                         Err(e) => refused(e.to_string()),
                     },

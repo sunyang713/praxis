@@ -28,7 +28,7 @@ fn the_question_of_the_tool_view_trust_says_that_the_change_removes_a_limit_on_a
             }}),
             json!({"jsonrpc": "2.0", "method": "notifications/initialized"}),
             json!({"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {
-                "name": "view_trust",
+                "name": "trust",
                 "arguments": {"key": [key]}
             }}),
         ]
@@ -40,7 +40,7 @@ fn the_question_of_the_tool_view_trust_says_that_the_change_removes_a_limit_on_a
         std::fs::write(&file, sent).unwrap();
         serde_json::Deserializer::from_slice(
             &Command::new(&praxis)
-                .args(["mcp", "--store", "."])
+                .args(["view", "mcp", "--store", "."])
                 .current_dir(&home)
                 .stdin(std::fs::File::open(&file).unwrap())
                 .output()
@@ -80,7 +80,7 @@ fn the_question_of_the_tool_view_trust_says_that_the_change_removes_a_limit_on_a
             && accepted[1]["params"]["message"] == question
             && kept == limited
             && std::fs::read(&named).unwrap() == Vec::from(format!("trust {key}\n")),
-        "the named view limits a key, and the tool view_trust without `to` trusts a key with \
+        "the named view limits a key, and the tool trust of praxis view mcp without `to` trusts a key with \
          no limit, so the \
          question that the server sends for the person, and the reply that names the command \
          where the client cannot ask, each say that the change removes the limit; a decline \

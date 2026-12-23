@@ -24,7 +24,7 @@ Each parallelogram is a loop or a file outside the store's log, and the box with
 | Loop | What the agent wants | What the loop writes | Command or program |
 |---|---|---|---|
 | The loop of claiming | The claims that a strategy calls for | A `sign` of exit 0 on each new claim | `praxis claim`, `level`, a skill |
-| The loop of work | A run of each assigned machine on each claim that the goals need | A `sign` of each run's exit | `praxis work`, the tool `work` |
+| The loop of work | A run of each assigned machine on each claim that the goals need | A `sign` of each run's exit | `praxis work`, the tool `work` of `praxis mcp` |
 
 Each loop has the form of a controller that "compares a desired state … against the observed state …, and takes actions to converge the observed and desired states", in the words that SPEC quotes from Burns and his coauthors. The loop of work proves what the loop of claiming wrote, and the loop of claiming reads what is accepted. A person who writes claims and a script that runs `praxis work` therefore each run one loop on one store, and neither waits for a message from the other.
 

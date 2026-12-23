@@ -1,14 +1,14 @@
-pub const COMMANDS: [(&str, &str, &str); 18] = [
+pub const COMMANDS: [(&str, &str, &str); 19] = [
     (
         "init",
         "[--store DIR]",
         "Makes a store, the folder .praxis/, in the directory that the command runs in, or in DIR \
          with --store, and prints the store's folder. Each command run in that directory or in a \
-         directory below it then opens that store. Every other command but praxis mcp needs a \
-         store: where neither the directory that it runs in nor a directory above it has one, \
-         the command writes nothing, prints a line that says so and names praxis init, and \
-         exits 1. praxis mcp starts there, and each of its tools but init answers with that \
-         line.\n\n  \
+         directory below it then opens that store. Every other command but praxis mcp and \
+         praxis view mcp needs a store: where neither the directory that it runs in nor a \
+         directory above it has one, the command writes nothing, prints a line that says so \
+         and names praxis init, and exits 1. praxis mcp and praxis view mcp start there, and \
+         each of their tools but init answers with that line.\n\n  \
          mkdir ~/trial && cd ~/trial && praxis init\n\n\
          In a directory that already has a store, praxis init changes nothing and says so.",
     ),
@@ -44,27 +44,23 @@ pub const COMMANDS: [(&str, &str, &str); 18] = [
         "[--store DIR] [--key NAME]",
         "Serves a store to a model's session over the Model Context Protocol, on standard input \
          and standard output. Claude Code or Codex starts this command for a session.\n\n\
-         The session has one tool for each of the commands init, key, claim, sign, query, \
-         context, diff, work, verify, view trust, view aside, view goal, view assign, and view \
-         machine, and no other tool. A tool has its command's name, and a command of view \
-         gives a tool whose name joins the two words with an underscore, as in view_trust. A \
-         tool's description is the description of its command here.\n\n\
+         The session has one tool for each command of the top level, init, key, claim, sign, \
+         query, context, diff, work, and verify, and no other tool. A tool has its command's \
+         name, and a tool's description is the description of its command here. The commands \
+         under view are the tools of a second interface, which praxis view mcp starts.\n\n\
          A tool's arguments are its command's arguments and options under the same names, \
          without the dashes and the brackets, and with the same meaning. An option that takes \
          a value, such as --view NAME, is a string under the option's name, view. An option or \
-         an argument that the command takes more than once, such as --premise, --to, <key>..., \
-         <claim>..., and the queries of work, is a list of strings. --remove and --public are \
-         true or false. The exit of sign is the string exit, and the two actions of diff are \
-         first_action and second_action. A tool reads the DIR of its --store from the \
-         directory that praxis mcp started in. A tool's answer is what its command prints on \
-         standard output, and a command's refusal is the tool's error, with the line that the \
-         command prints on standard error. A tool reads no standard input.\n\n\
+         an argument that the command takes more than once, such as --premise and the queries \
+         of work, is a list of strings. --public is true or false. The exit of sign is the \
+         string exit, and the two actions of diff are first_action and second_action. A tool \
+         reads the DIR of its --store from the directory that praxis mcp started in. A tool's \
+         answer is what its command prints on standard output, and a command's refusal is the \
+         tool's error, with the line that the command prints on standard error. A tool reads \
+         no standard input.\n\n\
          A tool takes no key. Each write of the session is signed with the private key that \
          --key names when praxis mcp starts, and without it a tool that writes to the log \
-         answers with a refusal. The tools view_trust and view_aside ask the person through \
-         the client before they change what a named view trusts and sets aside, and change it \
-         only when the person accepts. Where the client cannot ask, they change nothing and \
-         answer with the command for the person to run.\n\n\
+         answers with a refusal.\n\n\
          The command starts in any directory and keeps nothing from its start but its \
          arguments. At each call of a tool it looks for the store, and reads the private key \
          then. Where it finds no store, each tool but init answers with the line that names \
@@ -319,7 +315,7 @@ pub const COMMANDS: [(&str, &str, &str); 18] = [
          accept, one of exit 1 a reject, and one of exit 77 a decline. No action records a \
          named view, so another agent that reads the same store can trust other keys and read \
          the store otherwise.\n\n\
-         The tool view_trust of praxis mcp asks you through the client before it changes the \
+         The tool trust of praxis view mcp asks you through the client before it changes the \
          named view: the question names each key, and says when the change removes the limit \
          of a key. Where the client cannot ask, the tool changes nothing and answers with \
          this command for you to run.",
@@ -335,7 +331,7 @@ pub const COMMANDS: [(&str, &str, &str); 18] = [
          claim and the setting aside of the old one. To read what setting a claim aside costs \
          before you do it, set the claim aside in a second named view and run praxis diff --with \
          that named view.\n\n\
-         The tool view_aside of praxis mcp asks you through the client before it changes the \
+         The tool aside of praxis view mcp asks you through the client before it changes the \
          named view. Where the client cannot ask, the tool changes nothing and answers with \
          this command for you to run.",
     ),
@@ -383,10 +379,40 @@ pub const COMMANDS: [(&str, &str, &str); 18] = [
          refuses a program that it cannot read, names the file, and changes nothing.",
     ),
     (
+        "view mcp",
+        "[--store DIR]",
+        "Serves the named views of a store to a model's session over the Model Context \
+         Protocol, on standard input and standard output. Claude Code or Codex starts this \
+         command for a session.\n\n\
+         The session has one tool for each command under view, trust, aside, goal, assign, \
+         and machine, and no other tool. A tool has the word of its command that follows \
+         view, and a tool's description is the description of its command here. The commands \
+         of the top level are the tools of a second interface, which praxis mcp starts.\n\n\
+         A tool's arguments are its command's arguments and options under the same names, \
+         without the dashes and the brackets, and with the same meaning. An option that takes \
+         a value, such as --view NAME, is a string under the option's name, view. An option or \
+         an argument that the command takes more than once, such as --to, <key>..., and \
+         <claim>..., is a list of strings. --remove is true or false. A tool reads the DIR of \
+         its --store from the directory that praxis view mcp started in. A tool's answer is \
+         what its command prints on standard output, and a command's refusal is the tool's \
+         error, with the line that the command prints on standard error. A tool reads no \
+         standard input.\n\n\
+         The command takes no --key, because no command under view signs, and no tool of it \
+         writes to the log. The tools trust and aside ask the person through the client \
+         before they change what a named view trusts and sets aside, and change it only when \
+         the person accepts. Where the client cannot ask, they change nothing and answer with \
+         the command for the person to run.\n\n\
+         The command starts in any directory and keeps nothing from its start but its \
+         arguments. At each call of a tool it looks for the store. Where it finds no store, \
+         each tool answers with the line that names praxis init, and the command keeps \
+         running.",
+    ),
+    (
         "help",
         "[<command> | --roff | --machines]",
         "Prints the usage of every command, or one command's description, or with view the \
-         descriptions of view trust, view aside, view goal, view assign, and view machine. With --roff it prints \
+         descriptions of view trust, view aside, view goal, view assign, view machine, and view \
+         mcp. With --roff it prints \
          the manual page, which an install puts where man praxis finds it. With --machines it \
          prints the folder of the machines and the strategy programs that Praxis installs: \
          libexec/praxis/ beside the bin/ folder of the file that praxis is, once each symbolic \
@@ -401,8 +427,8 @@ pub const OPTIONS: [(&str, &str); 4] = [
         "The store is DIR/.praxis/, which praxis init --store DIR makes. Without this \
          option the store is the nearest .praxis/ in or above the directory that the command runs \
          in. Where the command finds no store, it writes nothing, prints a line that says so \
-         and names praxis init, and exits 1; praxis mcp starts there, and each of its tools \
-         but init answers with that line. A command refuses a store whose tables \
+         and names praxis init, and exits 1; praxis mcp and praxis view mcp start there, and \
+         each of their tools but init answers with that line. A command refuses a store whose tables \
          differ from those that this version of Praxis makes, such as a store made by an earlier \
          version: move that store's folder aside, and praxis init makes a new store there.",
     ),
@@ -519,7 +545,8 @@ pub fn page() -> String {
              sign records your judgement of a claim. The commands query, diff, and tui read. The \
              commands view trust, view aside, view goal, view assign, and view machine change \
              a named view. \
-             The command mcp serves a store to a model's session. The command verify checks \
+             The command mcp serves a store to a model's session, and the command view mcp \
+             serves the store's named views to one. The command verify checks \
              every claim and every action of a store by the rules of the store.",
         ),
         format!(".SH COMMANDS\n{commands}"),

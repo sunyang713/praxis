@@ -21,7 +21,7 @@ Praxis is the language of knowledge and work. You write what you know, or want t
 ## Guides
 
 - 09 [Ingesting a document](09-ingest.md): a document and its propositions as claims, and its contradictions.
-- 10 [Claude Code and Codex](10-agents.md): the MCP server, the skills, and the plugin.
+- 10 [Claude Code and Codex](10-agents.md): the two MCP servers, the skills, and the plugin.
 - 11 [Git](11-git.md): a commit as a claim, and claims about the code at a commit.
 - 12 [Writing a machine](12-writing-a-machine.md): what a machine reads, what it writes, and its exit.
 
@@ -94,7 +94,7 @@ Each word has one meaning on every page, the meaning that [SPEC's terms](../SPEC
 - Action: one entry of a store's log, a `sign`: a key's signature that states an exit on a claim.
 - Key: a public key of SLH-DSA-SHA2-128s, which signs an action; `praxis key` makes a person's key, and `praxis view machine` makes a machine's.
 - Agent: a holder of a key, such as a person, a model's session, or a script.
-- Interface: the command line, the terminal interface, the web interface, or the MCP server.
+- Interface: the command line, the terminal interface, the web interface, or an MCP server.
 - Machine: a program together with a key of its own; run on a claim, the program exits 0 when it proves the claim, 1 when it does not, and 77 when the claim is not of a form that it checks, and the key signs the exit.
 - Exit: what a `sign` states on a claim, 0, proved, 1, not proved, or 77, declined, a claim of a form that the machine does not check.
 - Work: one run of a machine on a claim.

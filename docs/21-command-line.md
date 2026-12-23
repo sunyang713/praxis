@@ -13,7 +13,8 @@ The `praxis` command writes claims to a store's log, runs machines and signs the
 | `praxis view machine` | Nothing | The named view's file, the program's bytes in `.praxis/machines/`, and the machine's private key in `.praxis/keys/`, in the store's folder |
 | `praxis context`, `praxis query`, `praxis diff`, `praxis verify`, `praxis wui` | Nothing | Nothing |
 | `praxis tui` | What its keys write | The named view's file |
-| `praxis mcp` | A `sign` of exit 0 on each claim that a model's session writes, the `sign` actions of its tools `sign` and `work`, a store that its tool `init` makes, and a private key that its tool `key` makes | The named view's file: its goals, assigned machines, and machines, and its trust and claims set aside when you agree |
+| `praxis mcp` | A `sign` of exit 0 on each claim that a model's session writes, the `sign` actions of its tools `sign` and `work`, a store that its tool `init` makes, and a private key that its tool `key` makes | The file of the named view `default`, with the session's key trusted, where that named view has no file |
+| `praxis view mcp` | Nothing | What the five commands above write: the named view's file, with its goals, assigned machines, and machines, and its trust and claims set aside when you agree, and for the tool `machine` the program's bytes and the machine's private key |
 | `level` | A `sign` of exit 0 on each claim that it writes, through `praxis claim` | Nothing |
 | `sudoku` | A `sign` of exit 0 on each claim that it writes, through the core's functions | Nothing |
 
@@ -81,7 +82,7 @@ praxis context px-1 | ./sum
 
 ## A named view
 
-Each command of the group `praxis view` takes `--view NAME`, changes that named view's file, and prints the file's lines. `praxis view` alone, or with a word other than these five, prints the usage and exits 1, `praxis view --help` prints the usage and exits 0, and `praxis help view` describes the five.
+Each of five commands of the group `praxis view` takes `--view NAME`, changes that named view's file, and prints the file's lines. A sixth command of the group, `praxis view mcp`, serves the five to a model's session as tools. `praxis view` alone, or with a word other than these six, prints the usage and exits 1, `praxis view --help` prints the usage and exits 0, and `praxis help view` describes the six.
 
 | Command | Changes |
 |---|---|
@@ -124,7 +125,8 @@ The `assign` lines are the assigned machines, a set, and each `machine` line giv
 | `praxis diff [--view NAME] --with NAME` | The same, from the view of the command's named view to the view that also has the trust and the claims set aside of the named view that `--with` names |
 | `praxis diff [--view NAME] --narrow '<query>'` | The same, for the query's claims alone |
 | `praxis verify [--store DIR]` | One line that counts the claims and the actions that it checked, when each follows the rules of the store; otherwise the first claim or action that breaks a rule, with the rule |
-| `praxis mcp [--store DIR] [--key NAME]` | Nothing: it serves the store to a model's session over MCP, the Model Context Protocol, on standard input and standard output |
+| `praxis mcp [--store DIR] [--key NAME]` | Nothing: it serves the store to a model's session over MCP, the Model Context Protocol, on standard input and standard output, with one tool for each command of the top level |
+| `praxis view mcp [--store DIR]` | Nothing: it serves the store's named views to a model's session over MCP, on standard input and standard output, with one tool for each command under `praxis view`; it signs nothing and refuses `--key` |
 
 `praxis diff --with NAME` reads the view that joins the command's named view with the named view that `--with` names. The joined view trusts each key that either named view trusts. A key that either named view trusts with no limit has no limit in the joined view, so every `sign` of the key counts there. A key that both named views limit has in the joined view the actions of both limits, and so has a key that one named view limits and the other does not trust; a `sign` of such a key counts in the joined view when it is within either limit.
 
@@ -146,7 +148,7 @@ The relations are `premise`, `conclusion`, `accept`, `reject`, and `decline`. [Q
 
 `praxis verify` checks the whole store by the rules by which the store takes in an action, from the log's first action to its last. Of each claim, it checks that the id is the SHA-256 of the claim's encoding, and that each premise and the conclusion are statements that the store had when the claim entered. Of each action, it checks that the id is the SHA-256 of the action's encoding, that the store had the claim that the action names and the log had each action that its `from` lists, and that the signature verifies under the key. The rule of one `sign` for each key and claim governs a write to one store, and `praxis verify` does not apply it: [a merged store](../SPEC.md#merging) keeps two signs of one key on one claim, so a store that contains two follows the rules. When every claim and action follows the rules, the command prints one line, such as `checked 3 claims and 4 actions: each claim's id, and each action's id, signature, and from`, and exits 0. Otherwise it exits 1 and prints on standard error the first claim or action that breaks a rule, by its id, with the rule. `praxis verify` takes no `--key`, signs nothing, and writes nothing to the store. Praxis checks a signature when an action enters a store, and a command that reads the store checks no signature, so `praxis verify` is the command to run on a store that another program may have changed.
 
-The MCP server has one tool for each command of this page other than `praxis tui`, `praxis mcp`, `praxis wui`, and `praxis help`, under the command's name, arguments, and description. Its tools take the same named views: each tool of a command that takes `--view NAME` takes an argument `view`, the name of a named view, and a call that names none reads in the named view `default`. [Claude Code and Codex](10-agents.md) describes the tools.
+`praxis mcp` has one tool for each of the commands `init`, `key`, `claim`, `sign`, `query`, `context`, `diff`, `work`, and `verify`, under the command's name, arguments, and description, and no other tool. `praxis view mcp` has one tool for each of the commands `praxis view trust`, `praxis view aside`, `praxis view goal`, `praxis view assign`, and `praxis view machine`, under the word that follows `view`, with the command's arguments and description, and no other tool. The tools take the same named views: each tool of a command that takes `--view NAME` takes an argument `view`, the name of a named view, and a call that names none reads in the named view `default`. [Claude Code and Codex](10-agents.md) describes the tools.
 
 ## The strategy program
 
@@ -185,7 +187,7 @@ It reads the store in the named view through the core's functions, since z3 need
 
 | A command finds | By | Without it |
 |---|---|---|
-| Its store | `--store DIR`, which opens `DIR/.praxis/`, the store that `praxis init --store DIR` makes | The nearest `.praxis/` in or above the directory that the command runs in; where no such folder exists, every command other than `praxis init` and `praxis mcp` exits 1 with a line that begins `no store in` and names `praxis init`, and `praxis mcp` keeps running and answers each call of a tool with that line |
+| Its store | `--store DIR`, which opens `DIR/.praxis/`, the store that `praxis init --store DIR` makes | The nearest `.praxis/` in or above the directory that the command runs in; where no such folder exists, every command other than `praxis init`, `praxis mcp`, and `praxis view mcp` exits 1 with a line that begins `no store in` and names `praxis init`, and `praxis mcp` and `praxis view mcp` keep running and answer each call of a tool but `init` with that line |
 | A claim | Its number in the store, such as `px-3`, or its id | |
 | Its named view | `--view NAME`, which reads with the choices of the named view `NAME`; `NAME` is a name, the name of a file in `.praxis/views/` in the store's folder, and the command refuses a path, such as `--view ./view` | The named view `default` |
 | Its key | `--key NAME`, the private key in the file `.praxis/keys/NAME` of the store's folder, which `praxis key NAME` makes | No key: `praxis claim` and `praxis sign` write nothing and exit 1, and `praxis tui` and `praxis mcp` take the option for the writes of their sessions; every other command signs no action, refuses the option, and exits 1 |

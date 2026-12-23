@@ -22,19 +22,27 @@ fn each_command_has_a_tool_of_its_name_with_its_manual_text_and_its_answers() {
     std::fs::write(home.join("yes"), "#!/bin/sh\nexit 0\n").unwrap();
     std::fs::set_permissions(home.join("yes"), std::fs::Permissions::from_mode(0o700)).unwrap();
     let made = did(&["init"]);
-    let (asked, to) = std::io::pipe().unwrap();
-    let (from, replied) = std::io::pipe().unwrap();
-    let child = Command::new(&praxis)
-        .args(["mcp", "--key", "me"])
-        .current_dir(&home)
-        .stdin(asked)
-        .stdout(replied)
-        .spawn()
-        .unwrap();
-    let sent = |message: Value| -> Value {
-        writeln!(&to, "{message}").unwrap();
+    let serving = |words: &[&str]| {
+        let (asked, to) = std::io::pipe().unwrap();
+        let (from, replied) = std::io::pipe().unwrap();
+        (
+            Command::new(&praxis)
+                .args(words)
+                .current_dir(&home)
+                .stdin(asked)
+                .stdout(replied)
+                .spawn()
+                .unwrap(),
+            to,
+            from,
+        )
+    };
+    let (child, to, from) = serving(&["mcp", "--key", "me"]);
+    let (viewing, onto, back) = serving(&["view", "mcp"]);
+    let spoke = |to: &std::io::PipeWriter, from: &std::io::PipeReader, message: Value| -> Value {
+        writeln!(&*to, "{message}").unwrap();
         serde_json::from_str(
-            &BufReader::new(&from)
+            &BufReader::new(from)
                 .lines()
                 .take(1)
                 .map(|line| line.unwrap())
@@ -42,58 +50,92 @@ fn each_command_has_a_tool_of_its_name_with_its_manual_text_and_its_answers() {
         )
         .unwrap()
     };
-    let called = |id: usize, name: &str, arguments: &Value| -> Value {
-        let reply = sent(json!({"jsonrpc": "2.0", "id": id, "method": "tools/call", "params": {
+    let sent = |message: Value| -> Value { spoke(&to, &from, message) };
+    let viewed = |message: Value| -> Value { spoke(&onto, &back, message) };
+    let asked = |say: &dyn Fn(Value) -> Value, id: usize, name: &str, arguments: &Value| -> Value {
+        let reply = say(json!({"jsonrpc": "2.0", "id": id, "method": "tools/call", "params": {
             "name": name,
             "arguments": arguments
         }}));
         match reply["method"] == json!("elicitation/create") {
-            true => sent(json!({"jsonrpc": "2.0", "id": reply["id"], "result": {
+            true => say(json!({"jsonrpc": "2.0", "id": reply["id"], "result": {
                 "action": "accept",
                 "content": {}
             }})),
             false => reply,
         }
     };
-    let started = sent(json!({"jsonrpc": "2.0", "id": 0, "method": "initialize", "params": {
-        "protocolVersion": "2025-06-18",
-        "capabilities": {"elicitation": {}},
-        "clientInfo": {"name": "praxis-machines-tests", "version": "0"}
-    }}));
-    let tools = sent(json!({"jsonrpc": "2.0", "id": 1, "method": "tools/list"}));
+    let called = |id: usize, name: &str, arguments: &Value| -> Value {
+        let say: &dyn Fn(Value) -> Value =
+            match ["trust", "aside", "goal", "assign", "machine"].contains(&name) {
+                true => &viewed,
+                false => &sent,
+            };
+        asked(say, id, name, arguments)
+    };
+    let opening = || {
+        json!({"jsonrpc": "2.0", "id": 0, "method": "initialize", "params": {
+            "protocolVersion": "2025-06-18",
+            "capabilities": {"elicitation": {}},
+            "clientInfo": {"name": "praxis-machines-tests", "version": "0"}
+        }})
+    };
+    let started = [sent(opening()), viewed(opening())];
+    let listing = || json!({"jsonrpc": "2.0", "id": 1, "method": "tools/list"});
+    let tools = [sent(listing()), viewed(listing())];
     let within = |found: &[u8], sought: &[u8]| -> usize {
         found
             .windows(sought.len())
             .filter(|window| *window == sought)
             .count()
     };
-    let offered = tools["result"]["tools"].as_array().unwrap();
+    let offered = [&tools[0], &tools[1]].map(|listed| {
+        listed["result"]["tools"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|offer| offer["name"].clone())
+            .collect::<Vec<Value>>()
+    });
+    let matching = |pairs: &[(&str, &str)], listed: &Value| -> usize {
+        pairs
+            .iter()
+            .zip(listed["result"]["tools"].as_array().unwrap())
+            .filter(|((tool, command), offer)| {
+                offer["name"] == json!(tool)
+                    && within(
+                        &did(&["help", command]).stdout,
+                        &Vec::<u8>::from(offer["description"].as_str().unwrap()),
+                    ) == 1
+            })
+            .count()
+    };
     let described = [
-        ("init", "init"),
-        ("key", "key"),
-        ("claim", "claim"),
-        ("sign", "sign"),
-        ("query", "query"),
-        ("context", "context"),
-        ("diff", "diff"),
-        ("work", "work"),
-        ("verify", "verify"),
-        ("view_trust", "view trust"),
-        ("view_aside", "view aside"),
-        ("view_goal", "view goal"),
-        ("view_assign", "view assign"),
-        ("view_machine", "view machine"),
-    ]
-    .iter()
-    .zip(offered)
-    .filter(|((tool, command), offer)| {
-        offer["name"] == json!(tool)
-            && within(
-                &did(&["help", command]).stdout,
-                &Vec::<u8>::from(offer["description"].as_str().unwrap()),
-            ) == 1
-    })
-    .count();
+        matching(
+            &[
+                ("init", "init"),
+                ("key", "key"),
+                ("claim", "claim"),
+                ("sign", "sign"),
+                ("query", "query"),
+                ("context", "context"),
+                ("diff", "diff"),
+                ("work", "work"),
+                ("verify", "verify"),
+            ],
+            &tools[0],
+        ),
+        matching(
+            &[
+                ("trust", "view trust"),
+                ("aside", "view aside"),
+                ("goal", "view goal"),
+                ("assign", "view assign"),
+                ("machine", "view machine"),
+            ],
+            &tools[1],
+        ),
+    ];
     let agrees = |reply: &Value, ran: &Output| {
         match reply["result"]["isError"] == json!(true) {
             true => {
@@ -125,12 +167,12 @@ fn each_command_has_a_tool_of_its_name_with_its_manual_text_and_its_answers() {
         &[
             ("init", json!({}), vec!["init"]),
             (
-                "view_machine",
+                "machine",
                 json!({"program": "yes"}),
                 vec!["view", "machine", "yes"],
             ),
             (
-                "view_machine",
+                "machine",
                 json!({"program": "absent"}),
                 vec!["view", "machine", "absent"],
             ),
@@ -155,7 +197,7 @@ fn each_command_has_a_tool_of_its_name_with_its_manual_text_and_its_answers() {
             ("key", json!({"name": "me"}), vec!["key", "me"]),
             ("key", json!({"name": "Me"}), vec!["key", "Me"]),
             (
-                "view_trust",
+                "trust",
                 json!({"key": [me]}),
                 vec!["view", "trust", &me],
             ),
@@ -219,17 +261,17 @@ fn each_command_has_a_tool_of_its_name_with_its_manual_text_and_its_answers() {
             ),
             ("verify", json!({}), vec!["verify"]),
             (
-                "view_goal",
+                "goal",
                 json!({"claim": ["px-3"]}),
                 vec!["view", "goal", "px-3"],
             ),
             (
-                "view_aside",
+                "aside",
                 json!({"view": "other", "claim": ["px-2"]}),
                 vec!["view", "aside", "--view", "other", "px-2"],
             ),
             (
-                "view_aside",
+                "aside",
                 json!({"claim": ["px-99"]}),
                 vec!["view", "aside", "px-99"],
             ),
@@ -245,21 +287,21 @@ fn each_command_has_a_tool_of_its_name_with_its_manual_text_and_its_answers() {
                 vec!["diff", "--with", "other", "--narrow", "px-1"],
             ),
             (
-                "view_assign",
+                "assign",
                 json!({"key": [machine]}),
                 vec!["view", "assign", &machine],
             ),
             (
-                "view_trust",
+                "trust",
                 json!({"key": [machine]}),
                 vec!["view", "trust", &machine],
             ),
             (
-                "view_trust",
+                "trust",
                 json!({"name": "the machine", "key": [machine]}),
                 vec!["view", "trust", "--name", "the machine", &machine],
             ),
-            ("view_trust", json!({"key": ["me"]}), vec!["view", "trust", "me"]),
+            ("trust", json!({"key": ["me"]}), vec!["view", "trust", "me"]),
         ],
     );
     let written = did(&["claim", "--key", "other", "5 + 5 = 10"]);
@@ -278,19 +320,60 @@ fn each_command_has_a_tool_of_its_name_with_its_manual_text_and_its_answers() {
     let reworked = differing(311, &[("work", queried.clone(), vec!["work", "px-1"])]);
     let removed = [
         called(320, "mutate", &json!({"statement": "2 + 2 = 4"})),
-        called(321, "trust", &json!({"trust": [machine]})),
+        called(321, "view_trust", &json!({"key": [machine]})),
+        called(325, "trust", &json!({"trust": [machine]})),
         called(322, "query", &json!({"q": "*"})),
         called(323, "claim", &json!({"key": "me", "statement": "2 + 2 = 4"})),
         called(324, "claim", &json!({})),
     ];
+    let under = ["trust", "aside", "goal", "assign", "machine"];
+    let top = [
+        "init", "key", "claim", "sign", "query", "context", "diff", "work", "verify",
+    ];
+    let joined = under.map(|word| format!("view_{word}"));
+    let foreign: Vec<(Value, Value)> = under
+        .iter()
+        .map(|name| (*name).to_owned())
+        .chain(joined.iter().cloned())
+        .enumerate()
+        .map(|(at, name)| {
+            (
+                json!(format!("praxis: no tool {name}: the tools are {top:?}\n")),
+                asked(&sent, 400 + at, &name, &json!({})),
+            )
+        })
+        .chain(
+            top.iter()
+                .map(|name| (*name).to_owned())
+                .chain(joined.iter().cloned())
+                .enumerate()
+                .map(|(at, name)| {
+                    (
+                        json!(format!("praxis: no tool {name}: the tools are {under:?}\n")),
+                        asked(&viewed, 500 + at, &name, &json!({})),
+                    )
+                }),
+        )
+        .collect();
     let listed = did(&["query", "*"]);
     drop(to);
-    let ended = child.wait_with_output().unwrap();
+    drop(onto);
+    let ended = [
+        child.wait_with_output().unwrap(),
+        viewing.wait_with_output().unwrap(),
+    ];
     assert!(
         made.status.success()
-            && started["result"]["protocolVersion"] == json!("2025-06-18")
-            && offered.len() == 14
-            && described == 14
+            && started
+                .iter()
+                .all(|reply| reply["result"]["protocolVersion"] == json!("2025-06-18"))
+            && json!(offered) == json!([top, under])
+            && described == [9, 5]
+            && foreign.len() == 24
+            && foreign.iter().all(|(refusal, reply)| {
+                reply["result"]["isError"] == json!(true)
+                    && reply["result"]["content"][0]["text"] == *refusal
+            })
             && first.is_empty()
             && keyed.iter().all(|ran| ran.status.success())
             && second.is_empty()
@@ -305,17 +388,20 @@ fn each_command_has_a_tool_of_its_name_with_its_manual_text_and_its_answers() {
                 .iter()
                 .all(|reply| reply["result"]["isError"] == json!(true))
             && listed.stdout.iter().filter(|byte| **byte == b'\n').count() == 5
-            && ended.status.success(),
-        "praxis mcp offers one tool for each command and no other tool, under the command's \
-         name with an underscore for a space; a tool's description is the text that praxis \
-         help prints for the command; and a tool called with a command's arguments on the \
-         same store answers with what the command prints, or with the command's refusal as \
-         its error. A tool that changes trust or the claims set aside answers so once the \
-         person accepts. The tool sign signs with the session's key, the tool work runs the \
-         assigned machine, and the server has no tool mutate, no tool trust, no argument q, \
-         no argument key of the tool claim, and no claim without a statement or a premise: \
-         {made:?} {started:?} {tools:?} {described:?} first {first:?} {machine:?} {keyed:?} \
-         second {second:?} {written:?} {signed:?} {resigned:?} {worked:?} {reworked:?} \
-         {removed:?} {listed:?} {ended:?}"
+            && ended.iter().all(|ran| ran.status.success()),
+        "praxis mcp offers one tool for each command of the top level and no other tool, and \
+         praxis view mcp one tool for each command under view and no other tool, each under \
+         the bare word of its command; a tool's description is the text that praxis help \
+         prints for the command; a tool of one interface, and each name with an underscore, \
+         is unknown to the other; and a tool called with a command's arguments on the same \
+         store answers with what the command prints, or with the command's refusal as its \
+         error. A tool that changes trust or the claims set aside answers so once the person \
+         accepts. The tool sign signs with the session's key, the tool work runs the \
+         assigned machine, and the interfaces have no tool mutate, no tool view_trust, no \
+         argument trust of the tool trust, no argument q, no argument key of the tool claim, \
+         and no claim without a statement or a premise: {made:?} {started:?} {tools:?} \
+         {offered:?} {described:?} {foreign:?} first {first:?} {machine:?} {keyed:?} second \
+         {second:?} {written:?} {signed:?} {resigned:?} {worked:?} {reworked:?} {removed:?} \
+         {listed:?} {ended:?}"
     );
 }

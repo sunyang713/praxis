@@ -50,7 +50,7 @@ An ingest signs with two private keys of the store's folder, and with neither do
 
 ## The steps
 
-The Praxis MCP server has one tool for each command of `praxis`, with the command's name and arguments, and a tool signs with the session's key, `me`. Run in a shell, in the folder whose store the person uses, the commands that sign with the key `what-if` or `search`, which are `praxis claim --key`, and the program `level`. Call the tool of the command's name for every other step.
+Praxis has two MCP servers: `praxis mcp` has one tool for each command of the top level of `praxis`, and `praxis view mcp` has one tool for each command under `praxis view`, which are `trust`, `aside`, `goal`, `assign`, and `machine`. A tool has its command's word and arguments, and a tool of `praxis mcp` signs with the session's key, `me`. Run in a shell, in the folder whose store the person uses, the commands that sign with the key `what-if` or `search`, which are `praxis claim --key`, and the program `level`. Call the tool of the command's name for every other step.
 
 1. Write the document's claim from its bytes with the what-if key: `praxis claim --key what-if < <file>`, which signs exit 0 on the claim and prints the claim's id. For a later version of a file that is in the store, take the steps of the section on a later version after these.
 2. Read the document, and write each proposition that it states as a claim: `praxis claim --key search "<proposition>"`. Write each proposition to stand alone: name each thing that the proposition speaks of, so that a reader with no other text understands it, and state one thing in each. Write every proposition that the document states, and only those.
@@ -69,12 +69,12 @@ The Praxis MCP server has one tool for each command of `praxis`, with the comman
 5. Read the document under a what-if. If the skill `praxis-work` has not set up the named view `what-if`, take its steps for the first session now. Then take step 2 of the skill `praxis-what-if`, which asks the person to make the named view `what-if` trust the what-if key, with which step 1 signed exit 0 on the document's claim. The named view `what-if` reads the document as accepted, and the person's own named view, which does not trust the what-if key, reads the document as not accepted.
 6. Make the propositions goals of the named view `what-if`, and run the work there:
    ```text
-   view_goal {view: "what-if", claim: ["<proposition 1>", "<proposition 2>", ...]}
+   goal {view: "what-if", claim: ["<proposition 1>", "<proposition 2>", ...]}
    work {view: "what-if"}
    ```
    The goals need each proposition, the claim that concludes it from the document, the document, and the claim of step 4, so the machines check each proposition against the document, and the propositions together against the document.
 7. Correct the propositions:
-   - If a machine did not prove a claim `{document} ⇒ proposition`, the document does not state that proposition as written. Take the proposition out of the goals, with `view_goal {view: "what-if", remove: true, claim: ["<proposition>"]}`, write what the document states as a new proposition, as in steps 2 and 3, and make it a goal. The earlier proposition stays in the store, not accepted.
+   - If a machine did not prove a claim `{document} ⇒ proposition`, the document does not state that proposition as written. Take the proposition out of the goals, with `goal {view: "what-if", remove: true, claim: ["<proposition>"]}`, write what the document states as a new proposition, as in steps 2 and 3, and make it a goal. The earlier proposition stays in the store, not accepted.
    - If the claim of step 4 is not proved, read its trace in the answer of the tool `work`, under the line `trace of` and the claim's number, which lists what the propositions leave out. Write each proposition that the trace lists, as in steps 2 and 3, and write the claim of step 4 again with every proposition.
    - Then run step 6 again. Stop correcting when every claim of steps 3 and 4 is proved, or when a proposition stays not proved after one correction.
 8. Check the propositions against the store by one NOT, as the section on the search describes it.
@@ -100,7 +100,7 @@ The claims that a machine proves are how P joins C, and if a machine proves none
    ```sh
    <level> --key search --view what-if 2
    ```
-   `level` prints the id of each claim it writes. Where it prints an id, call `view_goal {view: "what-if", claim: [<each id>]}`.
+   `level` prints the id of each claim it writes. Where it prints an id, call `goal {view: "what-if", claim: [<each id>]}`.
 3. Call `work {view: "what-if"}`, and read its answer when it ends. A NOT of a pair that a machine proves puts both claims in a contradiction in the named view `what-if`. To check such a NOT a second way, run `solver` on it, once the section on the search has set up the named view `search`: `work {view: "search", query: ["<the NOT>"]}`. If `entails` proves a NOT and `solver` does not, the two machines disagree, and the two machines' traces state each machine's reasons.
 
 ## The search
@@ -109,9 +109,9 @@ The search is the fast check of the propositions against the store: one NOT over
 
 1. A named view is a file in its store's folder, so each store has a named view `search` of its own. If the store's folder has no file `.praxis/views/search`, add `solver` to the named view `search`, which makes the machine's key:
    ```text
-   view_machine {view: "search", program: "<solver>"}
+   machine {view: "search", program: "<solver>"}
    ```
-   The tool answers with the named view's lines, and the line `machine KEY HASH` gives the key of `solver`. Assign the machine with `view_assign {view: "search", key: ["<the key of solver>"]}`, and ask the person with the tool `view_trust` to trust that key there: `view_trust {view: "search", key: ["<the key of solver>"]}`. The named view `search` trusts no other key, so it accepts a NOT exactly when `solver` proved the NOT.
+   The tool answers with the named view's lines, and the line `machine KEY HASH` gives the key of `solver`. Assign the machine with `assign {view: "search", key: ["<the key of solver>"]}`, and ask the person with the tool `trust` of `praxis view mcp` to trust that key there: `trust {view: "search", key: ["<the key of solver>"]}`. The named view `search` trusts no other key, so it accepts a NOT exactly when `solver` proved the NOT.
 2. To check a set of claims X, write the NOT of X with the key `search` in a shell, which prints the NOT's id, then run `solver` on the NOT, and read whether the NOT is accepted in the named view `search`:
    ```text
    praxis claim --key search --premise <x1> --premise <x2> ...
@@ -129,7 +129,7 @@ The search is the fast check of the propositions against the store: one NOT over
 6. Halve the claims to halve, as the section on halving describes it, into a minimal NOT.
 7. Make that NOT a goal of the named view `what-if`, and run the work there, which runs `entails` on the NOT:
    ```text
-   view_goal {view: "what-if", claim: ["<the NOT>"]}
+   goal {view: "what-if", claim: ["<the NOT>"]}
    work {view: "what-if"}
    ```
    Once `entails` proves the minimal NOT, its claims are in a contradiction in the named view `what-if`.
@@ -150,7 +150,7 @@ Halving is Junker's QuickXplain. `find(B, C)` returns the claims of C that, with
 
 ## A later version
 
-A later version of a file is another claim, since a claim's id is the SHA-256 of its bytes, and the store records no order between the two versions. Take steps 1 to 6 for the later version, and name each proposition that it still states by the number that the proposition has: writing a claim already in the store returns that claim. A proposition that the later version drops gets no claim `{later version} ⇒ proposition`, so take it out of the goals. To stop reading the earlier version as accepted in the named view `what-if`, ask the person to set its claim aside there, with the tool `view_aside`: `view_aside {view: "what-if", claim: ["<earlier version>"]}`.
+A later version of a file is another claim, since a claim's id is the SHA-256 of its bytes, and the store records no order between the two versions. Take steps 1 to 6 for the later version, and name each proposition that it still states by the number that the proposition has: writing a claim already in the store returns that claim. A proposition that the later version drops gets no claim `{later version} ⇒ proposition`, so take it out of the goals. To stop reading the earlier version as accepted in the named view `what-if`, ask the person to set its claim aside there, with the tool `aside` of `praxis view mcp`: `aside {view: "what-if", claim: ["<earlier version>"]}`.
 
 ## Reading the result
 

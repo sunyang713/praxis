@@ -234,7 +234,7 @@ const TOOLS: [(
     ),
     ("verify", "verify", &["verify"], &[], &[STORE], &[], &[], READS),
     (
-        "view_trust",
+        "trust",
         "view trust",
         &["view", "trust"],
         &[],
@@ -250,7 +250,7 @@ const TOOLS: [(
         WRITES,
     ),
     (
-        "view_aside",
+        "aside",
         "view aside",
         &["view", "aside"],
         &[],
@@ -260,7 +260,7 @@ const TOOLS: [(
         WRITES,
     ),
     (
-        "view_goal",
+        "goal",
         "view goal",
         &["view", "goal"],
         &[],
@@ -270,7 +270,7 @@ const TOOLS: [(
         WRITES,
     ),
     (
-        "view_assign",
+        "assign",
         "view assign",
         &["view", "assign"],
         &[],
@@ -280,7 +280,7 @@ const TOOLS: [(
         WRITES,
     ),
     (
-        "view_machine",
+        "machine",
         "view machine",
         &["view", "machine"],
         &[],
@@ -341,6 +341,8 @@ pub fn main<R>(
     run: Runs<'_>,
     ended: impl FnOnce() -> R,
     failed: impl FnOnce(String) -> R,
+    level: usize,
+    said: &str,
 ) -> R {
     let served: io::Result<Session> = io::stdin().lock().lines().try_fold(
         Session {
@@ -365,6 +367,8 @@ pub fn main<R>(
                 disk,
                 key,
                 run,
+                level,
+                said,
             ) {
                 (session, Some(reply)) => match writeln!(io::stdout(), "{reply}") {
                     Ok(()) => Ok(session),
@@ -426,7 +430,7 @@ fn content(text: &str, outcome: Outcome) -> Value {
     json!({"content": [{"type": "text", "text": text}], "isError": matches!(outcome, Outcome::Failed)})
 }
 
-const INSTRUCTIONS: &str = "Praxis is the language of knowledge and work. Its graph is made of claims. A claim is a proposition and a task at once: a claim that is not accepted is work to do. A machine runs on a claim and proves it or does not, and the machine's key signs the run's exit into the store's log. An agent's view is a function of the log and of the agent's choices: the keys that the agent trusts, and the claims that the agent sets aside.\n\nYou are an agent here, working for a person, and each claim you write is signed with the private key that `praxis mcp --key` named. A claim you write is accepted in an agent's view only when the agent trusts a key that signed exit 0 on it, or when it is derived from accepted claims. A wrong proposal is a claim that stays not accepted for every agent that does not trust the session's key.\n\nThe server has one tool for each command of `praxis`: `init`, `key`, `claim`, `sign`, `query`, `context`, `diff`, `work`, `verify`, `view_trust`, `view_aside`, `view_goal`, `view_assign`, and `view_machine`. A tool's description is the manual's text for its command. A tool takes the command's arguments and options under their names, and answers with what the command prints. A tool takes no key: each write of the session is signed with the private key that `praxis mcp --key` named. `view_trust` and `view_aside` ask the person before they change the keys that a named view trusts and the claims that it sets aside.";
+const INSTRUCTIONS: &str = "Praxis is the language of knowledge and work. Its graph is made of claims. A claim is a proposition and a task at once: a claim that is not accepted is work to do. A machine runs on a claim and proves it or does not, and the machine's key signs the run's exit into the store's log. An agent's view is a function of the log and of the agent's choices: the keys that the agent trusts, and the claims that the agent sets aside.";
 
 fn changing(
     store: &Store,
@@ -706,6 +710,8 @@ pub fn respond(
     disk: Disk<'_>,
     key: &str,
     run: Runs<'_>,
+    level: usize,
+    said: &str,
 ) -> (Session, Option<Value>) {
     match Some(line)
         .filter(|line| !line.trim().is_empty())
@@ -774,7 +780,7 @@ pub fn respond(
                             "protocolVersion": protocol,
                             "capabilities": {"tools": {}},
                             "serverInfo": {"name": "praxis", "version": version},
-                            "instructions": INSTRUCTIONS,
+                            "instructions": format!("{INSTRUCTIONS}\n\n{said}"),
                         }))),
                     )
                 }
@@ -782,6 +788,7 @@ pub fn respond(
                 "tools/list" => {
                     let tools: Vec<Value> = TOOLS
                         .iter()
+                        .filter(|(_, _, words, ..)| words.len() == level)
                         .map(|(name, command, _, _, options, _, positions, hints)| {
                             let description = manual::COMMANDS
                                 .iter()
@@ -815,6 +822,7 @@ pub fn respond(
                 "tools/call" => match serde_json::from_value::<Call>(params) {
                     Ok(Call { name, arguments }) => match TOOLS
                         .iter()
+                        .filter(|(_, _, words, ..)| words.len() == level)
                         .filter(|(tool, ..)| [(*tool).to_owned()].contains(&name))
                         .collect::<Vec<_>>()
                         .as_slice()
@@ -958,7 +966,7 @@ pub fn respond(
                                                 },
                                                 disk,
                                             ),
-                                            "view_trust" => changing(
+                                            "trust" => changing(
                                                 &opened,
                                                 session,
                                                 &id,
@@ -975,7 +983,7 @@ pub fn respond(
                                                 base,
                                                 &spawned,
                                             ),
-                                            "view_aside" => changing(
+                                            "aside" => changing(
                                                 &opened,
                                                 session,
                                                 &id,
@@ -1033,7 +1041,11 @@ pub fn respond(
                             Sent::Reply(Ok(content(
                                 &format!(
                                     "praxis: no tool {name}: the tools are {:?}\n",
-                                    TOOLS.iter().map(|(tool, ..)| *tool).collect::<Vec<_>>()
+                                    TOOLS
+                                        .iter()
+                                        .filter(|(_, _, words, ..)| words.len() == level)
+                                        .map(|(tool, ..)| *tool)
+                                        .collect::<Vec<_>>()
                                 ),
                                 Outcome::Failed,
                             ))),

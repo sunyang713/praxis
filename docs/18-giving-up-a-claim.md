@@ -27,7 +27,7 @@ praxis view aside --view trial px-1
 praxis diff --with trial
 ```
 
-`praxis diff` prints each claim that is no longer accepted, with the claim set aside as its cause, and exits 1 when it prints any. A model's session asks you before it sets a claim aside, through the tool `view_aside`, because the claims set aside decide what is accepted.
+`praxis diff` prints each claim that is no longer accepted, with the claim set aside as its cause, and exits 1 when it prints any. A model's session asks you before it sets a claim aside, through the tool `aside` of `praxis view mcp`, because the claims set aside decide what is accepted.
 
 ## A corrected statement
 

@@ -28,7 +28,7 @@ brew install --HEAD sunyang713/praxis/praxis
 
 Praxis signs each action that you write with a private key that you name, and checks each signature. [Installing](docs/02-install.md) lists a build from source and the other requirements.
 
-To use Praxis from Claude Code, install Praxis's skills with [`skills`](https://github.com/vercel-labs/skills), an installer of agent skills, and install the plugin, which starts Praxis's MCP server. The skills write claims, run the machines, and read the store, and the starter machines ask a model through Claude Code's `claude` command:
+To use Praxis from Claude Code, install Praxis's skills with [`skills`](https://github.com/vercel-labs/skills), an installer of agent skills, and install the plugin, which starts Praxis's two MCP servers. The skills write claims, run the machines, and read the store, and the starter machines ask a model through Claude Code's `claude` command:
 
 ```sh
 npx skills add sunyang713/praxis -g

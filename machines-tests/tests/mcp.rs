@@ -1,38 +1,7 @@
 use serde_json::{Value, json};
 use std::io::{BufRead, BufReader, Write};
 use std::os::unix::fs::PermissionsExt;
-use std::path::Path;
 use std::process::{Command, Stdio};
-
-fn served(praxis: &Path, home: &Path, sent: &[Value]) -> Vec<Value> {
-    let mut child = Command::new(praxis)
-        .args(["mcp", "--store"])
-        .arg(home)
-        .current_dir(home)
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .unwrap();
-    child
-        .stdin
-        .take()
-        .unwrap()
-        .write_all(
-            sent.iter()
-                .map(|line| format!("{line}\n"))
-                .collect::<String>()
-                .as_bytes(),
-        )
-        .unwrap();
-    let ended = child.wait_with_output().unwrap();
-    assert!(ended.status.success(), "{ended:?}");
-    String::from_utf8(ended.stdout)
-        .unwrap()
-        .lines()
-        .map(|line| serde_json::from_str(line).unwrap())
-        .collect()
-}
 
 fn started(capabilities: &Value) -> [Value; 2] {
     [
@@ -47,7 +16,7 @@ fn started(capabilities: &Value) -> [Value; 2] {
 
 fn trusting(id: u64, machine: &str) -> Value {
     json!({"jsonrpc": "2.0", "id": id, "method": "tools/call", "params": {
-        "name": "view_trust",
+        "name": "trust",
         "arguments": {"key": [machine]}
     }})
 }
@@ -76,10 +45,30 @@ fn trust_asks_the_person_and_changes_the_named_view_only_on_an_accept() {
     assert!(made.status.success(), "praxis init makes the store: {made:?}");
     let named = home.join(".praxis/views/default");
     let (accepted, declined, unasked) = ("a".repeat(64), "b".repeat(64), "c".repeat(64));
+    let viewed = |sent: &[Value]| -> Vec<Value> {
+        let file = dir.join("sent");
+        std::fs::write(
+            &file,
+            sent.iter()
+                .flat_map(|line| [serde_json::to_vec(line).unwrap(), vec![b'\n']].concat())
+                .collect::<Vec<u8>>(),
+        )
+        .unwrap();
+        let ended = Command::new(&praxis)
+            .args(["view", "mcp", "--store"])
+            .arg(&home)
+            .current_dir(&home)
+            .stdin(std::fs::File::open(&file).unwrap())
+            .output()
+            .unwrap();
+        assert!(ended.status.success(), "{ended:?}");
+        serde_json::Deserializer::from_slice(&ended.stdout)
+            .into_iter::<Value>()
+            .map(|reply| reply.unwrap())
+            .collect()
+    };
 
-    let asked = served(
-        &praxis,
-        &home,
+    let asked = viewed(
         &started(&json!({"elicitation": {}}))
             .into_iter()
             .chain([
@@ -111,9 +100,7 @@ fn trust_asks_the_person_and_changes_the_named_view_only_on_an_accept() {
         "{trusted}"
     );
 
-    let unanswerable = served(
-        &praxis,
-        &home,
+    let unanswerable = viewed(
         &started(&json!({}))
             .into_iter()
             .chain([trusting(2, &unasked)])
@@ -165,14 +152,23 @@ fn work_runs_an_assigned_machine_and_signs_its_exit_with_the_machines_key() {
         r#"{"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "work", "arguments": {"query": ["px-1"]}}}"#,
     )
     .unwrap();
-    let replies = served(
-        &praxis,
-        &home,
-        &started(&json!({}))
+    let sent = dir.join("sent");
+    std::fs::write(
+        &sent,
+        started(&json!({}))
             .into_iter()
             .chain([call])
-            .collect::<Vec<_>>(),
-    );
+            .flat_map(|line| [serde_json::to_vec(&line).unwrap(), vec![b'\n']].concat())
+            .collect::<Vec<u8>>(),
+    )
+    .unwrap();
+    let replies = Command::new(&praxis)
+        .args(["mcp", "--store"])
+        .arg(&home)
+        .current_dir(&home)
+        .stdin(std::fs::File::open(&sent).unwrap())
+        .output()
+        .unwrap();
     let trusted = did(&["view", "trust", &signer]);
     let accepted = did(&["query", "accepted"]);
     let printed = String::from_utf8_lossy(&accepted.stdout);
@@ -325,5 +321,91 @@ fn a_server_in_a_store_with_no_key_of_the_given_name_reads_and_refuses_to_write_
          key's file and the command that makes the key, and the server makes no key and no \
          named view: \
          {made:?} {ran:?} {replies:?}"
+    );
+}
+
+#[test]
+fn the_view_interface_started_in_an_empty_folder_changes_a_named_view_once_the_store_is_made() {
+    let praxis = std::fs::canonicalize("../target/release/praxis").unwrap();
+    let made = std::env::temp_dir().join("praxis-view-mcp-late");
+    let cleared = std::fs::remove_dir_all(&made);
+    std::fs::create_dir_all(&made).unwrap();
+    let dir = std::fs::canonicalize(&made).unwrap();
+    let did = |args: &[&str]| {
+        Command::new(&praxis)
+            .args(args)
+            .current_dir(&dir)
+            .stdin(Stdio::null())
+            .output()
+            .unwrap()
+    };
+    let keyed = did(&["view", "mcp", "--key", "me"]);
+    let (asked, to) = std::io::pipe().unwrap();
+    let (from, replied) = std::io::pipe().unwrap();
+    let child = Command::new(&praxis)
+        .args(["view", "mcp"])
+        .current_dir(&dir)
+        .stdin(asked)
+        .stdout(replied)
+        .spawn()
+        .unwrap();
+    let goal = |id: u64| -> Value {
+        writeln!(
+            &to,
+            "{}",
+            json!({"jsonrpc": "2.0", "id": id, "method": "tools/call", "params": {
+                "name": "goal",
+                "arguments": {"claim": ["px-1"]}
+            }})
+        )
+        .unwrap();
+        serde_json::from_str(
+            &BufReader::new(&from)
+                .lines()
+                .take(1)
+                .map(|line| line.unwrap())
+                .collect::<String>(),
+        )
+        .unwrap()
+    };
+    let refused = goal(1);
+    let waiting = std::fs::read_dir(&dir).unwrap().count();
+    let set = [
+        did(&["init"]),
+        did(&["key", "me"]),
+        did(&["claim", "--key", "me", "2 + 2 = 4"]),
+    ];
+    let changed = goal(2);
+    drop(to);
+    let ended = child.wait_with_output().unwrap();
+    let lines =
+        String::from_utf8(std::fs::read(dir.join(".praxis/views/default")).unwrap()).unwrap();
+    let goals = did(&["query", "goals"]);
+    assert!(
+        keyed.status.code().unwrap() == 1
+            && keyed.stdout.is_empty()
+            && keyed.stderr
+                == Vec::from(
+                    "praxis: praxis view signs no action and takes no --key. Run praxis view \
+                     without --key: praxis claim and praxis sign take --key NAME\n"
+                )
+            && waiting == 0
+            && refused["result"]["isError"] == true
+            && refused["result"]["content"][0]["text"]
+                == json!(format!(
+                    "no store in {} or above it. Make a store with `praxis init`",
+                    dir.display()
+                ))
+            && set.iter().all(|ran| ran.status.success())
+            && changed["result"]["isError"] == false
+            && changed["result"]["content"][0]["text"] == json!(lines)
+            && ended.status.success()
+            && goals.stdout.iter().filter(|byte| **byte == b'\n').count() == 1,
+        "praxis view mcp refuses --key; started where no store is found, it keeps running, \
+         makes nothing, and answers the tool goal with the refusal that names praxis init; \
+         once praxis init has run and a claim is written, the same tool on the same process \
+         makes the claim a goal of the named view default and answers with the named view's \
+         lines: {cleared:?} {keyed:?} {refused:?} {waiting:?} {set:?} {changed:?} {ended:?} \
+         {lines:?} {goals:?}"
     );
 }

@@ -3,6 +3,10 @@
     "store": {
       "command": "praxis",
       "args": ["mcp", "--key", "me"]
+    },
+    "view": {
+      "command": "praxis",
+      "args": ["view", "mcp"]
     }
   }
 }

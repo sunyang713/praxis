@@ -36,6 +36,7 @@ fn a_command_that_signs_no_action_refuses_a_key_and_view_machine_refuses_an_unre
         &["view", "goal", "--key", "me", "px-1"],
         &["view", "assign", "--key", "me", &key],
         &["view", "machine", "--key", "me", "sum"],
+        &["view", "mcp", "--key", "me"],
     ]
     .map(praxis);
     let absent = praxis(&["view", "machine", "absent"]);

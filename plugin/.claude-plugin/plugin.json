@@ -1,7 +1,7 @@
 {
   "$schema": "https://anthropic.com/claude-code/plugin.schema.json",
   "name": "praxis",
-  "description": "Read and write a Praxis store through its MCP server.",
+  "description": "Read and write a Praxis store through its two MCP servers.",
   "author": {
     "name": "Jonathan Sun"
   },

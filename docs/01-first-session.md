@@ -4,7 +4,7 @@ To start with Praxis, install Praxis, its skills, and its plugin for Claude Code
 
 ## Install
 
-Install Praxis with Homebrew, its skills with [`skills`](https://github.com/vercel-labs/skills), an installer of agent skills that needs Node.js 22.20 or later, and the plugin, which starts Praxis's MCP server, from this repository's marketplace:
+Install Praxis with Homebrew, its skills with [`skills`](https://github.com/vercel-labs/skills), an installer of agent skills that needs Node.js 22.20 or later, and the plugin, which starts Praxis's two MCP servers, from this repository's marketplace:
 
 ```sh
 brew tap sunyang713/praxis https://github.com/sunyang713/praxis
@@ -19,7 +19,7 @@ claude plugin install praxis@praxis
 
 ## A store
 
-Praxis opens the nearest `.praxis` in the folder where a command or a session starts, or in a folder above it. If none of those folders contains a `.praxis`, every command other than `praxis init` and `praxis mcp` exits 1 with a line that begins `no store in` and names `praxis init`. `praxis mcp`, the MCP server that the plugin starts, keeps running, and each of its tools answers with that line. Make a new folder and a store in it:
+Praxis opens the nearest `.praxis` in the folder where a command or a session starts, or in a folder above it. If none of those folders contains a `.praxis`, every command other than `praxis init`, `praxis mcp`, and `praxis view mcp` exits 1 with a line that begins `no store in` and names `praxis init`. `praxis mcp` and `praxis view mcp`, the MCP servers that the plugin starts, keep running, and each of their tools but `init` answers with that line. Make a new folder and a store in it:
 
 ```sh
 mkdir ~/praxis-first
@@ -37,7 +37,7 @@ Everything that you or your session writes to a store is recorded in the store's
 praxis key me
 ```
 
-`praxis key me` writes the private key to the file `.praxis/keys/me`, which only you can read, and prints the key as 64 hexadecimal digits. The plugin starts Praxis's MCP server as `praxis mcp --key me`, so your session signs each claim that it writes with that key. The server looks for the store and reads the key at each call of a tool, and at the first call that finds both, it makes your first named view, `default`, with that key trusted. A session that finds no store or no key named `me` makes each with the same two commands, and the session's next call of a tool finds both.
+`praxis key me` writes the private key to the file `.praxis/keys/me`, which only you can read, and prints the key as 64 hexadecimal digits. The plugin starts two MCP servers, `praxis mcp --key me` and `praxis view mcp`, so your session signs each claim that it writes with that key. `praxis mcp` looks for the store and reads the key at each call of a tool, and at the first call that finds both, it makes your first named view, `default`, with that key trusted. A session that finds no store or no key named `me` makes each with the same two commands, and the session's next call of a tool finds both.
 
 ## The three requests
 

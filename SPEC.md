@@ -516,7 +516,7 @@ The provenance of a query's answer, why each answer holds, has a general algebra
 
 ## Interfaces
 
-An *interface* is a program through which an agent reads and writes a store: the command line, the terminal interface, the web interface, or the MCP server. Every interface uses the functions of the core and depends on no other interface.
+An *interface* is a program through which an agent reads and writes a store: the command line, the terminal interface, the web interface, or an MCP server. Every interface uses the functions of the core and depends on no other interface.
 
 ### Functions of the core
 
