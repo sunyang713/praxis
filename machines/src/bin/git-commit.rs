@@ -2,6 +2,9 @@ use ssh_key::{HashAlg, PublicKey, SshSig};
 use std::io::Read;
 use std::process::ExitCode;
 
+const PROVES: &str =
+    "git-commit proves a claim whose statement is a commit, the bytes git hashes for it";
+
 fn signers(body: &[u8]) -> Vec<String> {
     let (headers, message) = body.split_at(
         body.windows(2)
@@ -58,66 +61,63 @@ fn signers(body: &[u8]) -> Vec<String> {
 }
 
 fn main() -> ExitCode {
-    let (code, trace) = std::io::stdin()
+    let (code, trace) = match std::io::stdin()
         .lock()
         .bytes()
         .collect::<std::io::Result<Vec<u8>>>()
-        .and_then(|context| {
-            let itself = std::fs::read(std::env::current_exe()?)?;
-            let key = itself
-                .len()
-                .checked_sub(64)
-                .and_then(|at| itself.get(at..))
-                .filter(|key| {
-                    key.iter()
-                        .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(byte))
-                })
-                .map(|key| String::from_utf8_lossy(key).into_owned());
-            let statement = match praxis_machines::context(&context) {
-                Some(praxis_machines::Context::Stated(statement)) => Some(statement),
-                Some(praxis_machines::Context::Premised { .. }) | None => None,
-            };
-            Ok(
-                match (
-                    key,
-                    statement
-                        .as_deref()
-                        .and_then(praxis_machines::commit),
-                ) {
-                    (None, _) => (
+    {
+        Ok(context) => match std::env::current_exe() {
+            Ok(exe) => match std::fs::read(exe) {
+                Ok(itself) => match itself.rchunks_exact(64).next() {
+                    Some(ending)
+                        if ending.iter().all(|byte| {
+                            byte.is_ascii_digit() || (b'a'..=b'f').contains(byte)
+                        }) =>
+                    {
+                        praxis_machines::context(
+                            &context,
+                            |statement| {
+                                praxis_machines::commit(
+                                    statement,
+                                    |body| {
+                                        let key = format!("{}", String::from_utf8_lossy(ending));
+                                        let signers = signers(body);
+                                        if signers.contains(&key) {
+                                            (0, format!("the key {key} signed the commit"))
+                                        } else {
+                                            (
+                                                1,
+                                                format!(
+                                                    "the key {key} did not sign the commit; the keys whose SSH \
+                                                     signatures on it are valid: {}",
+                                                    if signers.is_empty() {
+                                                        "none".to_owned()
+                                                    } else {
+                                                        signers.join(", ")
+                                                    }
+                                                ),
+                                            )
+                                        }
+                                    },
+                                    || (77, PROVES.to_owned()),
+                                )
+                            },
+                            |_, _| (77, PROVES.to_owned()),
+                            || (77, PROVES.to_owned()),
+                        )
+                    }
+                    Some(_) | None => (
                         2,
                         "git-commit carries no key: its file ends with no key's id, 64 hex digits"
                             .to_owned(),
                     ),
-                    (Some(_), None) => (
-                        77,
-                        "git-commit proves a claim whose statement is a commit, the bytes git hashes \
-                         for it"
-                            .to_owned(),
-                    ),
-                    (Some(key), Some(body)) => {
-                        let signers = signers(body);
-                        if signers.contains(&key) {
-                            (0, format!("the key {key} signed the commit"))
-                        } else {
-                            (
-                                1,
-                                format!(
-                                    "the key {key} did not sign the commit; the keys whose SSH \
-                                     signatures on it are valid: {}",
-                                    if signers.is_empty() {
-                                        "none".to_owned()
-                                    } else {
-                                        signers.join(", ")
-                                    }
-                                ),
-                            )
-                        }
-                    }
                 },
-            )
-        })
-        .unwrap_or_else(|e| (2, format!("git-commit: {e}")));
+                Err(e) => (2, format!("git-commit: {e}")),
+            },
+            Err(e) => (2, format!("git-commit: {e}")),
+        },
+        Err(e) => (2, format!("git-commit: {e}")),
+    };
     eprintln!("{trace}");
     ExitCode::from(code)
 }

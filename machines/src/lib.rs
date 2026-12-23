@@ -3,15 +3,9 @@ pub mod smt;
 use serde::Deserialize;
 use std::io::Write;
 use std::path::Path;
-use std::process::{Command, Stdio};
+use std::process::Child;
 
-pub enum Context {
-    Stated(Vec<u8>),
-    Premised {
-        premises: Vec<Vec<u8>>,
-        conclusion: Option<Vec<u8>>,
-    },
-}
+type Spawns<'a> = &'a dyn Fn(&Path, &[&str]) -> (Vec<Child>, String);
 
 pub const ASKED: &str = "You are asked whether one claim is proved. Give your reasons, then say \
                          whether the claim is proved: true only when you are sure, and false when \
@@ -31,111 +25,95 @@ struct Answer {
     proved: bool,
 }
 
-fn record(rest: &[u8]) -> Option<(&str, &[u8], &[u8])> {
-    let line = rest.iter().position(|byte| *byte == b'\n')?;
-    let (head, length) = std::str::from_utf8(rest.get(..line)?)
-        .ok()?
-        .split_once(' ')?;
-    let end = length.parse::<usize>().ok()?.checked_add(line + 1)?;
-    rest.get(line + 1..end)
-        .zip(rest.get(end..))
-        .map(|(value, rest)| (head, value, rest))
+fn record<'a, R>(
+    rest: &'a [u8],
+    found: impl FnOnce(&'a [u8], &'a [u8], &'a [u8]) -> R,
+    none: impl FnOnce() -> R,
+) -> R {
+    match rest.iter().position(|byte| *byte == b'\n') {
+        Some(line) => match rest
+            .split_at(line)
+            .0
+            .splitn(2, |byte| *byte == b' ')
+            .collect::<Vec<&[u8]>>()
+            .as_slice()
+        {
+            [head, length] => match std::str::from_utf8(length) {
+                Ok(digits) => match digits.parse::<usize>() {
+                    Ok(length) => match rest.split_at(line + 1).1.split_at_checked(length) {
+                        Some((value, rest)) => found(*head, value, rest),
+                        None => none(),
+                    },
+                    Err(_) => none(),
+                },
+                Err(_) => none(),
+            },
+            _ => none(),
+        },
+        None => none(),
+    }
 }
 
-pub fn context(bytes: &[u8]) -> Option<Context> {
-    let records: Vec<(&str, &[u8], &[u8])> =
-        std::iter::successors(record(bytes), |(_, _, rest)| record(rest)).collect();
+pub fn context<R>(
+    bytes: &[u8],
+    stated: impl FnOnce(&[u8]) -> R,
+    premised: impl FnOnce(&[Vec<u8>], &[Vec<u8>]) -> R,
+    other: impl FnOnce() -> R,
+) -> R {
+    let records: Vec<(&[u8], &[u8], &[u8])> = std::iter::successors(
+        record(bytes, |head, value, rest| Some((head, value, rest)), || None),
+        |(_, _, rest)| record(*rest, |head, value, rest| Some((head, value, rest)), || None),
+    )
+    .collect();
     let premises: Vec<Vec<u8>> = records
         .iter()
-        .take_while(|(head, _, _)| *head == "premise")
+        .take_while(|(head, _, _)| *head == b"premise")
         .map(|(_, value, _)| value.to_vec())
         .collect();
-    records
-        .last()
-        .filter(|(_, _, rest)| rest.is_empty())
-        .and_then(
-            |_| match (records.as_slice(), records.get(premises.len()..)) {
-                ([("statement", statement, _)], _) => Some(Context::Stated(statement.to_vec())),
-                (_, Some([])) if !premises.is_empty() => Some(Context::Premised {
-                    premises,
-                    conclusion: None,
-                }),
-                (_, Some([("conclusion", conclusion, _)])) if !premises.is_empty() => {
-                    Some(Context::Premised {
-                        premises,
-                        conclusion: Some(conclusion.to_vec()),
-                    })
-                }
-                _ => None,
-            },
-        )
+    match (
+        records.as_slice(),
+        records.split_at(premises.len()).1,
+        premises.as_slice(),
+    ) {
+        ([], _, _) | ([.., (_, _, [_, ..])], _, _) => other(),
+        ([(b"statement", statement, _)], _, _) => stated(statement),
+        (_, [], [_, ..]) => premised(&premises, &[]),
+        (_, [(b"conclusion", conclusion, _)], [_, ..]) => {
+            premised(&premises, &[conclusion.to_vec()])
+        }
+        _ => other(),
+    }
 }
 
-pub fn commit(statement: &[u8]) -> Option<&[u8]> {
-    let rest = statement.strip_prefix(b"commit ")?;
-    let end = rest.iter().position(|byte| *byte == 0)?;
-    let body = rest.get(end + 1..)?;
-    (rest.get(..end)? == body.len().to_string().as_bytes()).then_some(body)
+pub fn commit<'a, R>(
+    statement: &'a [u8],
+    found: impl FnOnce(&'a [u8]) -> R,
+    other: impl FnOnce() -> R,
+) -> R {
+    match statement.strip_prefix(b"commit ") {
+        Some(rest) => match rest
+            .splitn(2, |byte| *byte == 0)
+            .collect::<Vec<&[u8]>>()
+            .as_slice()
+        {
+            [length, body] if length.to_vec() == Vec::from(body.len().to_string()) => found(*body),
+            _ => other(),
+        },
+        None => other(),
+    }
 }
 
 pub fn failed(program: &str) -> impl FnOnce(std::io::Error) -> std::io::Error + '_ {
     move |e| std::io::Error::other(format!("{program}: {e}"))
 }
 
-pub fn checkout(
-    dir: &Path,
-    repository: &str,
-    commit: &str,
-    then: impl FnOnce(&Path) -> std::io::Result<(u8, String)>,
-) -> std::io::Result<(u8, String)> {
-    std::fs::create_dir(dir)?;
-    let ran = (|| -> std::io::Result<(u8, String)> {
-        let mut archive = Command::new("git")
-            .args(["-C", repository, "archive", "--format=tar", commit])
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()
-            .map_err(failed("git archive"))?;
-        let unpacked = Command::new("tar")
-            .args(["-x", "-f", "-", "-C"])
-            .arg(dir)
-            .stdin(archive.stdout.take().ok_or_else(|| {
-                std::io::Error::other("git archive spawned without a stdout pipe")
-            })?)
-            .status()
-            .map_err(failed("tar"))?;
-        let archived = archive.wait_with_output()?;
-        if archived.status.success() && unpacked.success() {
-            then(dir)
-        } else {
-            Ok((
-                2,
-                format!(
-                    "{}git archive {commit}: {}; tar: {unpacked}",
-                    String::from_utf8_lossy(&archived.stderr),
-                    archived.status
-                ),
-            ))
-        }
-    })();
-    let removed = std::fs::remove_dir_all(dir);
-    ran.and_then(|ran| removed.map(|()| ran))
-}
-
-pub fn premised(claim: &Context) -> Option<String> {
-    let Context::Premised {
-        premises,
-        conclusion,
-    } = claim
-    else {
-        return None;
-    };
+pub fn premised(premises: &[Vec<u8>], conclusion: &[Vec<u8>]) -> String {
     let premises: String = premises
         .iter()
         .map(|premise| format!("Premise: {}\n", String::from_utf8_lossy(premise)))
         .collect();
-    Some(conclusion.as_ref().map_or_else(
-        || {
+    match conclusion {
+        [] => {
             format!(
                 "{ASKED} The claim is that its premises are not all true together. It is \
                  proved when the premises cannot all be true, and not proved when they can. A \
@@ -152,8 +130,8 @@ pub fn premised(claim: &Context) -> Option<String> {
                  case that a rule does not allow conflicts with the rule. Use no fact that no premise states, such as that a case of one kind is a \
                  case of another.\n\n{premises}"
             )
-        },
-        |conclusion| {
+        }
+        [conclusion, ..] => {
             format!(
                 "{ASKED} The claim is that its premises give its conclusion. Take every \
                  premise as true. It is proved when the conclusion follows from the premises \
@@ -162,75 +140,94 @@ pub fn premised(claim: &Context) -> Option<String> {
                  other premises conflict with that premise.\n\n{premises}Conclusion: {}\n",
                 String::from_utf8_lossy(conclusion)
             )
-        },
-    ))
+        }
+    }
 }
 
-pub fn answer(
+pub fn answer<R>(
+    spawn: Spawns<'_>,
     model: &str,
     effort: &str,
     tools: &str,
     dir: &Path,
-    asked: &str,
+    question: &str,
     schema: &serde_json::Value,
-) -> std::io::Result<Result<(serde_json::Value, String), String>> {
-    let mut claude = Command::new("claude")
-        .current_dir(dir)
-        .args(["-p", "--model", model, "--effort", effort])
-        .args(["--system-prompt", "", "--tools", tools, "--restricted"])
-        .args([
+    answered: impl FnOnce(serde_json::Value, String) -> R,
+    unanswered: impl FnOnce(String) -> R,
+    failed: impl FnOnce(String) -> R,
+) -> R {
+    let (spawned, why) = spawn(
+        dir,
+        &[
+            "-p",
+            "--model",
+            model,
+            "--effort",
+            effort,
+            "--system-prompt",
+            "",
+            "--tools",
+            tools,
+            "--restricted",
             "--safe-mode",
             "--setting-sources",
             "",
             "--strict-mcp-config",
-        ])
-        .args(["--no-session-persistence", "--output-format", "json"])
-        .args(["--json-schema", &schema.to_string()])
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .spawn()
-        .map_err(failed("claude"))?;
-    claude
-        .stdin
-        .take()
-        .ok_or_else(|| std::io::Error::other("claude spawned without a stdin pipe"))?
-        .write_all(asked.as_bytes())?;
-    let ended = claude.wait_with_output()?;
-    let reply = serde_json::from_slice::<Reply>(&ended.stdout);
-    Ok(reply
-        .as_ref()
-        .ok()
-        .filter(|reply| ended.status.success() && !reply.is_error)
-        .map(|reply| {
-            (
-                reply.structured_output.clone(),
-                format!(
-                    "{model} at {effort} effort: {} ms, turns {}",
-                    reply.duration_ms, reply.num_turns
-                ),
-            )
-        })
-        .ok_or_else(|| {
-            format!(
-                "{}\nno answer: claude {}, {}",
-                String::from_utf8_lossy(&ended.stdout),
-                ended.status,
-                reply.as_ref().map_or_else(
-                    |e| e.to_string(),
-                    |reply| format!("is_error {}", reply.is_error)
-                )
-            )
-        }))
+            "--no-session-persistence",
+            "--output-format",
+            "json",
+            "--json-schema",
+            &*schema.to_string(),
+        ],
+    );
+    match spawned.into_iter().next() {
+        Some(claude) => match &claude.stdin {
+            Some(sink) => match write!(&*sink, "{question}") {
+                Ok(()) => match claude.wait_with_output() {
+                    Ok(ended) => match serde_json::from_slice::<Reply>(&ended.stdout) {
+                        Ok(reply) => match (ended.status.success(), reply.is_error) {
+                            (true, false) => answered(
+                                reply.structured_output,
+                                format!(
+                                    "{model} at {effort} effort: {} ms, turns {}",
+                                    reply.duration_ms, reply.num_turns
+                                ),
+                            ),
+                            (_, _) => unanswered(format!(
+                                "{}\nno answer: claude {}, is_error {}",
+                                String::from_utf8_lossy(&ended.stdout),
+                                ended.status,
+                                reply.is_error
+                            )),
+                        },
+                        Err(e) => unanswered(format!(
+                            "{}\nno answer: claude {}, {e}",
+                            String::from_utf8_lossy(&ended.stdout),
+                            ended.status
+                        )),
+                    },
+                    Err(e) => failed(e.to_string()),
+                },
+                Err(e) => failed(e.to_string()),
+            },
+            None => failed("claude spawned without a stdin pipe".to_owned()),
+        },
+        None => failed(format!("claude: {why}")),
+    }
 }
 
-pub fn ask(
+pub fn ask<R>(
+    spawn: Spawns<'_>,
     model: &str,
     effort: &str,
     tools: &str,
     dir: &Path,
     asked: &str,
-) -> std::io::Result<(u8, String)> {
+    ended: impl Fn(u8, String) -> R,
+    failed: impl FnOnce(String) -> R,
+) -> R {
     answer(
+        spawn,
         model,
         effort,
         tools,
@@ -245,33 +242,17 @@ pub fn ask(
             "required": ["reasons", "proved"],
             "additionalProperties": false,
         }),
+        |output, spent| match serde_json::from_value::<Answer>(output) {
+            Ok(answer) => {
+                let (code, word) = match answer.proved {
+                    true => (0, "proved"),
+                    false => (1, "not proved"),
+                };
+                ended(code, format!("{}\n{word}\n{spent}", answer.reasons))
+            }
+            Err(e) => ended(2, format!("structured_output: {e}")),
+        },
+        |trace| ended(2, trace),
+        failed,
     )
-    .map(|answered| {
-        answered
-            .and_then(|(output, spent)| {
-                serde_json::from_value::<Answer>(output)
-                    .map(|answer| {
-                        let (code, word) = match answer.proved {
-                            true => (0, "proved"),
-                            false => (1, "not proved"),
-                        };
-                        (code, format!("{}\n{word}\n{spent}", answer.reasons))
-                    })
-                    .map_err(|e| format!("structured_output: {e}"))
-            })
-            .unwrap_or_else(|trace| (2, trace))
-    })
-}
-
-pub fn prove(
-    context: &[u8],
-    model: &str,
-    effort: &str,
-    question: impl FnOnce(&Context) -> Option<String>,
-    proves: &str,
-) -> std::io::Result<(u8, String)> {
-    match self::context(context).as_ref().and_then(question) {
-        Some(asked) => ask(model, effort, "", Path::new("."), &asked),
-        None => Ok((77, proves.to_owned())),
-    }
 }

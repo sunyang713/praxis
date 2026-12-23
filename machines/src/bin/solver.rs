@@ -1,7 +1,7 @@
 use serde::Deserialize;
 use std::io::Read;
 use std::path::Path;
-use std::process::ExitCode;
+use std::process::{Command, ExitCode, Stdio};
 
 #[derive(Deserialize)]
 struct Translation {
@@ -10,21 +10,32 @@ struct Translation {
 }
 
 fn main() -> ExitCode {
-    let (code, trace) = std::io::stdin()
+    let failed = |why: String| (2, format!("solver: {why}"));
+    let (code, trace) = match std::io::stdin()
         .lock()
         .bytes()
         .collect::<std::io::Result<Vec<u8>>>()
-        .and_then(|bytes| match praxis_machines::context(&bytes) {
-            Some(praxis_machines::Context::Premised {
-                premises,
-                conclusion,
-            }) => {
+    {
+        Ok(context) => praxis_machines::context(
+            &context,
+            |_| (77, "solver proves a claim with premises".to_owned()),
+            |premises, conclusion| {
                 let statements: Vec<String> = premises
                     .iter()
-                    .chain(&conclusion)
-                    .map(|statement| String::from_utf8_lossy(statement).into_owned())
+                    .chain(conclusion)
+                    .map(|text| format!("{}", String::from_utf8_lossy(text)))
                     .collect();
-                let translated = praxis_machines::answer(
+                praxis_machines::answer(
+                    &|dir, args| match Command::new("claude")
+                        .current_dir(dir)
+                        .args(args)
+                        .stdin(Stdio::piped())
+                        .stdout(Stdio::piped())
+                        .spawn()
+                    {
+                        Ok(claude) => (vec![claude], String::new()),
+                        Err(e) => (Vec::new(), e.to_string()),
+                    },
                     "claude-haiku-5-5",
                     "low",
                     "",
@@ -58,26 +69,9 @@ fn main() -> ExitCode {
                         "required": ["declarations", "assertions"],
                         "additionalProperties": false,
                     }),
-                )?
-                .and_then(|(output, spent)| {
-                    serde_json::from_value::<Translation>(output)
-                        .map_err(|e| format!("structured_output: {e}"))
-                        .and_then(|translation| {
-                            let given = translation.assertions.len();
-                            (given == statements.len())
-                                .then_some((translation, spent))
-                                .ok_or_else(|| {
-                                    format!(
-                                        "the translation gives {given} assertions for {} \
-                                         statements",
-                                        statements.len()
-                                    )
-                                })
-                        })
-                });
-                match translated {
-                    Err(trace) => Ok((2, trace)),
-                    Ok((translation, spent)) => {
+                    |output, spent| match serde_json::from_value::<Translation>(output) {
+                        Ok(translation) => match translation.assertions.len() == statements.len() {
+                        true => {
                         let script = format!(
                             "(set-option :produce-unsat-cores true)\n\
                              (set-option :smt.core.minimize true)\n{}\n{}(check-sat)\n\
@@ -99,55 +93,102 @@ fn main() -> ExitCode {
                                 })
                                 .collect::<String>()
                         );
-                        let said = praxis_z3::Z3::new()
-                            .and_then(|z3| z3.eval(&script))
-                            .map_err(std::io::Error::other)?;
-                        let lines: Vec<&str> = said.lines().map(str::trim).collect();
-                        let at = lines
-                            .iter()
-                            .position(|line| ["sat", "unsat", "unknown", "timeout"].contains(line));
-                        let erred = lines
-                            .iter()
-                            .take(at.unwrap_or(lines.len()))
-                            .any(|line| line.starts_with("(error"));
-                        let (code, word) = match (erred, at.and_then(|at| lines.get(at))) {
-                            (false, Some(&"unsat")) => (0, "proved"),
-                            (false, Some(&"sat")) => (1, "not proved"),
-                            (false, Some(&"unknown")) => {
-                                (1, "not proved: z3 answered unknown, no certain answer")
-                            }
-                            (false, Some(&"timeout")) => (
-                                1,
-                                "not proved: z3 timed out after 30 seconds, no certain answer",
-                            ),
-                            _ => (2, "no answer"),
-                        };
-                        let core: String = at
-                            .filter(|_| code == 0)
-                            .and_then(|at| lines.get(at + 1))
-                            .map(|core| {
-                                core.trim_matches(|c| c == '(' || c == ')')
-                                    .split_whitespace()
-                                    .filter_map(|name| {
-                                        name.strip_prefix('s')
-                                            .and_then(|number| number.parse::<usize>().ok())
-                                            .and_then(|number| {
-                                                statements.get(number - 1).map(|statement| {
-                                                    match number <= premises.len() {
-                                                        true => {
-                                                            format!("premise {number}: {statement}\n")
-                                                        }
-                                                        false => {
-                                                            format!("the conclusion, denied: {statement}\n")
-                                                        }
-                                                    }
-                                                })
-                                            })
-                                    })
-                                    .collect()
+                        match praxis_z3::Z3::new() {
+                        Ok(z3) => match z3.eval(&script) {
+                        Ok(said) => {
+                        let bytes = Vec::from(said.clone());
+                        let spaced: Vec<u8> =
+                            std::iter::successors(Some((Vec::new(), bytes.as_slice())), |(_, rest)| {
+                                match *rest {
+                                    [] => None,
+                                    [0x09 | 0x0b..=0x0d | 0x20, rest @ ..]
+                                    | [0xc2, 0x85 | 0xa0, rest @ ..]
+                                    | [0xe1, 0x9a, 0x80, rest @ ..]
+                                    | [0xe2, 0x80, 0x80..=0x8a | 0xa8 | 0xa9 | 0xaf, rest @ ..]
+                                    | [0xe2, 0x81, 0x9f, rest @ ..]
+                                    | [0xe3, 0x80, 0x80, rest @ ..] => Some((vec![b' '], rest)),
+                                    [byte, rest @ ..] => Some((vec![*byte], rest)),
+                                }
                             })
-                            .unwrap_or_default();
-                        Ok((
+                            .flat_map(|(bytes, _)| bytes)
+                            .collect();
+                        let lines: Vec<&[u8]> = spaced
+                            .split(|byte| *byte == b'\n')
+                            .map(<[u8]>::trim_ascii)
+                            .collect();
+                        let (code, word, core): (u8, &str, String) = match lines.iter().position(|line| {
+                            [
+                                b"sat".as_slice(),
+                                b"unsat".as_slice(),
+                                b"unknown".as_slice(),
+                                b"timeout".as_slice(),
+                            ]
+                            .contains(line)
+                        }) {
+                            Some(at) => match (
+                                lines.iter().take(at).any(|line| line.starts_with(b"(error")),
+                                lines.split_at(at).1,
+                            ) {
+                                (false, [b"unsat", after @ ..]) => (
+                                    0,
+                                    "proved",
+                                    after
+                                        .iter()
+                                        .take(1)
+                                        .flat_map(|core| {
+                                            std::iter::successors(Some(*core), |core| match *core {
+                                                [b'(' | b')', rest @ ..] | [rest @ .., b'(' | b')'] => {
+                                                    Some(rest)
+                                                }
+                                                _ => None,
+                                            })
+                                            .last()
+                                            .unwrap()
+                                            .split(|byte| *byte == b' ')
+                                            .flat_map(|name| match name {
+                                                [b's', digits @ ..] => match std::str::from_utf8(digits) {
+                                                    Ok(digits) => match digits.parse::<usize>() {
+                                                        Ok(number) => match statements
+                                                            .get(number.wrapping_sub(1))
+                                                        {
+                                                            Some(statement) => {
+                                                                vec![match number <= premises.len() {
+                                                                    true => format!(
+                                                                        "premise {number}: {statement}\n"
+                                                                    ),
+                                                                    false => format!(
+                                                                        "the conclusion, denied: {statement}\n"
+                                                                    ),
+                                                                }]
+                                                            }
+                                                            None => Vec::new(),
+                                                        },
+                                                        Err(_) => Vec::new(),
+                                                    },
+                                                    Err(_) => Vec::new(),
+                                                },
+                                                _ => Vec::new(),
+                                            })
+                                            .collect::<Vec<String>>()
+                                        })
+                                        .collect(),
+                                ),
+                                (false, [b"sat", ..]) => (1, "not proved", String::new()),
+                                (false, [b"unknown", ..]) => (
+                                    1,
+                                    "not proved: z3 answered unknown, no certain answer",
+                                    String::new(),
+                                ),
+                                (false, [b"timeout", ..]) => (
+                                    1,
+                                    "not proved: z3 timed out after 30 seconds, no certain answer",
+                                    String::new(),
+                                ),
+                                _ => (2, "no answer", String::new()),
+                            },
+                            None => (2, "no answer", String::new()),
+                        };
+                        (
                             code,
                             format!(
                                 "{word}\n{}{spent}\n{}, seed {}, limit {} s:\n{script}z3 said:\n{said}",
@@ -159,15 +200,32 @@ fn main() -> ExitCode {
                                 praxis_z3::SEED,
                                 praxis_z3::SECONDS
                             ),
-                        ))
-                    }
-                }
-            }
-            Some(praxis_machines::Context::Stated(_)) | None => {
-                Ok((77, "solver proves a claim with premises".to_owned()))
-            }
-        })
-        .unwrap_or_else(|e| (2, format!("solver: {e}")));
+                        )
+                        }
+                        Err(e) => failed(e),
+                        },
+                        Err(e) => failed(e),
+                        }
+                        }
+                        false => (
+                            2,
+                            format!(
+                                "the translation gives {} assertions for {} statements",
+                                translation.assertions.len(),
+                                statements.len()
+                            ),
+                        ),
+                        },
+                        Err(e) => (2, format!("structured_output: {e}")),
+                    },
+                    |trace| (2, trace),
+                    failed,
+                )
+            },
+            || (77, "solver proves a claim with premises".to_owned()),
+        ),
+        Err(e) => failed(e.to_string()),
+    };
     eprintln!("{trace}");
     ExitCode::from(code)
 }

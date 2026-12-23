@@ -3,6 +3,8 @@ use praxis_z3::{Answer, Z3};
 use std::io::Read;
 use std::process::ExitCode;
 
+const PROVES: &str = "smt-decides proves a claim with premises whose statements are SMT-LIB";
+
 enum Ended {
     Refused(String),
     Failed(String),
@@ -100,24 +102,29 @@ fn decided(premises: &[Vec<u8>], conclusion: Option<&[u8]>) -> Result<(u8, Strin
 }
 
 fn main() -> ExitCode {
-    let (code, trace) = std::io::stdin()
+    let (code, trace) = match std::io::stdin()
         .lock()
         .bytes()
         .collect::<std::io::Result<Vec<u8>>>()
-        .map_err(|e| Ended::Failed(e.to_string()))
-        .and_then(|bytes| match praxis_machines::context(&bytes) {
-            Some(praxis_machines::Context::Premised {
+    {
+        Ok(context) => praxis_machines::context(
+            &context,
+            |_| (77, PROVES.to_owned()),
+            |premises, conclusion| match decided(
                 premises,
-                conclusion,
-            }) => decided(&premises, conclusion.as_deref()),
-            Some(praxis_machines::Context::Stated(_)) | None => Err(Ended::Refused(
-                "smt-decides proves a claim with premises whose statements are SMT-LIB".to_owned(),
-            )),
-        })
-        .unwrap_or_else(|ended| match ended {
-            Ended::Refused(why) => (77, why),
-            Ended::Failed(why) => (2, format!("smt-decides: {why}")),
-        });
+                match conclusion {
+                    [conclusion, ..] => Some(conclusion.as_slice()),
+                    [] => None,
+                },
+            ) {
+                Ok(ended) => ended,
+                Err(Ended::Refused(why)) => (77, why),
+                Err(Ended::Failed(why)) => (2, format!("smt-decides: {why}")),
+            },
+            || (77, PROVES.to_owned()),
+        ),
+        Err(e) => (2, format!("smt-decides: {e}")),
+    };
     eprintln!("{trace}");
     ExitCode::from(code)
 }
