@@ -22,6 +22,7 @@ const SETS: [&str; 7] = [
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Choices {
     pub keys: BTreeSet<String>,
+    pub limits: BTreeSet<(String, String)>,
     pub aside: BTreeSet<String>,
     pub goals: BTreeSet<String>,
     pub assigned: BTreeSet<String>,
@@ -36,7 +37,7 @@ fn naming(rest: &str) -> (&str, Option<&str>) {
 }
 
 pub fn choices(file: &str) -> Result<Choices, String> {
-    file.lines().try_fold(Choices::default(), |choices, line| {
+    let read: Result<Choices, String> = file.lines().try_fold(Choices::default(), |choices, line| {
         let with = |set: &BTreeSet<String>, id: &str| -> BTreeSet<String> {
             set.iter().cloned().chain([id.to_owned()]).collect()
         };
@@ -67,6 +68,21 @@ pub fn choices(file: &str) -> Result<Choices, String> {
                     )),
                 }
             }
+            Some(("to", rest)) => match naming(rest) {
+                (key, Some(id)) => Ok(Choices {
+                    limits: choices
+                        .limits
+                        .iter()
+                        .cloned()
+                        .chain([(key.to_owned(), id.to_owned())])
+                        .collect(),
+                    ..choices
+                }),
+                (_, None) => Err(format!(
+                    "the view's file: {line:?} gives a key and no id of an action: write `to \
+                     <key> <id>`"
+                )),
+            },
             Some(("trust", rest)) => {
                 let (id, name) = naming(rest);
                 Ok(Choices {
@@ -88,11 +104,22 @@ pub fn choices(file: &str) -> Result<Choices, String> {
                 ..choices
             }),
             _ => Err(format!(
-                "the view's file: {line:?} is none of `trust <key> [<name>]`, `aside <id>`, \
-                 `goal <id>`, `assign <key>`, and `machine <key> <hash>`"
+                "the view's file: {line:?} is none of `trust <key> [<name>]`, `to <key> <id>`, \
+                 `aside <id>`, `goal <id>`, `assign <key>`, and `machine <key> <hash>`"
             )),
         }
-    })
+    });
+    match read {
+        Ok(choices) => {
+            let unlimited: Vec<String> =
+                praxis_log::limited(&choices.keys, &choices.limits, Vec::new, |why| vec![why]);
+            match unlimited.into_iter().next() {
+                Some(why) => Err(format!("the view's file: {why}")),
+                None => Ok(choices),
+            }
+        }
+        Err(why) => Err(why),
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -307,11 +334,17 @@ pub fn world(stream: &[u8], file: &str) -> Result<World, String> {
             .collect(),
         ..read
     };
-    let none = BTreeSet::new();
-    let whole = praxis_log::view(&log, &praxis_log::last(&log.actions), &none, &none)
-        .map_err(|e| e.to_string())?;
-    let parsed = praxis_kit::statements(&log.claims);
     let chosen = choices(file)?;
+    let none = BTreeSet::new();
+    let whole = praxis_log::view(
+        &log,
+        &praxis_log::last(&log.actions),
+        &none,
+        &chosen.limits,
+        &none,
+    )
+    .unwrap();
+    let parsed = praxis_kit::statements(&log.claims);
     Ok(World {
         known: whole
             .actions
@@ -535,7 +568,13 @@ impl World {
                 .get(..basis.count.min(ordered.len()))
                 .unwrap_or_default()
                 .to_vec();
-            let seen = seen(&self.log, actions, &basis.keys, &basis.aside);
+            let seen = seen(
+                &self.log,
+                actions,
+                &basis.keys,
+                &self.choices.limits,
+                &basis.aside,
+            );
             let view = VOCABULARY.iter().take(3).try_fold(
                 praxis_kit::within(
                     &self.parsed,

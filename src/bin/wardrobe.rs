@@ -210,22 +210,26 @@ fn dropped(read: &View) -> (BTreeSet<String>, BTreeSet<u32>) {
 }
 
 fn viewed(store: &Store, at: &BTreeSet<String>, trusted: &Trusted) -> Result<View, Box<dyn Error>> {
-    let seen = praxis_core::view(store, at, &trusted.keys, &trusted.aside)?;
-    let every: BTreeSet<String> = seen.claims.keys().cloned().collect();
-    let rejected: BTreeSet<&String> = seen.reject.iter().map(|(claim, _)| claim).collect();
-    let contested: BTreeSet<String> = seen
-        .accept
-        .iter()
-        .map(|(claim, _)| claim)
-        .filter(|claim| rejected.contains(claim))
-        .cloned()
-        .collect();
-    let sets = [
-        ("accepted".to_owned(), praxis_core::accepted(&seen, &every)),
-        ("contested".to_owned(), contested),
-    ]
-    .into();
-    Ok(praxis_kit::relations(View { sets, ..seen }))
+    match praxis_core::view(store, at, &trusted.keys, &trusted.limits, &trusted.aside) {
+        Ok(seen) => {
+            let every: BTreeSet<String> = seen.claims.keys().cloned().collect();
+            let rejected: BTreeSet<&String> = seen.reject.iter().map(|(claim, _)| claim).collect();
+            let contested: BTreeSet<String> = seen
+                .accept
+                .iter()
+                .map(|(claim, _)| claim)
+                .filter(|claim| rejected.contains(claim))
+                .cloned()
+                .collect();
+            let sets = [
+                ("accepted".to_owned(), praxis_core::accepted(&seen, &every)),
+                ("contested".to_owned(), contested),
+            ]
+            .into();
+            Ok(praxis_kit::relations(View { sets, ..seen }))
+        }
+        Err(e) => Err(e.into()),
+    }
 }
 
 fn week(

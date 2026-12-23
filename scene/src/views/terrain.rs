@@ -235,7 +235,13 @@ fn grounds(whole: &View, schools: &[&String]) -> Vec<BTreeSet<String>> {
                 .chain([school.to_string()])
                 .collect();
             praxis_log::accepted(
-                &praxis_log::seen(&log, log.actions.clone(), &keys, &BTreeSet::new()),
+                &praxis_log::seen(
+                    &log,
+                    log.actions.clone(),
+                    &keys,
+                    &whole.limits,
+                    &BTreeSet::new(),
+                ),
                 &every,
             )
         })

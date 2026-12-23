@@ -88,7 +88,7 @@ pub const COMMANDS: [(&str, &str, &str); 18] = [
          SPEC. A store whose statements a view reads opens on that view, as the Sudoku opens on \
          its deduction, and lifting the hood keeps the position, the focus, the trust, and the claims \
          set aside. With --view NAME, the page reads with the named view NAME, a file in \
-         .praxis/views/ in the store's folder, of the lines trust KEY, aside ID, goal ID, \
+         .praxis/views/ in the store's folder, of the lines trust KEY, to KEY ID, aside ID, goal ID, \
          assign KEY, and machine KEY HASH, where a trust line may end in the key's name. One --view applies \
          to every store, and one --view for each --store \
          gives each store its own view, the first --view to the first --store. With --site DIR, \
@@ -153,7 +153,8 @@ pub const COMMANDS: [(&str, &str, &str); 18] = [
          praxis sign --key me px-1 0\n\n\
          The sign states your own judgement of the claim: exit 0 that the claim is true, and \
          exit 1 that it is not proved. The store refuses any other exit, and a second sign of \
-         your key on one claim. A sign counts in a named view that trusts its key: a sign of \
+         your key on one claim. A sign counts in a named view that trusts its key, within the \
+         key's limit where the named view sets one: a sign of \
          exit 0 that counts is an accept, one of exit 1 a reject, and one of exit 77 a decline, \
          which accepts nothing, rejects nothing, and contests nothing. Without --key the \
          command writes nothing and exits 1. praxis work runs a machine and signs its exit \
@@ -253,21 +254,35 @@ pub const COMMANDS: [(&str, &str, &str); 18] = [
     ),
     (
         "view trust",
-        "[--store DIR] [--view NAME] [--name NOUN] [--remove] <key>...",
+        "[--store DIR] [--view NAME] [--name NOUN] [--to ACTION]... [--remove] <key>...",
         "Adds keys to those that a named view trusts, and prints the named view's lines. A \
          key is the 64 hexadecimal digits that praxis key prints. With --remove it removes \
-         them, and the signs of a key removed from a named view stay in the store but no \
-         longer count in that named view.\n\n  \
+         them with their limits, and the signs of a key removed from a named view stay in the \
+         store but no longer count in that named view.\n\n  \
          praxis view trust \"$(praxis key --public me)\"\n  \
          praxis view trust --name 'the forecaster' KEY\n  \
+         praxis view trust --to 4a8b30a4 KEY\n  \
          praxis view trust --remove KEY\n\n\
+         With --to, given once for each action, it limits each key to a past state of the \
+         log: it writes the key's trust line and one line to KEY ID for each action, in \
+         place of the limit that the file had for the key. Name an action by its id, which \
+         praxis sign prints, or by the first digits of its id that no other action of the \
+         store begins with. A sign of a limited key counts only when it is one of the named \
+         actions or when a named action lists it in its from, directly or through other \
+         actions, and a named action that the store lacks puts no sign within the limit. \
+         Limit a key that is no longer good, such as a key whose private key was copied: its \
+         signs within the limit count as before, and its later signs do not. Without --to, \
+         the command trusts each key with no limit and removes the limit that the file had \
+         for it, so every sign of the key counts. The command refuses --to beside \
+         --remove.\n\n\
          With --name and one key, it also gives that key a name, a noun phrase on one line, \
          which the named view's line holds after the key. An interface shows the name in \
          place of the key. No view reads a name, so a name changes nothing that is \
          accepted.\n\n\
          A named view is a file of yours that names four choices: the keys that you trust, \
          the claims that you set aside, your goals, and your assigned machines. A sign counts \
-         in it when you trust the key that signed it: a sign of exit 0 that counts is an \
+         in it when you trust the key that signed it and the sign is within the key's limit, \
+         where you set one: a sign of exit 0 that counts is an \
          accept, one of exit 1 a reject, and one of exit 77 a decline. No action records a \
          named view, so another agent that reads the same store can trust other keys and read \
          the store otherwise.",
@@ -353,7 +368,7 @@ pub const OPTIONS: [(&str, &str); 4] = [
     (
         "--view NAME",
         "The command reads with the choices of the named view NAME, a file of \
-         .praxis/views/ in the store's folder: the keys that it trusts, the \
+         .praxis/views/ in the store's folder: the keys that it trusts with the limit on each, the \
          claims that it sets \
          aside, its goals, its assigned machines, and its machines. Without this option the \
          named view is default. A named view with no file trusts no key.",
@@ -470,7 +485,8 @@ pub fn page() -> String {
         roff(
             ".praxis/praxis.db contains a store: its claims and its log of signed actions.\n\n\
              .praxis/views/ contains one file for each named view, with a line for each \
-             key that it trusts, with its name, each claim that it sets aside, \
+             key that it trusts, with its name, each action of a key's limit, each claim that \
+             it sets aside, \
              each goal, each assigned machine, and each machine of its agent's own. A named \
              view with no file there trusts no key, and the commands view trust, view aside, \
              view goal, view assign, and view machine write the named view's file.\n\n\

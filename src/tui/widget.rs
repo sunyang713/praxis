@@ -613,7 +613,7 @@ pub(crate) fn detail(state: &State, member: &str) -> Vec<Detail> {
                     )],
                     vec![
                         Span::styled(format!(" {:<10}", ended(exit)), outcome(exit)),
-                        Span::raw(if view.keys.contains(&action.key) {
+                        Span::raw(if view.counts.contains(&action.id) {
                             " counts"
                         } else {
                             ""

@@ -21,6 +21,7 @@ struct Options {
     conclusion: Option<String>,
     remove: bool,
     rest: Vec<String>,
+    to: Vec<String>,
 }
 
 fn options(args: &[String], parsed: Options) -> Result<Options, String> {
@@ -76,6 +77,13 @@ fn options(args: &[String], parsed: Options) -> Result<Options, String> {
                     .cloned()
                     .chain([value.clone()])
                     .collect(),
+                ..parsed
+            },
+        ),
+        [flag, value, rest @ ..] if ["--to".to_owned()].contains(flag) => options(
+            rest,
+            Options {
+                to: parsed.to.iter().cloned().chain([value.clone()]).collect(),
                 ..parsed
             },
         ),
@@ -528,13 +536,54 @@ pub fn main(verb: &str, args: &[String], disk: crate::Disk<'_>) -> ExitCode {
                     ),
                 }?;
                 let before = crate::trusted(place, view)?;
-                let after = if options.remove {
-                    crate::parted(&before, &named)
-                } else {
-                    crate::joined(&before, &named)
+                let found: Vec<(Vec<String>, Vec<String>)> = match options.to.as_slice() {
+                    names @ [_, ..] => match opened() {
+                        Ok(store) => names
+                            .iter()
+                            .map(|name| match action(&store, name) {
+                                Ok(id) => (vec![id], Vec::new()),
+                                Err(e) => (Vec::new(), vec![e.to_string()]),
+                            })
+                            .collect(),
+                        Err(e) => vec![(Vec::new(), vec![e.to_string()])],
+                    },
+                    [] => Vec::new(),
                 };
-                crate::trust(place, view, &after)?;
-                Ok((crate::lines(&after), Clean::Yes))
+                let limit: BTreeSet<String> =
+                    found.iter().flat_map(|(ids, _)| ids.clone()).collect();
+                let unfound: Vec<String> = found.into_iter().flat_map(|(_, whys)| whys).collect();
+                let planned = match (unfound.into_iter().next(), options.remove, limit.is_empty())
+                {
+                    (Some(why), _, _) => Err(why),
+                    (None, true, false) => Err(
+                        "--to gives the limit of a key that praxis view trust adds, and \
+                         --remove removes a key's trust with its limit: run praxis view trust \
+                         --remove <key> without --to"
+                            .to_owned(),
+                    ),
+                    (None, true, true) => Ok(crate::parted(&before, &named)),
+                    (None, false, _) => {
+                        let joined = crate::joined(&before, &named);
+                        Ok(crate::Trusted {
+                            limits: named
+                                .keys
+                                .iter()
+                                .flat_map(|key| {
+                                    limit.iter().map(move |id| (key.clone(), id.clone()))
+                                })
+                                .chain(joined.limits.iter().cloned())
+                                .collect(),
+                            ..joined
+                        })
+                    }
+                };
+                match planned {
+                    Ok(after) => {
+                        crate::trust(place, view, &after)?;
+                        Ok((crate::lines(&after), Clean::Yes))
+                    }
+                    Err(why) => Err(Box::<dyn Error>::from(why)),
+                }
             }
             _ => Err(usage.into()),
         }

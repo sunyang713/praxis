@@ -49,14 +49,18 @@ fn viewed(store: &Store, shell: &Shell, basis: Basis) -> Result<Read, Box<dyn Er
             .chain(&basis.trusted.assigned)
             .cloned()
             .collect(),
+        &view.limits,
         &view.aside,
-    )?;
-    Ok(Read {
-        view,
-        wide,
-        person,
-        basis,
-    })
+    );
+    match wide {
+        Ok(wide) => Ok(Read {
+            view,
+            wide,
+            person,
+            basis,
+        }),
+        Err(e) => Err(e.into()),
+    }
 }
 
 pub fn read(

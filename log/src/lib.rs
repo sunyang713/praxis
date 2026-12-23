@@ -4,12 +4,14 @@ use std::fmt;
 mod cas;
 mod context;
 mod entry;
+mod limit;
 mod query;
 mod view;
 
 pub use cas::{hash, hex};
 pub use context::context;
 pub use entry::{Action, Claim, Exit, encoded, stated, unhex};
+pub use limit::limited;
 pub use query::{Name, Order, Relation, Set, Term, Unknown, query};
 pub use view::{
     Cause, Provenance, Reason, View, Worse, accepted, diff, owed, provenance, seen, view, worse,

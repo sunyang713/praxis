@@ -6,6 +6,8 @@ use std::collections::{BTreeMap, BTreeSet};
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct View {
     pub keys: BTreeSet<String>,
+    pub limits: BTreeSet<(String, String)>,
+    pub counts: BTreeSet<String>,
     pub aside: BTreeSet<String>,
     pub actions: Vec<Action>,
     pub claims: BTreeMap<String, Claim>,
@@ -119,6 +121,7 @@ pub fn view(
     log: &Log,
     at: &BTreeSet<String>,
     keys: &BTreeSet<String>,
+    limits: &BTreeSet<(String, String)>,
     aside: &BTreeSet<String>,
 ) -> Result<View> {
     let named: BTreeMap<&String, &Action> = log
@@ -126,16 +129,22 @@ pub fn view(
         .iter()
         .map(|action| (&action.id, action))
         .collect();
-    at.iter()
-        .find(|id| !named.contains_key(id))
-        .map_or(Ok(()), |id| Err(Error::NoAction(id.clone())))?;
+    let absent: Vec<&String> = at
+        .iter()
+        .filter(|id| !named.contains_key(id))
+        .take(1)
+        .collect();
     let heights: BTreeMap<String, usize> = std::iter::successors(Some(at.clone()), |frontier| {
         let before: BTreeSet<String> = frontier
             .iter()
             .filter_map(|id| named.get(id))
             .flat_map(|action| action.from.iter().cloned())
             .collect();
-        (!before.is_empty()).then_some(before)
+        if before.is_empty() {
+            None
+        } else {
+            Some(before)
+        }
     })
     .enumerate()
     .flat_map(|(height, frontier)| frontier.into_iter().map(move |id| (id, height)))
@@ -152,28 +161,64 @@ pub fn view(
         .into_values()
         .cloned()
         .collect();
-    Ok(seen(log, actions, keys, aside))
+    match absent.as_slice() {
+        [id, ..] => Err(Error::NoAction((*id).clone())),
+        [] => Ok(seen(log, actions, keys, limits, aside)),
+    }
 }
 
 pub fn seen(
     log: &Log,
     actions: Vec<Action>,
     keys: &BTreeSet<String>,
+    limits: &BTreeSet<(String, String)>,
     aside: &BTreeSet<String>,
 ) -> View {
     let claims: BTreeMap<String, Claim> = actions
         .iter()
-        .flat_map(|action| {
-            log.claims
-                .get(&action.claim)
-                .into_iter()
-                .map(|entry| (action.claim.clone(), entry.clone()))
+        .flat_map(|action| match log.claims.get(&action.claim) {
+            Some(entry) => vec![(action.claim.clone(), entry.clone())],
+            None => Vec::new(),
         })
+        .collect();
+    let listed: BTreeMap<&String, &BTreeSet<String>> = actions
+        .iter()
+        .map(|action| (&action.id, &action.from))
+        .collect();
+    let bounded: BTreeSet<&String> = limits.iter().map(|(key, _)| key).collect();
+    let named: BTreeSet<(&String, &String)> = limits.iter().map(|(key, id)| (key, id)).collect();
+    let within: BTreeSet<(&String, &String)> = std::iter::successors(Some(named), |frontier| {
+        let before: BTreeSet<(&String, &String)> = frontier
+            .iter()
+            .flat_map(|(key, id)| match listed.get(id) {
+                Some(from) => from
+                    .iter()
+                    .map(|earlier| (*key, earlier))
+                    .collect::<Vec<_>>(),
+                None => Vec::new(),
+            })
+            .collect();
+        if before.is_empty() {
+            None
+        } else {
+            Some(before)
+        }
+    })
+    .flatten()
+    .collect();
+    let counts: BTreeSet<String> = actions
+        .iter()
+        .filter(|action| {
+            keys.contains(&action.key)
+                && (!bounded.contains(&action.key)
+                    || within.contains(&(&action.key, &action.id)))
+        })
+        .map(|action| action.id.clone())
         .collect();
     let signed = |exit: Exit| -> BTreeSet<(String, String)> {
         actions
             .iter()
-            .filter(|action| action.exit == exit && keys.contains(&action.key))
+            .filter(|action| action.exit == exit && counts.contains(&action.id))
             .map(|action| (action.claim.clone(), action.key.clone()))
             .collect()
     };
@@ -188,6 +233,7 @@ pub fn seen(
         .collect();
     View {
         keys: keys.clone(),
+        limits: limits.clone(),
         aside: aside
             .iter()
             .map(|claim| identified(&log.numbers, claim))
@@ -228,6 +274,7 @@ pub fn seen(
         sets: BTreeMap::new(),
         relations: BTreeMap::new(),
         claims,
+        counts,
         actions,
     }
 }

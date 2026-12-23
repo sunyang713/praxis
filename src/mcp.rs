@@ -162,7 +162,7 @@ pub fn ask(store: &Store, session: Session, asked: Query) -> (Session, Result<St
                     crate::abbrev(&action.id),
                     crate::abbrev(&action.key),
                     action.exit.code(),
-                    if read.keys.contains(&action.key) {
+                    if read.counts.contains(&action.id) {
                         ""
                     } else {
                         ", not counted in this named view"
@@ -212,7 +212,7 @@ pub fn ask(store: &Store, session: Session, asked: Query) -> (Session, Result<St
                         read.actions
                             .iter()
                             .filter(|action| {
-                                action.claim == *contested && read.keys.contains(&action.key)
+                                action.claim == *contested && read.counts.contains(&action.id)
                             })
                             .map(|action| format!(
                                 "{} by the key {}",

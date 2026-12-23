@@ -11,7 +11,7 @@ A deployment supplies the application's files and, for each store, the log and t
 | `index.html`, `praxis_islands.js`, `praxis_islands_bg.wasm` | The application: one page with its sheets, and the WebAssembly module with its loader |
 | `stores` | The name of each store, one to a line. A store's name is its folder's name |
 | `NAME.log` | The store's claims and actions, as one stream of bytes |
-| `NAME.view` | The view's file: the lines `trust <key> [<name>]`, `aside <id>`, `goal <id>`, `assign <key>`, and `machine <key> <hash>`, where a name is the reader's noun phrase for a key, as [SPEC's named views](../SPEC.md#named-views) states |
+| `NAME.view` | The view's file: the lines `trust <key> [<name>]`, `to <key> <id>`, `aside <id>`, `goal <id>`, `assign <key>`, and `machine <key> <hash>`, where a name is the reader's noun phrase for a key and a `to` line names one action of the limit on a key, as [SPEC's named views](../SPEC.md#named-views) states |
 | `events?store=NAME&after=N` | Served, and in no site: the bytes that the log's stream gains after its first N bytes, as server-sent events |
 
 The application verifies no signature. The store that served the log checked each signature when it took the action in, as [SPEC's keys and signatures](../SPEC.md#keys-and-signatures) require, and the application reads the log as that store's.

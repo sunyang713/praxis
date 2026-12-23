@@ -85,13 +85,15 @@ Each command of the group `praxis view` takes `--view NAME`, changes that named 
 
 | Command | Changes |
 |---|---|
-| `praxis view trust [--name NOUN] [--remove] <key>...` | Adds keys to those that the named view trusts, and with `--name` and one key, names it; with `--remove`, removes them |
+| `praxis view trust [--name NOUN] [--to ACTION]... [--remove] <key>...` | Adds keys to those that the named view trusts, and with `--name` and one key, names it; with `--to`, limits each key to the actions named; with `--remove`, removes them with their limits |
 | `praxis view aside [--remove] <claim>...` | Sets claims aside, or with `--remove` restores them |
 | `praxis view goal [--remove] <claim>...` | Adds claims to the goals, or with `--remove` removes them |
 | `praxis view assign [--remove] <key>...` | Adds machines to the assigned machines, each named by the key that its `machine` line gives; with `--remove`, removes them |
 | `praxis view machine <program>` | Adds a machine of your own: the line `machine KEY HASH`, with the hash of the program's bytes and the key that signs the exits of the program's runs |
 
 For `praxis view trust`, name a key by its 64 hexadecimal digits, as `praxis key` and `praxis key --public` print them. `praxis view trust --name NOUN` with one key also gives it a name, a noun phrase on one line, such as `praxis view trust --name 'the forecaster' <key>`. The `sign` actions of a key that a named view no longer trusts stay in the store and no longer count in that named view. `praxis view aside` and `praxis view goal` name a claim by its number in the store or by its id, and take `--store DIR` to find the store whose numbers they read.
+
+`praxis view trust --to ACTION`, with `--to` given once for each action, limits each key named to a past state of the log. The command writes the key's `trust` line and one line `to <key> <action id>` for each action, in place of the limit that the file had for the key. Name an action by its id, which `praxis sign` prints, or by the first digits of its id that no other action of the store begins with, such as `praxis view trust --to 4a8b30a4 <key>`. A `sign` of a limited key counts only when it is one of the named actions or when a named action lists it in its `from` field, directly or through other actions, so the `sign` actions of the key within the limit count as before and its later ones do not. Limit a key that is no longer good, such as a key whose private key was copied. Without `--to`, `praxis view trust` trusts each key with no limit and removes the limit that the file had for the key, so every `sign` of the key counts, and `praxis view trust --remove` removes a key's limit with its trust. The command refuses `--to` beside `--remove`. [Counting](../SPEC.md#counting) in SPEC states the rule.
 
 A claim set aside is not accepted in the named view, whatever key signed exit 0 on it, and neither is a statement whose every derivation depends on it. [Corrections](08-revisions.md) describes its use.
 
@@ -101,13 +103,14 @@ A named view is a file of `.praxis/views/`, in the store's folder, with one line
 
 ```text
 trust <key> [<name>]
+to <key> <action id>
 aside <claim id>
 goal <claim id>
 assign <key>
 machine <key> <hash>
 ```
 
-The `assign` lines are the assigned machines, a set, and each `machine` line gives the key that a machine signs with and the hash of the machine's program. A named view refers to claims by id, to keys, and to programs by hash, so a copy of it applies to any store. The name at the end of a `trust` line is optional: a noun phrase on the rest of the line, your name for the key, such as `trust <key> the forecaster`. An interface shows the name in place of the key, and no view reads the name, so a name changes nothing that is accepted. A named view with no file there trusts no key.
+The `assign` lines are the assigned machines, a set, and each `machine` line gives the key that a machine signs with and the hash of the machine's program. A `to` line names one action of the limit on a key, and a key has as many `to` lines as its limit has actions. A named action that the store lacks puts no `sign` within the limit, and a key with no `to` line counts in every `sign`. A command refuses a file in which a `to` line names a key with no `trust` line. A named view refers to claims and actions by id, to keys, and to programs by hash, so a copy of it applies to any store. The name at the end of a `trust` line is optional: a noun phrase on the rest of the line, your name for the key, such as `trust <key> the forecaster`. An interface shows the name in place of the key, and no view reads the name, so a name changes nothing that is accepted. A named view with no file there trusts no key.
 
 ## Reading
 

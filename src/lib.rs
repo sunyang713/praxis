@@ -35,6 +35,7 @@ pub fn machines(praxis: &Path) -> std::io::Result<PathBuf> {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Trusted {
     pub keys: BTreeSet<String>,
+    pub limits: BTreeSet<(String, String)>,
     pub aside: BTreeSet<String>,
     pub goals: BTreeSet<String>,
     pub assigned: BTreeSet<String>,
@@ -212,6 +213,15 @@ pub(crate) fn trusting<R>(
 }
 
 pub fn joined(trusted: &Trusted, other: &Trusted) -> Trusted {
+    let free = |side: &Trusted| -> BTreeSet<String> {
+        &side.keys
+            - &side
+                .limits
+                .iter()
+                .map(|(key, _)| key.clone())
+                .collect::<BTreeSet<String>>()
+    };
+    let unlimited = &free(trusted) | &free(other);
     Trusted {
         machines: trusted
             .machines
@@ -220,6 +230,12 @@ pub fn joined(trusted: &Trusted, other: &Trusted) -> Trusted {
             .map(|(key, hash)| (key.clone(), hash.clone()))
             .collect(),
         keys: &trusted.keys | &other.keys,
+        limits: trusted
+            .limits
+            .union(&other.limits)
+            .filter(|(key, _)| !unlimited.contains(key))
+            .cloned()
+            .collect(),
         aside: &trusted.aside | &other.aside,
         goals: &trusted.goals | &other.goals,
         assigned: &trusted.assigned | &other.assigned,
@@ -241,6 +257,12 @@ pub fn parted(trusted: &Trusted, other: &Trusted) -> Trusted {
             .map(|(key, hash)| (key.clone(), hash.clone()))
             .collect(),
         keys: &trusted.keys - &other.keys,
+        limits: trusted
+            .limits
+            .iter()
+            .filter(|(key, _)| !other.keys.contains(key))
+            .cloned()
+            .collect(),
         aside: &trusted.aside - &other.aside,
         goals: &trusted.goals - &other.goals,
         assigned: &trusted.assigned - &other.assigned,
@@ -254,16 +276,20 @@ pub fn parted(trusted: &Trusted, other: &Trusted) -> Trusted {
 }
 
 pub fn lines(trusted: &Trusted) -> Vec<String> {
-    let called = |id: &String| {
-        trusted
-            .names
-            .get(id)
-            .map_or_else(String::new, |name| format!(" {name}"))
+    let called = |id: &String| match trusted.names.get(id) {
+        Some(name) => format!(" {name}"),
+        None => String::new(),
     };
     trusted
         .keys
         .iter()
         .map(|key| format!("trust {key}{}", called(key)))
+        .chain(
+            trusted
+                .limits
+                .iter()
+                .map(|(key, id)| format!("to {key} {id}")),
+        )
         .chain(trusted.aside.iter().map(|claim| format!("aside {claim}")))
         .chain(trusted.goals.iter().map(|claim| format!("goal {claim}")))
         .chain(trusted.assigned.iter().map(|key| format!("assign {key}")))
@@ -281,41 +307,51 @@ pub fn read(
     at: &BTreeSet<String>,
     trusted: &Trusted,
 ) -> Result<View, Box<dyn Error>> {
-    let read = VOCABULARY.iter().try_fold(
-        View {
-            sets: [("goals".to_owned(), trusted.goals.clone())].into(),
-            ..praxis_core::view(store, at, &trusted.keys, &trusted.aside)?
-        },
-        |read, (name, text)| -> Result<View, Box<dyn Error>> {
-            let members = query(&read, &text.parse::<Term>()?)?.into_iter().collect();
-            Ok(View {
-                sets: read
-                    .sets
-                    .clone()
+    match praxis_core::view(store, at, &trusted.keys, &trusted.limits, &trusted.aside) {
+        Err(e) => Err(e.into()),
+        Ok(seen) => {
+            let named = VOCABULARY.iter().try_fold(
+                View {
+                    sets: [("goals".to_owned(), trusted.goals.clone())].into(),
+                    ..seen
+                },
+                |read, (name, text)| -> Result<View, Box<dyn Error>> {
+                    let members = query(&read, &text.parse::<Term>()?)?.into_iter().collect();
+                    Ok(View {
+                        sets: read
+                            .sets
+                            .clone()
+                            .into_iter()
+                            .chain([((*name).to_owned(), members)])
+                            .collect(),
+                        ..read
+                    })
+                },
+            );
+            match named {
+                Err(e) => Err(e),
+                Ok(read) => {
+                    let owing: BTreeSet<String> = praxis_core::owed(
+                        &read,
+                        &read.sets.get("needed").cloned().unwrap_or_default(),
+                        &trusted.assigned.iter().cloned().collect::<Vec<_>>(),
+                    )
                     .into_iter()
-                    .chain([((*name).to_owned(), members)])
-                    .collect(),
-                ..read
-            })
-        },
-    )?;
-    let owing: BTreeSet<String> = praxis_core::owed(
-        &read,
-        &read.sets.get("needed").cloned().unwrap_or_default(),
-        &trusted.assigned.iter().cloned().collect::<Vec<_>>(),
-    )
-    .into_iter()
-    .map(|(claim, _)| claim)
-    .collect();
-    Ok(View {
-        sets: read
-            .sets
-            .clone()
-            .into_iter()
-            .chain([("work-left".to_owned(), owing)])
-            .collect(),
-        ..read
-    })
+                    .map(|(claim, _)| claim)
+                    .collect();
+                    Ok(View {
+                        sets: read
+                            .sets
+                            .clone()
+                            .into_iter()
+                            .chain([("work-left".to_owned(), owing)])
+                            .collect(),
+                        ..read
+                    })
+                }
+            }
+        }
+    }
 }
 
 const KEYS: &str = ".praxis/keys";
@@ -433,7 +469,7 @@ pub(crate) fn ran(
         .open(store.dir.join("lease").join(format!("{claim}-{}", machine.key)))?;
     held.lock()?;
     let none = BTreeSet::new();
-    let again = praxis_core::view(store, &last(store)?, &none, &none)?;
+    let again = praxis_core::view(store, &last(store)?, &none, &BTreeSet::new(), &none).unwrap();
     let pair = BTreeSet::from([(claim.to_owned(), machine.key.clone())]);
     if again
         .actions
@@ -485,9 +521,16 @@ pub fn told(
 }
 
 pub fn said(read: &View, view: &str, key: &str, ended: Ended) -> String {
-    match (ended, read.keys.contains(key)) {
-        (Ended::Failed(_) | Ended::Already, _) | (Ended::Signed(_), true) => ended.to_string(),
-        (Ended::Signed(_), false) => format!(
+    let bounded: BTreeSet<String> = read.limits.iter().map(|(of, _)| of.clone()).collect();
+    match (ended, read.keys.contains(key), bounded.contains(key)) {
+        (Ended::Failed(_) | Ended::Already, _, _) | (Ended::Signed(_), true, false) => {
+            ended.to_string()
+        }
+        (Ended::Signed(_), true, true) => format!(
+            "{ended}, and the sign does not count in the named view {view}, which limits the \
+             machine's key to actions that the log had before this sign"
+        ),
+        (Ended::Signed(_), false, _) => format!(
             "{ended}, and the sign does not count in the named view {view}, which does not \
              trust the machine's key"
         ),
@@ -690,7 +733,7 @@ pub(crate) fn assigned<R>(
     }
 }
 
-fn assignable<R>(
+fn consistent<R>(
     choices: Trusted,
     sound: impl FnOnce(Trusted) -> R,
     lacking: impl FnOnce(String) -> R,
@@ -701,9 +744,12 @@ fn assignable<R>(
         .filter(|key| !choices.machines.contains_key(*key))
         .cloned()
         .collect();
-    match lacks.as_slice() {
-        [] => sound(choices),
-        [key, ..] => lacking(format!(
+    let unlimited: Vec<String> =
+        praxis_core::limited(&choices.keys, &choices.limits, Vec::new, |why| vec![why]);
+    match (unlimited.into_iter().next(), lacks.as_slice()) {
+        (Some(why), _) => lacking(why),
+        (None, []) => sound(choices),
+        (None, [key, ..]) => lacking(format!(
             "`assign {key}` names a key with no `machine` line. Add the machine with `praxis \
              view machine <program>`, and assign the key that its `machine` line gives"
         )),
@@ -730,17 +776,26 @@ pub fn waits(read: &View, id: &str) -> Vec<String> {
             .actions
             .iter()
             .filter_map(|action| match (&action.claim, &action.key, action.exit) {
-                (claim, key, exit) if claim == id => match (exit, read.keys.contains(key)) {
-                    (Exit::NotProved, true) => {
+                (claim, key, exit) if claim == id => match (
+                    exit,
+                    read.counts.contains(&action.id),
+                    read.keys.contains(key),
+                ) {
+                    (Exit::NotProved, true, _) => {
                         Some(format!("the key {} did not prove {this}", abbrev(key)))
                     }
-                    (Exit::Declined, true) => Some(format!(
+                    (Exit::Declined, true, _) => Some(format!(
                         "the key {} declined {this}: its machine does not check a claim of \
                          this form",
                         abbrev(key)
                     )),
-                    (Exit::Proved, true) | (Exit::NotProved | Exit::Declined, false) => None,
-                    (Exit::Proved, false) => Some(format!(
+                    (Exit::Proved, true, _) | (Exit::NotProved | Exit::Declined, false, _) => None,
+                    (Exit::Proved, false, true) => Some(format!(
+                        "the key {} signed exit 0 on {this} outside the limit that this named \
+                         view sets on the key",
+                        abbrev(key)
+                    )),
+                    (Exit::Proved, false, false) => Some(format!(
                         "the key {} signed exit 0 on {this}, and this named view does not \
                          trust the key",
                         abbrev(key)
@@ -809,11 +864,11 @@ fn naming(rest: &str) -> (&str, Option<&str>) {
 
 pub fn trusted(dir: &Path, view: &str) -> Result<Trusted, String> {
     let file = view_file(dir, view)?;
-    let parsed = match std::fs::read_to_string(&file) {
+    match std::fs::read_to_string(&file) {
         Err(e) if e.kind() == ErrorKind::NotFound => Ok(Trusted::default()),
-        read => read
-            .map_err(|e| format!("{}: {e}", file.display()))
-            .and_then(|text| {
+        Err(e) => Err(format!("{}: {e}", file.display())),
+        Ok(text) => {
+            let parsed: Result<Trusted, String> =
                 text.lines().try_fold(Trusted::default(), |trusted, line| {
                     match line.split_once(' ') {
                         Some(("machine", rest)) => match naming(rest) {
@@ -829,6 +884,18 @@ pub fn trusted(dir: &Path, view: &str) -> Result<Trusted, String> {
                             (_, None) => Err(format!(
                                 "{}: {line:?} gives a machine's key and no hash of its \
                                  program: write `machine <key> <hash>`",
+                                file.display()
+                            )),
+                        },
+                        Some(("to", rest)) => match naming(rest) {
+                            (key, Some(id)) => Ok(Trusted {
+                                limits: &trusted.limits
+                                    | &BTreeSet::from([(key.to_owned(), id.to_owned())]),
+                                ..trusted
+                            }),
+                            (_, None) => Err(format!(
+                                "{}: {line:?} gives a key and no id of an action: write `to \
+                                 <key> <id>`",
                                 file.display()
                             )),
                         },
@@ -858,23 +925,24 @@ pub fn trusted(dir: &Path, view: &str) -> Result<Trusted, String> {
                             ..trusted
                         }),
                         _ => Err(format!(
-                            "{}: {line:?} is none of `trust <key> [<name>]`, `aside <id>`, \
-                             `goal <id>`, `assign <key>`, and `machine <key> <hash>`",
+                            "{}: {line:?} is none of `trust <key> [<name>]`, `to <key> <id>`, \
+                             `aside <id>`, `goal <id>`, `assign <key>`, and `machine <key> \
+                             <hash>`",
                             file.display()
                         )),
                     }
-                })
-            }),
-    };
-    match parsed {
-        Ok(read) => assignable(read, Ok, |e| Err(format!("{}: {e}", file.display()))),
-        Err(e) => Err(e),
+                });
+            match parsed {
+                Ok(read) => consistent(read, Ok, |e| Err(format!("{}: {e}", file.display()))),
+                Err(e) => Err(e),
+            }
+        }
     }
 }
 
 pub fn trust(dir: &Path, view: &str, trusted: &Trusted) -> Result<(), String> {
     let file = view_file(dir, view)?;
-    match assignable(trusted.clone(), Ok, Err) {
+    match consistent(trusted.clone(), Ok, Err) {
         Ok(sound) => file
             .parent()
             .map_or(Ok(()), std::fs::create_dir_all)
