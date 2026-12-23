@@ -455,7 +455,7 @@ fn failure(id: &Value, code: i64, message: &str) -> Value {
     json!({"jsonrpc": "2.0", "id": id, "error": {"code": code, "message": message}})
 }
 
-const QUERY: &str = "A query: an s-expression whose value is a sequence of claims and keys, read from the store as it is, in this session's named view. The reply's first line names the store's last action, the named view, and the session's key; then one line per member, in creation order unless sorted: a claim as px-N, [how it reads], and its statement's first line, or for a claim with premises `{premises} ⇒ conclusion` or `{premises}, no conclusion` (a NOT); a key as its 64 digits.\n\nquery = S | (sort created S) | (sort (topo R) S)\nset = * | px-N | id | \"px-N\" | \"id\" | name | (union S S) | (intersect S ...) | (minus S S) | (image R S) | (accepted S) | (match \"text\")\nrelation = name | (converse R) | (closure R) | (union R R) | (intersect R ...) | (minus R R)\n\n`*` is every claim. px-N or a claim's 64-digit id, bare or quoted, is that claim. (accepted S) is the claims accepted with every claim outside S also set aside: each claim with an accept, a `sign` of exit 0 whose key the named view trusts, and each conclusion of an accepted claim whose premises are all accepted. Relations: premise, conclusion, each claim to claim; accept, reject, decline, each claim to key, for a `sign` that counts of exit 0, 1, or 77. (image R S) is one step of R from S; (closure R) is R one or more times; (match \"t\") is the claims whose id, px-N, or statement contains t, ignoring case. A sort is outermost.\n\nNamed sets: accepted; aside, the claims that the named view sets aside; goals, the claims that the named view wants accepted; needed, the goals with every claim that concludes one of them, that claim's premises, and so on down; work-left, the needed claims that the named view does not set aside and that an assigned machine of the named view still has to run on, a machine whose key has no `sign` on the claim; contested, the claims with an accept and a reject; contradiction, the premises of an accepted NOT whose premises are all accepted.\n\nNot accepted: (minus * accepted). Premises of x: (image premise x). The claims that conclude x: (image (converse conclusion) x). The keys that accepted x: (image accept x). The keys that declined x, whose machines do not check a claim of its form: (image decline x).";
+const QUERY: &str = "A query: an s-expression whose value is a sequence of claims and keys, read from the store as it is, in this session's named view. The reply's first line names the store's last action, the named view, and the session's key; then one line per member, in creation order unless sorted: a claim as px-N, [how it reads], and its statement's first line, or for a claim with premises `{premises} ⇒ conclusion` or `{premises}, no conclusion` (a NOT); a key as its 64 digits.\n\nquery = S | (sort created S) | (sort (topo R) S)\nset = * | px-N | id | \"px-N\" | \"id\" | name | (union S S) | (intersect S ...) | (minus S S) | (image R S) | (accepted S) | (match \"text\")\nrelation = name | (converse R) | (closure R) | (union R R) | (intersect R ...) | (minus R R)\n\n`*` is every claim. px-N or a claim's 64-digit id, bare or quoted, is that claim. (accepted S) is the claims accepted with every claim outside S also set aside: each claim with an accept, a `sign` of exit 0 that counts, whose key the named view trusts and which is within the key's limit where the named view sets one, and each conclusion of an accepted claim whose premises are all accepted. Relations: premise, conclusion, each claim to claim; accept, reject, decline, each claim to key, for a `sign` that counts of exit 0, 1, or 77. (image R S) is one step of R from S; (closure R) is R one or more times; (match \"t\") is the claims whose id, px-N, or statement contains t, ignoring case. A sort is outermost.\n\nNamed sets: accepted; aside, the claims that the named view sets aside; goals, the claims that the named view wants accepted; needed, the goals with every claim that concludes one of them, that claim's premises, and so on down; work-left, the needed claims that the named view does not set aside and that an assigned machine of the named view still has to run on, a machine whose key has no `sign` on the claim; contested, the claims with an accept and a reject; contradiction, the premises of an accepted NOT whose premises are all accepted.\n\nNot accepted: (minus * accepted). Premises of x: (image premise x). The claims that conclude x: (image (converse conclusion) x). The keys that accepted x: (image accept x). The keys that declined x, whose machines do not check a claim of its form: (image decline x).";
 
 const MUTATE: &str = "Writes a claim to the Praxis log, or changes the goals or the assigned machines of this session's named view. Each call is one write, chosen by the fields passed. The log only grows, so a correction is a new claim, and the person sets the old claim aside through the tool `trust`. Writing a claim is signing exit 0 on it with the private key that `praxis mcp --key` named, and the log checks the signature; a session started without `--key` writes no claim. Name a claim by its px-N or its id.\n- {statement}: a claim that states those words. A statement names everything that it refers to, states one proposition, and names each time and each version that its truth depends on.\n- {premises, conclusion}: a claim that its premises imply its conclusion: in every case in which the premises are all true, the conclusion is true. Each premise and the conclusion is a statement: write {a} ⇒ ({b} ⇒ c) as {a, b} ⇒ c, and write a fact that links the premises to the conclusion as one more premise.\n- {premises}: a NOT, the claim that its premises are not all true.\n- {goals, drop}: adds the claims of `goals` to the named view's goals, the claims that the person wants accepted, and removes the claims of `drop`. The loop of work runs the assigned machines on the claims that the goals need.\n- {assign}: adds machines to the named view's assigned machines, the machines that the loop of work runs on each claim that the goals need, each named by the key that its `machine` line in the named view gives. The person adds a machine with `praxis view machine <program>` in a shell. Assigning a machine does not trust its key: the tool `trust` asks the person to. A named view with no assigned machine has no work left.\nA claim you write is accepted only in a named view that trusts the session's key. In any other named view it is accepted when a key that the named view trusts signs exit 0 on it, or when it is derived from accepted claims. The tool `work` runs machines on claims, as `praxis work` does in a shell. The tool `trust` asks the person to change what a named view trusts and sets aside. The reply lists each claim that the write made or touched, with how the claim reads, and under each claim that is not accepted, what the claim waits for.\nWriting a claim that the session's key has written returns that claim and adds no action, since the same statement, premises, and conclusion are the same claim.";
 
@@ -473,7 +473,7 @@ fn content(text: &str, outcome: Outcome) -> Value {
 
 const INSTRUCTIONS: &str = "Praxis is the language of knowledge and work. Its graph is made of claims. A claim is a proposition and a task at once: a claim that is not accepted is work to do. A machine runs on a claim and proves it or does not, and the machine's key signs the run's exit into the store's log. An agent's view is a function of the log and of the agent's choices: the keys that the agent trusts, and the claims that the agent sets aside.\n\nYou are an agent here, working for a person, and each claim you write is signed with the private key that `praxis mcp --key` named. A claim you write is accepted in an agent's view only when the agent trusts a key that signed exit 0 on it, or when it is derived from accepted claims. A wrong proposal is a claim that stays not accepted for every agent that does not trust the session's key.\n\n`query` reads what is accepted, what is not yet accepted, what is contested, what is in a contradiction, and the work left for the goals. `mutate` writes a statement, a claim with premises, or a NOT, and changes the goals and the assigned machines of a named view. `work` runs the assigned machines on claims and signs each exit with the machine's key, as `praxis work` does in a shell. `trust` asks the person whether to change the keys that a named view trusts and the claims that it sets aside.";
 
-const TRUST: &str = "Asks the person whether to change what a named view trusts and sets aside: the keys that it trusts, and the claims that it sets aside. The client shows the person the question, or answers it by a hook that the person set up, and the named view changes only on an accept. Trust and the claims set aside decide which claims read as accepted in a named view, so they are the person's to change. A claim set aside is not accepted in the named view, whatever key signed exit 0 on it, and neither is a statement derived only through it; a correction is a new claim and the setting aside of the old one. The reply says whether the person accepted, and lists the named view's lines after the answer. Where the client cannot put a question to the person, the named view stays as it is and the reply names the `praxis` commands for the person to run.";
+const TRUST: &str = "Asks the person whether to change what a named view trusts and sets aside: the keys that it trusts, and the claims that it sets aside. The client shows the person the question, or answers it by a hook that the person set up, and the named view changes only on an accept. The tool trusts a key with no limit, so trusting a key that the named view limits removes the limit, and the question says so. Trust and the claims set aside decide which claims read as accepted in a named view, so they are the person's to change. A claim set aside is not accepted in the named view, whatever key signed exit 0 on it, and neither is a statement derived only through it; a correction is a new claim and the setting aside of the old one. The reply says whether the person accepted, and lists the named view's lines after the answer. Where the client cannot put a question to the person, the named view stays as it is and the reply names the `praxis` commands for the person to run.";
 
 fn changing(store: &Store, session: Session, call: &Value, asked: Change) -> (Session, Sent) {
     let view = asked.view.unwrap_or_else(|| session.view.clone());
@@ -547,6 +547,20 @@ fn changing(store: &Store, session: Session, call: &Value, asked: Change) -> (Se
     .filter(|(_, texts)| !texts.is_empty())
     .map(|(verb, texts)| format!("praxis {verb} --view {view} {}", texts.join(" ")))
     .collect();
+    let freed = |before: &Trusted, after: &Trusted| -> Vec<String> {
+        let bounded = |side: &Trusted| -> BTreeSet<String> {
+            side.limits.iter().map(|(key, _)| key.clone()).collect()
+        };
+        bounded(before)
+            .difference(&bounded(after))
+            .filter(|key| after.keys.contains(*key))
+            .map(|key| {
+                format!(
+                    "Trusting the key {key} with no limit removes the limit that the named view `{view}` has on the key, so each `sign` of the key outside the limit counts too."
+                )
+            })
+            .collect()
+    };
     match (planned, session.asks) {
         (Err(e), _) => (session, Sent::Reply(Ok(content(&e, Outcome::Failed)))),
         (Ok((before, after)), _) if after == before => (
@@ -558,18 +572,19 @@ fn changing(store: &Store, session: Session, call: &Value, asked: Change) -> (Se
                 Outcome::Done,
             ))),
         ),
-        (Ok(_), Asks::Nobody) => (
+        (Ok((before, after)), Asks::Nobody) => (
             session,
             Sent::Reply(Ok(content(
                 &format!(
                     "This client cannot put a question to the person, so the named view `{view}` is unchanged. The person changes it in a shell:\n{}",
-                    commands.join("\n")
+                    [commands, freed(&before, &after)].concat().join("\n")
                 ),
                 Outcome::Failed,
             ))),
         ),
-        (Ok((_, after)), Asks::Person) => {
+        (Ok((before, after)), Asks::Person) => {
             let question = json!(format!("praxis-trust-{call}"));
+            let told = [listed, freed(&before, &after)].concat().join("\n");
             (
                 Session {
                     asking: Some(Asking {
@@ -586,8 +601,7 @@ fn changing(store: &Store, session: Session, call: &Value, asked: Change) -> (Se
                     "method": "elicitation/create",
                     "params": {
                         "message": format!(
-                            "This session asks to change what your named view `{view}` trusts and sets aside.\n{}\nThe keys that a named view trusts and the claims that it sets aside decide which claims read as accepted in it. Accept to change the named view, or decline to leave it as it is.",
-                            listed.join("\n")
+                            "This session asks to change what your named view `{view}` trusts and sets aside.\n{told}\nThe keys that a named view trusts and the claims that it sets aside decide which claims read as accepted in it. Accept to change the named view, or decline to leave it as it is."
                         ),
                         "requestedSchema": {"type": "object", "properties": {}}
                     }
@@ -778,7 +792,7 @@ pub fn respond(
                     Sent::Reply(Ok(json!({"tools": [
                         {
                             "name": "query",
-                            "description": "Reads the Praxis graph in a named view. A claim is a statement, or premises with at most one conclusion, named by the hash of those bytes and numbered px-N in this store. A named view names the person's choices: the keys that the person trusts, the claims set aside, the goals, and the assigned machines. A `sign` counts in it when it trusts the key that signed it. Pass exactly one of `q` or `id`.",
+                            "description": "Reads the Praxis graph in a named view. A claim is a statement, or premises with at most one conclusion, named by the hash of those bytes and numbered px-N in this store. A named view names the person's choices: the keys that the person trusts with the limit on each, the claims set aside, the goals, and the assigned machines. A `sign` counts in it when it trusts the key that signed it and the `sign` is within the key's limit, where the named view sets one. A limit on a trusted key is a set of actions that the person names: a `sign` of the key is within the limit when it is one of the named actions or when a named action lists it, directly or through other actions, and a key with no limit counts in every `sign`. Pass exactly one of `q` or `id`.",
                             "inputSchema": {
                                 "type": "object",
                                 "properties": {

@@ -126,6 +126,8 @@ The `assign` lines are the assigned machines, a set, and each `machine` line giv
 | `praxis verify [--store DIR]` | One line that counts the claims and the actions that it checked, when each follows the rules of the store; otherwise the first claim or action that breaks a rule, with the rule |
 | `praxis mcp [--store DIR] [--key NAME]` | Nothing: it serves the store to a model's session over MCP, the Model Context Protocol, on standard input and standard output |
 
+`praxis diff --with NAME` reads the view that joins the command's named view with the named view that `--with` names. The joined view trusts each key that either named view trusts. A key that either named view trusts with no limit has no limit in the joined view, so every `sign` of the key counts there. A key that both named views limit has in the joined view the actions of both limits, and so has a key that one named view limits and the other does not trust; a `sign` of such a key counts in the joined view when it is within either limit.
+
 A query is a claim's number or id, such as `px-3`, an s-expression, such as `'(minus * accepted)'`, or a name:
 
 | Name | Value |
