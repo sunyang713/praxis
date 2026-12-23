@@ -476,12 +476,9 @@ pub(crate) fn ran(
             })?;
         let ran = work::run(&file, stated, LIMIT, terminal, &held)?;
         let ended = match ran.end {
-            End::Exit(code) => match code {
-                0 => Ended::Signed(0x00),
-                1 => Ended::Signed(0x01),
-                77 => Ended::Signed(0x4d),
-                _ => Ended::Failed(End::Exit(code)),
-            },
+            End::Exit(code) => praxis_core::coded(code, Ended::Signed, || {
+                Ended::Failed(End::Exit(code))
+            }),
             end @ (End::Signal(_) | End::Timeout) => Ended::Failed(end),
         };
         if let Ended::Signed(exit) = ended {

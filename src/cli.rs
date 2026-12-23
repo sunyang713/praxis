@@ -241,10 +241,11 @@ pub fn main(verb: &str, args: &[String], disk: crate::Disk<'_>) -> ExitCode {
                     &crate::read(&store, &last(&store)?, &crate::trusted(place, view)?)?,
                     name,
                 )?;
+                let byte = |code: i32| praxis_core::coded(code, |byte| vec![byte], Vec::new);
                 let exits: Vec<u8> = match code.as_str() {
-                    "0" => vec![0x00],
-                    "1" => vec![0x01],
-                    "77" => vec![0x4d],
+                    "0" => byte(0),
+                    "1" => byte(1),
+                    "77" => byte(77),
                     _ => Vec::new(),
                 };
                 match exits.as_slice() {

@@ -7,7 +7,7 @@ mod write;
 pub use error::{Error, Result};
 pub use praxis_log::{
     Action, Cause, Claim, Exit, Log, Name, Order, Provenance, Reason, Relation, Set, Term,
-    Unknown, VOCABULARY, View, Worse, accepted, context, diff, exit, framed, hash, hex, limited,
+    Unknown, VOCABULARY, View, Worse, accepted, coded, context, diff, exit, framed, hash, hex, limited,
     owed,
     provenance, query, seen, unhex, worse,
 };
