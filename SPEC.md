@@ -155,9 +155,9 @@ A store may save an action in another form, provided that it can reproduce the e
 
 A *key* is a public key of SLH-DSA-SHA2-128s, a stateless hash-based signature scheme of FIPS 205 [17]. A key is 32 bytes. An action contains the key itself, so a key has no other id, and a named view's file writes a key as 64 lowercase hexadecimal digits.
 
-A signature is an SLH-DSA-SHA2-128s signature, which is 7,856 bytes. An action is valid when its signature verifies under its key over the bytes before the signature. An agent signs with the deterministic variant of FIPS 205 and an empty context string, so a key has one signature over given bytes, and an action's id is determined by its key, its claim, its exit, and the actions that it lists.
+A signature is an SLH-DSA-SHA2-128s signature, which is 7,856 bytes. An action is valid when its signature verifies under its key over the bytes before the signature. An agent signs with the deterministic variant of FIPS 205 and an empty context string, so an agent that signs the same bytes again makes the same signature and the same action. The store cannot require that variant, because the verification of FIPS 205 accepts a signature whatever value randomized it [17]. The holder of a key can therefore make two valid actions that differ only in their signatures, and the two have different ids.
 
-The security of the scheme rests on its hash function alone, and the ids of claims and of actions rest on a hash function already. One scheme is fixed for every store, because the `key` field is the key, and every key therefore has one length.
+The security of the scheme rests on its hash function alone, and the ids of claims and of actions rest on a hash function already. One scheme is fixed for every store, because the `key` field is the key, and every key therefore has one length. An action names no scheme, so one rule decides in every program whether an action is valid, and no agent weighs the scheme of one key against the scheme of another.
 
 A signature establishes which key asserts an action and does not establish that the action is true, as in the calculus of Abadi and others, where "the key K says s" [10]. The core receives a key and a signing function. The private key stays with the caller.
 
@@ -175,7 +175,9 @@ The `from` field serves three purposes:
 
 A log whose actions list earlier actions is a Merkle-Clock: "New events are added as new root nodes", and the structure "corresponds in fact to a Grow-Only-Set" [15].
 
-An action that is listed gives no logical support to the action that lists it, and acceptance does not depend on the `from` field.
+An action that is listed gives no logical support to the action that lists it. Acceptance depends on the `from` field in one way: an agent can limit a trusted key to a past state of the log, as the section "Counting" states.
+
+A claim has no order, because a statement's truth is the same at every time. An action has an order, because an agent signs it when the store contains some actions and not others. The order is partial and no clock states it: one action is earlier than another only where the second lists the first, directly or through other actions.
 
 Where a sequence is required, actions take *log order*: an action with a longer chain of successors comes first, and ties are ordered by id. Every action comes after the actions that it lists in this order.
 
@@ -203,13 +205,19 @@ Two stores can each contain a `sign` of one key on one claim. The merged store k
 
 ## Views
 
-A *view* is a function of a set of actions, the keys K that an agent trusts, and the claims X that the agent sets aside. It determines which claims are accepted, contested, and in a contradiction.
+A *view* is a function of a set of actions, the keys K that an agent trusts with the limit on each, and the claims X that the agent sets aside. It determines which claims are accepted, contested, and in a contradiction.
 
 No view is privileged. Each agent controls its own trust, which Blaze, Feigenbaum, and Lacy call "local control of trust relationships" [11], and two agents can read one log differently.
 
 ### Counting
 
-A `sign` *counts* when its key is in K. An `accept` is a `sign` of exit 0 that counts, a `reject` is a `sign` of exit 1 that counts, and a `decline` is a `sign` of exit 77 that counts.
+A `sign` *counts* when its key is in K and the `sign` is within the key's limit, where the agent has set one. An `accept` is a `sign` of exit 0 that counts, a `reject` is a `sign` of exit 1 that counts, and a `decline` is a `sign` of exit 77 that counts.
+
+A *limit* on a trusted key is a set of actions that the agent names. A `sign` of the key is within the limit when it is one of the named actions or when a named action lists it, directly or through other actions. A named action that a set of actions lacks puts no `sign` within the limit there. A key with no limit counts in every `sign`.
+
+An agent limits a key that is no longer good: one whose private key was lost or copied, or whose holder the agent no longer believes. The store cannot tell the two cases apart, because an action states a key and nothing of who held it. The named actions are a past state of the log in which the agent still believes the key. Whoever has the private key cannot add a `sign` to that state, because each action's id depends on the ids that it lists, so the key's signs within the limit count as before and its other signs do not. The agent then trusts another key, and the holder of that key signs again what the limited key signed outside the limit. The log records no link between the two keys.
+
+A limit cannot tell an honest `sign` from a forged one where neither is within it. A `sign` that the key's holder made in another store before the loss, and that no named action lists, does not count until the agent names an action that lists it.
 
 ### Acceptance
 
@@ -227,8 +235,8 @@ A claim that is not accepted is unproved for the agent. It may be true or false.
 Statements, claims with a conclusion, and NOTs correspond to the facts, the definite clauses, and the goal clauses of propositional Horn logic. The word "goal" has two uses here: a NOT has the form of a goal clause, and an agent's goals are the claims that the agent wants accepted, which is the use of the word in logic programming. The graph of claims joined by premises and conclusions is called the *Horn graph*. T is the least fixpoint of the two rules, as the meaning of a logic program is "the minimal fixpoint of a transformation associated with the program" [2]. Four properties follow:
 
 - **Uniqueness.** T exists and is unique, because both rules are monotone and a monotone function on a complete lattice has a least fixpoint [3].
-- **Monotonicity.** With X fixed, T only grows as actions or trusted keys are added. With the other arguments fixed, T only shrinks as claims are added to X.
-- **Order independence.** T depends on the set of actions and on no order of arrival. Stores therefore merge without coordination: "the programs that have consistent, coordination-free distributed implementations are exactly the programs that can be expressed in monotonic logic" [12].
+- **Monotonicity.** With X and the limits fixed, T only grows as actions or trusted keys are added. With the other arguments fixed, T only shrinks as claims are added to X or as a key is given a limit, and T only grows as an action is added to a limit.
+- **Order independence.** T depends on the set of actions and on no order of arrival. A limit reads the `from` fields, which are part of the actions, so it adds no dependence on arrival. Stores therefore merge without coordination: "the programs that have consistent, coordination-free distributed implementations are exactly the programs that can be expressed in monotonic logic" [12].
 - **Soundness.** If every statement with an `accept` is true and every accepted claim with premises holds, every derived statement is true.
 
 Claims that form a cycle, such as {a} ⇒ b and {b} ⇒ a, state an equivalence. Because T is the least set, neither a nor b is accepted through the cycle alone.
@@ -353,16 +361,16 @@ An *agent* is a holder of a key: a person, a model's session, or a script. Each 
 
 | Choice | Value | Determines |
 |---|---|---|
-| *Trust* | A set of keys | Acceptance |
+| *Trust* | A set of keys, each with or without a limit | Acceptance |
 | *Set aside* | A set of claims | Acceptance |
 | *Goals* | The claims that the agent wants accepted | Work and display |
 | *Assigned machines* | The machines of the agent's own that the loop of work runs | Work |
 
 ### Named views
 
-A *named view* is a file that gives a name to one value of the four choices. It is in the store's folder, beside the store, where an interface finds it by its name. It refers to claims by id, to keys, and to programs by hash, so a copy of it applies to any store. A change to a named view overwrites the previous value. An agent that needs the history keeps the file under version control.
+A *named view* is a file that gives a name to one value of the four choices. It is in the store's folder, beside the store, where an interface finds it by its name. It refers to claims and actions by id, to keys, and to programs by hash, so a copy of it applies to any store. A change to a named view overwrites the previous value. An agent that needs the history keeps the file under version control.
 
-A named view's file has one line for each member of the four choices and one line for each machine of the agent's own: `trust <key>`, `aside <id>`, `goal <id>`, `assign <key>`, and `machine <key> <hash>`. A `trust` line names a trusted key. A `machine` line gives the key that a machine signs with and the hash of the machine's program, and an `assign` line assigns the machine of that key. An interface refuses an `assign` line whose key has no `machine` line in the file. A `trust` line may end in a *name*, a noun phrase after the key and one space, such as `trust <key> the forecaster`. A name is the reader's word for a key, as trust is the reader's choice, and no action records it. An interface shows the name in place of the key, and `view` takes no name, so a name changes nothing that is accepted.
+A named view's file has one line for each member of the four choices, one line for each action of a key's limit, and one line for each machine of the agent's own: `trust <key>`, `to <key> <id>`, `aside <id>`, `goal <id>`, `assign <key>`, and `machine <key> <hash>`. A `trust` line names a trusted key. A `to` line names one action of the limit on a key, and a key has as many `to` lines as its limit has actions. An interface refuses a `to` line whose key has no `trust` line in the file. A `machine` line gives the key that a machine signs with and the hash of the machine's program, and an `assign` line assigns the machine of that key. An interface refuses an `assign` line whose key has no `machine` line in the file. A `trust` line may end in a *name*, a noun phrase after the key and one space, such as `trust <key> the forecaster`. A name is the reader's word for a key, as trust is the reader's choice, and no action records it. An interface shows the name in place of the key, and `view` takes no name, so a name changes nothing that is accepted.
 
 The initial named view is `default`. An interface that makes a named view for a person starts it with the person's own key trusted. It assigns no machine: a view runs only the machines that its agent assigns.
 
@@ -532,7 +540,7 @@ A command opens the nearest store in its working directory or a parent of it, as
 
 | Term | Section |
 |---|---|
-| accept, count, decline, reject | Counting |
+| accept, count, decline, limit, reject | Counting |
 | accepted, derived | Acceptance |
 | action | Actions |
 | agent, assigned machines, goals, trust | Agents |
