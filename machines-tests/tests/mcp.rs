@@ -47,8 +47,8 @@ fn started(capabilities: &Value) -> [Value; 2] {
 
 fn trusting(id: u64, machine: &str) -> Value {
     json!({"jsonrpc": "2.0", "id": id, "method": "tools/call", "params": {
-        "name": "trust",
-        "arguments": {"trust": [machine]}
+        "name": "view_trust",
+        "arguments": {"key": [machine]}
     }})
 }
 
@@ -162,7 +162,7 @@ fn work_runs_an_assigned_machine_and_signs_its_exit_with_the_machines_key() {
         did(&["view", "assign", &signer]),
     ];
     let call: Value = serde_json::from_str(
-        r#"{"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "work", "arguments": {"q": ["px-1"]}}}"#,
+        r#"{"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "work", "arguments": {"query": ["px-1"]}}}"#,
     )
     .unwrap();
     let replies = served(
@@ -230,14 +230,14 @@ fn a_server_started_in_an_empty_folder_serves_the_store_and_the_key_once_they_ar
             .unwrap()
     };
     let refused = [
-        called(1, "query", json!({"q": "*"})),
-        called(2, "mutate", json!({"statement": "2 + 2 = 4"})),
+        called(1, "query", json!({"query": "*"})),
+        called(2, "claim", json!({"statement": "2 + 2 = 4"})),
     ];
     let waiting = std::fs::read_dir(&dir).unwrap().count();
     let set = [did(&["init"]), did(&["key", "me"])];
     let served = [
-        called(3, "query", json!({"q": "*"})),
-        called(4, "mutate", json!({"statement": "2 + 2 = 4"})),
+        called(3, "query", json!({"query": "*"})),
+        called(4, "claim", json!({"statement": "2 + 2 = 4"})),
     ];
     drop(to);
     let ended = child.wait_with_output().unwrap();
@@ -279,10 +279,10 @@ fn a_server_in_a_store_with_no_key_of_the_given_name_reads_and_refuses_to_write_
         [
             json!({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {
                 "name": "query",
-                "arguments": {"q": "*"}
+                "arguments": {"query": "*"}
             }}),
             json!({"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {
-                "name": "mutate",
+                "name": "claim",
                 "arguments": {"statement": "2 + 2 = 4"}
             }}),
         ]
@@ -314,15 +314,16 @@ fn a_server_in_a_store_with_no_key_of_the_given_name_reads_and_refuses_to_write_
             && replies[1]["result"]["isError"] == true
             && replies[1]["result"]["content"][0]["text"]
                 == json!(format!(
-                    "{}: No such file or directory (os error 2). Make the key with `praxis key \
-                     me`",
+                    "praxis: {}: No such file or directory (os error 2). Make the key with \
+                     `praxis key me`\n",
                     file.display()
                 ))
             && !home.join(".praxis/views").exists()
             && !file.exists(),
         "in a store with no private key of the name that --key gives, a tool that reads \
-         works, a tool that writes a claim answers with a refusal that names the key's file \
-         and the command that makes the key, and the server makes no key and no named view: \
+         works, the tool claim answers with the refusal of praxis claim, which names the \
+         key's file and the command that makes the key, and the server makes no key and no \
+         named view: \
          {made:?} {ran:?} {replies:?}"
     );
 }

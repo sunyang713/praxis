@@ -61,36 +61,6 @@ pub fn named(read: &View, name: &str) -> Result<String, String> {
         .ok_or_else(|| format!("no claim {name}"))
 }
 
-pub fn state(read: &View, id: &str) -> String {
-    let within = |set: &str| {
-        read.sets
-            .get(set)
-            .is_some_and(|members| members.contains(id))
-    };
-    std::iter::once(Some(
-        if within("accepted") {
-            "accepted"
-        } else {
-            "not accepted"
-        }
-        .to_owned(),
-    ))
-    .chain(without(read, id).into_iter().map(|(which, claims)| {
-        Some(format!(
-            "not accepted without {which} {}",
-            labels(read, &claims)
-        ))
-    }))
-    .chain([
-        read.aside.contains(id).then(|| "set aside".to_owned()),
-        within("contested").then(|| "contested".to_owned()),
-        within("contradiction").then(|| "in a contradiction".to_owned()),
-    ])
-    .flatten()
-    .collect::<Vec<_>>()
-    .join(", ")
-}
-
 pub fn without(read: &View, id: &str) -> Vec<(&'static str, BTreeSet<String>)> {
     let set = |name: &str| read.sets.get(name).cloned().unwrap_or_default();
     let accepted = set("accepted");
@@ -121,24 +91,6 @@ pub fn without(read: &View, id: &str) -> Vec<(&'static str, BTreeSet<String>)> {
     .collect()
 }
 
-pub fn counted(read: &View, machine: &str) -> String {
-    let contested = read.sets.get("contested").cloned().unwrap_or_default();
-    let by = |signed: &BTreeSet<(String, String)>| -> BTreeSet<String> {
-        signed
-            .iter()
-            .filter(|(_, of)| of == machine)
-            .map(|(claim, _)| claim.clone())
-            .collect()
-    };
-    let (accepts, rejects) = (by(&read.accept), by(&read.reject));
-    format!(
-        "{} and {}, {} of them on contested claims",
-        plural(accepts.len(), "accept"),
-        plural(rejects.len(), "reject"),
-        accepts.intersection(&contested).count() + rejects.intersection(&contested).count()
-    )
-}
-
 pub fn plural(count: usize, noun: &str) -> String {
     format!("{count} {noun}{}", if count == 1 { "" } else { "s" })
 }
@@ -167,13 +119,43 @@ pub fn first_line(statement: &[u8]) -> String {
 }
 
 pub fn listed(read: &View, id: &str) -> String {
-    read.claims.get(id).map_or_else(
-        || format!("key {id}"),
-        |entry| {
+    match read.claims.get(id) {
+        Some(entry) => {
+            let within = |set: &str| match read.sets.get(set) {
+                Some(members) => members.contains(id),
+                None => false,
+            };
             format!(
                 "{} [{}] {}",
                 label(read, id),
-                state(read, id),
+                [
+                    vec![
+                        match within("accepted") {
+                            true => "accepted",
+                            false => "not accepted",
+                        }
+                        .to_owned(),
+                    ],
+                    without(read, id)
+                        .into_iter()
+                        .map(|(which, claims)| {
+                            format!("not accepted without {which} {}", labels(read, &claims))
+                        })
+                        .collect(),
+                    [
+                        (read.aside.contains(id), "set aside"),
+                        (within("contested"), "contested"),
+                        (within("contradiction"), "in a contradiction"),
+                    ]
+                    .into_iter()
+                    .filter(|(holds, _)| *holds)
+                    .map(|(_, said)| said.to_owned())
+                    .collect(),
+                ]
+                .concat()
+                .into_iter()
+                .reduce(|states, next| format!("{states}, {next}"))
+                .unwrap(),
                 match (entry.premises.is_empty(), &entry.conclusion) {
                     (true, _) => first_line(&entry.statement),
                     (false, Some(conclusion)) => format!(
@@ -186,8 +168,9 @@ pub fn listed(read: &View, id: &str) -> String {
                     }
                 }
             )
-        },
-    )
+        }
+        None => format!("key {id}"),
+    }
 }
 
 pub(crate) fn trusting<R>(
@@ -753,93 +736,6 @@ fn consistent<R>(
             "`assign {key}` names a key with no `machine` line. Add the machine with `praxis \
              view machine <program>`, and assign the key that its `machine` line gives"
         )),
-    }
-}
-
-pub fn waits(read: &View, id: &str) -> Vec<String> {
-    let within = |set: &str, id: &str| {
-        read.sets
-            .get(set)
-            .is_some_and(|members| members.contains(id))
-    };
-    let this = label(read, id);
-    if within("accepted", id) || !read.claims.contains_key(id) {
-        Vec::new()
-    } else {
-        let aside: Vec<String> = read
-            .aside
-            .contains(id)
-            .then(|| format!("{this} is set aside in this named view"))
-            .into_iter()
-            .collect();
-        let signs: Vec<String> = read
-            .actions
-            .iter()
-            .filter_map(|action| match (&action.claim, &action.key, action.exit) {
-                (claim, key, exit) if claim == id => match (
-                    exit,
-                    read.counts.contains(&action.id),
-                    read.keys.contains(key),
-                ) {
-                    (Exit::NotProved, true, _) => {
-                        Some(format!("the key {} did not prove {this}", abbrev(key)))
-                    }
-                    (Exit::Declined, true, _) => Some(format!(
-                        "the key {} declined {this}: its machine does not check a claim of \
-                         this form",
-                        abbrev(key)
-                    )),
-                    (Exit::Proved, true, _) | (Exit::NotProved | Exit::Declined, false, _) => None,
-                    (Exit::Proved, false, true) => Some(format!(
-                        "the key {} signed exit 0 on {this} outside the limit that this named \
-                         view sets on the key",
-                        abbrev(key)
-                    )),
-                    (Exit::Proved, false, false) => Some(format!(
-                        "the key {} signed exit 0 on {this}, and this named view does not \
-                         trust the key",
-                        abbrev(key)
-                    )),
-                },
-                _ => None,
-            })
-            .collect();
-        let derived: Vec<String> = read
-            .conclusion
-            .iter()
-            .filter(|(_, concluded)| concluded == id)
-            .map(|(claim, _)| {
-                let missing: Vec<&String> = std::iter::once(claim)
-                    .chain(
-                        read.premise
-                            .iter()
-                            .filter(|(of, _)| of == claim)
-                            .map(|(_, premise)| premise),
-                    )
-                    .filter(|needed| !within("accepted", needed))
-                    .collect();
-                format!(
-                    "derived from {} once {} {} accepted",
-                    label(read, claim),
-                    labels(read, missing.iter().copied()),
-                    if missing.len() == 1 { "is" } else { "are" }
-                )
-            })
-            .collect();
-        let needed = if within("needed", id) {
-            Vec::new()
-        } else {
-            vec![format!(
-                "no goal needs {this}, so `praxis work` runs a machine on it only when a query \
-                 names it"
-            )]
-        };
-        aside
-            .into_iter()
-            .chain(signs)
-            .chain(derived)
-            .chain(needed)
-            .collect()
     }
 }
 

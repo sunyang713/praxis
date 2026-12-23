@@ -161,7 +161,7 @@ fn a_session_started_with_a_key_makes_the_first_named_view_with_that_key_trusted
     std::fs::write(
         &sent,
         "{\"jsonrpc\": \"2.0\", \"id\": 1, \"method\": \"tools/call\", \"params\": {\"name\": \
-         \"query\", \"arguments\": {\"q\": \"*\"}}}\n",
+         \"query\", \"arguments\": {\"query\": \"*\"}}}\n",
     )
     .unwrap();
     let called = |args: &[&str]| {

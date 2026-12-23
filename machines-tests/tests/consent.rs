@@ -2,7 +2,7 @@ use serde_json::{Value, json};
 use std::process::Command;
 
 #[test]
-fn the_question_of_the_tool_trust_says_that_the_change_removes_a_limit_on_a_key() {
+fn the_question_of_the_tool_view_trust_says_that_the_change_removes_a_limit_on_a_key() {
     let target = std::fs::canonicalize("../target").unwrap();
     let home = target.join("tmp").join("praxis-consent").join("home");
     std::fs::create_dir_all(&home).unwrap();
@@ -28,8 +28,8 @@ fn the_question_of_the_tool_trust_says_that_the_change_removes_a_limit_on_a_key(
             }}),
             json!({"jsonrpc": "2.0", "method": "notifications/initialized"}),
             json!({"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {
-                "name": "trust",
-                "arguments": {"trust": [key]}
+                "name": "view_trust",
+                "arguments": {"key": [key]}
             }}),
         ]
         .iter()
@@ -80,7 +80,8 @@ fn the_question_of_the_tool_trust_says_that_the_change_removes_a_limit_on_a_key(
             && accepted[1]["params"]["message"] == question
             && kept == limited
             && std::fs::read(&named).unwrap() == Vec::from(format!("trust {key}\n")),
-        "the named view limits a key, and the tool trust trusts a key with no limit, so the \
+        "the named view limits a key, and the tool view_trust without `to` trusts a key with \
+         no limit, so the \
          question that the server sends for the person, and the reply that names the command \
          where the client cannot ask, each say that the change removes the limit; a decline \
          keeps the limit and an accept removes it: {made:?} {unasked:?} {declined:?} \

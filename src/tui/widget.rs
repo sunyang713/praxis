@@ -677,7 +677,35 @@ pub(crate) fn detail(state: &State, member: &str) -> Vec<Detail> {
             (true, false) => Vec::new(),
             (false, _) => field(
                 "accepts and rejects".to_owned(),
-                vec![text(vec![Span::raw(crate::counted(view, member))])],
+                vec![text(vec![Span::raw({
+                    let contested = match view.sets.get("contested") {
+                        Some(claims) => claims.clone(),
+                        None => std::collections::BTreeSet::new(),
+                    };
+                    let by = |signed: &std::collections::BTreeSet<(String, String)>| {
+                        signed
+                            .iter()
+                            .filter(|(_, of)| [of.clone()].contains(&member.to_owned()))
+                            .map(|(claim, _)| claim.clone())
+                            .collect::<std::collections::BTreeSet<String>>()
+                    };
+                    let (accepts, rejects) = (by(&view.accept), by(&view.reject));
+                    format!(
+                        "{} accept{} and {} reject{}, {} of them on contested claims",
+                        accepts.len(),
+                        match accepts.len() {
+                            1 => "",
+                            _ => "s",
+                        },
+                        rejects.len(),
+                        match rejects.len() {
+                            1 => "",
+                            _ => "s",
+                        },
+                        accepts.intersection(&contested).count()
+                            + rejects.intersection(&contested).count()
+                    )
+                })])],
             ),
         }
     })

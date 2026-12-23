@@ -137,13 +137,22 @@ fn main() -> ExitCode {
                 &rest,
                 &start,
                 |stores, key| match std::env::current_exe() {
-                    Ok(praxis) => match std::fs::read(praxis) {
+                    Ok(praxis) => match std::fs::read(&praxis) {
                         Ok(program) => mcp::main(
                             &start,
                             &stores,
                             &key,
                             &program,
                             &disk,
+                            &|dir, args| match std::process::Command::new(&praxis)
+                                .args(args)
+                                .current_dir(dir)
+                                .stdin(std::process::Stdio::null())
+                                .output()
+                            {
+                                Ok(ran) => (ran.stdout, ran.stderr),
+                                Err(e) => (Vec::new(), Vec::from(format!("praxis: {e}\n"))),
+                            },
                             || ExitCode::SUCCESS,
                             refused,
                         ),

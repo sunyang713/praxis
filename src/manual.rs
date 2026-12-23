@@ -4,9 +4,11 @@ pub const COMMANDS: [(&str, &str, &str); 18] = [
         "[--store DIR]",
         "Makes a store, the folder .praxis/, in the directory that the command runs in, or in DIR \
          with --store, and prints the store's folder. Each command run in that directory or in a \
-         directory below it then opens that store. Every other command needs a store: where \
-         neither the directory that it runs in nor a directory above it has one, the command \
-         writes nothing, prints a line that says so and names praxis init, and exits 1.\n\n  \
+         directory below it then opens that store. Every other command but praxis mcp needs a \
+         store: where neither the directory that it runs in nor a directory above it has one, \
+         the command writes nothing, prints a line that says so and names praxis init, and \
+         exits 1. praxis mcp starts there, and each of its tools but init answers with that \
+         line.\n\n  \
          mkdir ~/trial && cd ~/trial && praxis init\n\n\
          In a directory that already has a store, praxis init changes nothing and says so.",
     ),
@@ -42,20 +44,35 @@ pub const COMMANDS: [(&str, &str, &str); 18] = [
         "[--store DIR] [--key NAME]",
         "Serves a store to a model's session over the Model Context Protocol, on standard input \
          and standard output. Claude Code or Codex starts this command for a session.\n\n\
-         The session has four tools. The tool query reads the store. The tool mutate writes a \
-         claim, or changes the goals or the assigned machines of a named view. The tool work \
-         runs the assigned machines on claims and signs each exit with the machine's key, as \
-         praxis work does. The tool trust asks the person whether to change what a named view \
-         trusts and sets aside. A claim that the session writes is signed with the private key \
-         that --key names, and the session refuses a write without it.\n\n\
+         The session has one tool for each of the commands init, key, claim, sign, query, \
+         context, diff, work, verify, view trust, view aside, view goal, view assign, and view \
+         machine, and no other tool. A tool has its command's name, and a command of view \
+         gives a tool whose name joins the two words with an underscore, as in view_trust. A \
+         tool's description is the description of its command here.\n\n\
+         A tool's arguments are its command's arguments and options under the same names, \
+         without the dashes and the brackets, and with the same meaning. An option that takes \
+         a value, such as --view NAME, is a string under the option's name, view. An option or \
+         an argument that the command takes more than once, such as --premise, --to, <key>..., \
+         <claim>..., and the queries of work, is a list of strings. --remove and --public are \
+         true or false. The exit of sign is the string exit, and the two actions of diff are \
+         first_action and second_action. A tool reads the DIR of its --store from the \
+         directory that praxis mcp started in. A tool's answer is what its command prints on \
+         standard output, and a command's refusal is the tool's error, with the line that the \
+         command prints on standard error. A tool reads no standard input.\n\n\
+         A tool takes no key. Each write of the session is signed with the private key that \
+         --key names when praxis mcp starts, and without it a tool that writes to the log \
+         answers with a refusal. The tools view_trust and view_aside ask the person through \
+         the client before they change what a named view trusts and sets aside, and change it \
+         only when the person accepts. Where the client cannot ask, they change nothing and \
+         answer with the command for the person to run.\n\n\
          The command starts in any directory and keeps nothing from its start but its \
          arguments. At each call of a tool it looks for the store, and reads the private key \
-         then. Where it finds no store, the tool answers with the line that names praxis init, \
-         and the command keeps running. Where the store's folder has no private key of the \
-         name NAME, a tool that reads works, and a tool that writes a claim answers with a \
-         line that names the key's file and praxis key NAME. At a call that finds the store \
-         and the private key, where the named view default has no file, the command makes \
-         that file with the key of NAME trusted.",
+         then. Where it finds no store, each tool but init answers with the line that names \
+         praxis init, and the command keeps running. Where the store's folder has no private \
+         key of the name NAME, a tool that reads works, and a tool that writes to the log \
+         answers with a line that names the key's file and praxis key NAME. At a call that \
+         finds the store and the private key, where the named view default has no file, the \
+         command makes that file with the key of NAME trusted.",
     ),
     (
         "wui",
@@ -134,7 +151,10 @@ pub const COMMANDS: [(&str, &str, &str); 18] = [
          with -.\n\n\
          With no statement and no premise, praxis claim reads the statement from standard input, \
          so a statement may contain any bytes:\n\n  \
-         praxis claim --key me < statement.txt",
+         praxis claim --key me < statement.txt\n\n\
+         The tool claim of praxis mcp takes no key and reads no standard input: the private \
+         key that praxis mcp --key named signs the claim, and the statement is the tool's \
+         argument.",
     ),
     (
         "context",
@@ -164,7 +184,9 @@ pub const COMMANDS: [(&str, &str, &str); 18] = [
          exit 0 that counts is an accept, one of exit 1 a reject, and one of exit 77 a decline, \
          which accepts nothing, rejects nothing, and contests nothing. Without --key the \
          command writes nothing and exits 1. praxis work runs a machine and signs its exit \
-         with the machine's own key.",
+         with the machine's own key.\n\n\
+         The tool sign of praxis mcp takes no key: the private key that praxis mcp --key \
+         named signs the action.",
     ),
     (
         "query",
@@ -221,6 +243,8 @@ pub const COMMANDS: [(&str, &str, &str); 18] = [
          the store with the first sign of a run's exit, and stays out of the store when no run \
          records an exit. Git's hook writes a commit so, with no key of its own.\n\n  \
          praxis work - < statement.txt\n\n\
+         The tool work of praxis mcp reads no standard input, so it refuses the argument -, \
+         and its answer has each run's trace under the run's line.\n\n\
          Add a machine with praxis view machine, assign it with praxis view assign, and set \
          the goals with praxis view goal. The \
          machines that Praxis installs are files in libexec/praxis/ beside the bin/ folder of \
@@ -294,7 +318,11 @@ pub const COMMANDS: [(&str, &str, &str); 18] = [
          where you set one: a sign of exit 0 that counts is an \
          accept, one of exit 1 a reject, and one of exit 77 a decline. No action records a \
          named view, so another agent that reads the same store can trust other keys and read \
-         the store otherwise.",
+         the store otherwise.\n\n\
+         The tool view_trust of praxis mcp asks you through the client before it changes the \
+         named view: the question names each key, and says when the change removes the limit \
+         of a key. Where the client cannot ask, the tool changes nothing and answers with \
+         this command for you to run.",
     ),
     (
         "view aside",
@@ -306,7 +334,10 @@ pub const COMMANDS: [(&str, &str, &str); 18] = [
          neither is a statement whose every derivation depends on it. A correction is a new \
          claim and the setting aside of the old one. To read what setting a claim aside costs \
          before you do it, set the claim aside in a second named view and run praxis diff --with \
-         that named view.",
+         that named view.\n\n\
+         The tool view_aside of praxis mcp asks you through the client before it changes the \
+         named view. Where the client cannot ask, the tool changes nothing and answers with \
+         this command for you to run.",
     ),
     (
         "view goal",
@@ -370,7 +401,8 @@ pub const OPTIONS: [(&str, &str); 4] = [
         "The store is DIR/.praxis/, which praxis init --store DIR makes. Without this \
          option the store is the nearest .praxis/ in or above the directory that the command runs \
          in. Where the command finds no store, it writes nothing, prints a line that says so \
-         and names praxis init, and exits 1. A command refuses a store whose tables \
+         and names praxis init, and exits 1; praxis mcp starts there, and each of its tools \
+         but init answers with that line. A command refuses a store whose tables \
          differ from those that this version of Praxis makes, such as a store made by an earlier \
          version: move that store's folder aside, and praxis init makes a new store there.",
     ),
@@ -388,7 +420,9 @@ pub const OPTIONS: [(&str, &str); 4] = [
          of the store's folder, which praxis key NAME makes. No key is the default: a command \
          that writes to the log without this option writes nothing and exits 1. The commands \
          claim and sign write to the log, and tui and mcp take the option for the writes of \
-         their sessions. Every other command signs no action, refuses the option, and exits 1.",
+         their sessions. Every other command signs no action, refuses the option, and exits 1. \
+         A tool of praxis mcp takes no key: each write of a session is signed with the \
+         private key that praxis mcp --key named when it started.",
     ),
     (
         "--port PORT",
