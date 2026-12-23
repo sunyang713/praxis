@@ -4,29 +4,26 @@
 
 ```mermaid
 flowchart LR
-  accTitle: A session, the MCP server, the store, and the shell
+  accTitle: A session, the MCP server, the store, and the machines
   you(("you"))
   session(("a model's session"))
-  server[/"praxis mcp: the tools query, mutate, work, and trust"/]
-  shell[/"the session's shell: praxis work"/]
+  server[/"praxis mcp: one tool for each command"/]
   store[("the store: .praxis")]
   named[/"your named views: .praxis/views/"/]
   machines[["the assigned machines"]]
   you -->|asks| session
   session -->|calls| server
-  server -->|reads, and writes claims signed with your key| store
-  server -->|mutate changes the goals and the assigned machines of| named
+  server -->|query, context, diff, and verify read| store
+  server -->|claim and sign write actions signed with your key into| store
+  server -->|view_goal, view_assign, and view_machine change| named
   server -->|work runs| machines
-  server -->|trust asks| you
-  server -->|trust changes, when you agree| named
-  session -->|runs| shell
-  shell -->|praxis work runs| machines
-  shell -->|praxis work signs each exit into| store
+  server -->|work signs each exit into| store
+  server -->|view_trust and view_aside ask| you
+  server -->|view_trust and view_aside change, when you agree| named
   you -->|states your own judgement of a claim to| session
-  shell -->|praxis sign signs your stated judgement into| store
 ```
 
-The diagram shows which agents read and write the store, and through which programs, drawn by hand. You ask a session; the session reads and writes through the server's tools `query` and `mutate`, changes what a named view trusts and sets aside only through the tool `trust`, which asks you first, and runs machines through the tool `work` or with `praxis work` in its shell; and when you state your own judgement of a claim, the session, which acts for you, signs it with your key by `praxis sign --key me <claim> 0` or `praxis sign --key me <claim> 1` in its shell. The circles are agents, the cylinder is the store, the double-sided box shows the machines, each parallelogram is a program, a folder, or a file outside the graph, named in its label, and each labeled arrow names what one part does to another.
+The diagram shows which agents read and write the store, and through which programs, drawn by hand. You ask a session; the session reads and writes through the server's tools, each the tool of a command of `praxis` under the command's name; it changes what a named view trusts and sets aside only through the tools `view_trust` and `view_aside`, which ask you first, and runs machines through the tool `work`; and when you state your own judgement of a claim, the session, which acts for you, signs it with your key through the tool `sign`, with the exit `0` or `1`. The circles are agents, the cylinder is the store, the double-sided box shows the machines, each parallelogram is a program, a folder, or a file outside the graph, named in its label, and each labeled arrow names what one part does to another.
 
 ## The skills
 
@@ -35,7 +32,7 @@ Praxis's five skills are in this repository's [`skills/`](../skills) folder. Eac
 - `praxis-write`, when the session learns or decides something worth keeping, or when you correct a claim: the session writes the claim and the premises that imply the claim, makes the claim a goal, and pairs each new claim with the claims in the store, by SPEC's loop of claiming. For a correction, it writes the new claim and asks you to set the earlier claim aside.
 - `praxis-ingest`, when you hand the session a document: the session writes the document's bytes as one claim, checks each proposition that the document states against the document both ways, pairs each proposition with the store's claims, searches for claims that cannot all be true, and reads under a what-if where the document contradicts itself or the store.
 - `praxis-read`, when you ask what is accepted and why, what is contested, or what is in a contradiction: the session answers from the store.
-- `praxis-work`, when a session starts or when goals have work left: the session makes the store and your key where they are absent, adds the starter machines to your named view, asks you to trust the machines' keys, assigns the machines, and runs `praxis work`.
+- `praxis-work`, when a session starts or when goals have work left: the session makes the store and your key where they are absent, adds the starter machines to your named view, asks you to trust the machines' keys, assigns the machines, and runs the loop of work with the tool `work`.
 - `praxis-what-if`, when you ask what would be derived from a claim: the session reads the claim as accepted in the named view `what-if` and leaves your own named view as it is.
 
 A client reads skills from a folder in your home directory: Claude Code reads `~/.claude/skills/`, and Codex reads `~/.agents/skills/`. To put the five skills there, run [`skills`](https://github.com/vercel-labs/skills), an installer of agent skills that needs Node.js 22.20 or later:
@@ -73,22 +70,22 @@ claude mcp add praxis -- praxis mcp --key me
 codex mcp add praxis -- praxis mcp --key me
 ```
 
-`--key` names the private key that signs the session's claims, here the key that `praxis key me` made in the store's folder. Praxis has no default key, and a server started without `--key` writes no claim. The server starts in any folder: at each call of a tool it looks for the store and reads the key. Where no store is found, the tool answers with a line that names `praxis init`, and where the store has no key of that name, a tool that writes a claim answers with a line that names `praxis key`.
+`--key` names the private key that signs the session's claims, here the key that `praxis key me` made in the store's folder. Praxis has no default key, and a server started without `--key` writes no claim. The server starts in any folder: at each call of a tool it looks for the store and reads the key. Where no store is found, each tool but `init` answers with a line that names `praxis init`, and where the store has no key of that name, a tool that writes to the log answers with a line that names `praxis key`.
 
-The server has four tools.
+The server has one tool for each of the commands `init`, `key`, `claim`, `sign`, `query`, `context`, `diff`, `work`, `verify`, `view trust`, `view aside`, `view goal`, `view assign`, and `view machine`, and no other tool. The two interfaces are the same: what you do with a command and its manual text, a session does with the tool of the same name, arguments, and description.
 
-- `query` reads the store with a query in SPEC's grammar.
-- `mutate` does one thing in each call: it writes one claim, or adds claims to a named view's goals and drops claims from them, or adds machines to a named view's assigned machines.
-- `work` runs the assigned machines of a named view on claims and signs each exit with the machine's own key, as `praxis work` does: on the claims that the queries of `q` select, or on the claims that the goals need. It states no judgement of yours: `praxis sign --key me` in a shell signs your judgement of a claim.
-- `trust` asks you whether to change the keys that a named view trusts, or the claims that it sets aside, in a dialog that your client shows or that a hook you set up answers. It changes the named view only when you accept; a client that cannot ask you gets back the `praxis view trust` or `praxis view aside` command for you to run.
+- A tool has its command's name, and a command of `praxis view` gives a tool whose name joins the two words with an underscore, as in `view_trust`.
+- A tool's description is the description of its command, which `praxis help <command>` prints. The two are one text in the program's source.
+- A tool's arguments are the command's arguments and options under the same names: an option that takes a value is a string, such as `view`; an option or an argument that the command takes more than once is a list of strings, such as `premise`, `to`, `key`, `claim`, and the `query` of `work`; and `remove` and `public` are true or false. The exit of `sign` is the string `exit`, and the two actions of `diff` are `first_action` and `second_action`.
+- A tool's answer is what the command prints on standard output, and a command's refusal is the tool's error, with the line that the command prints on standard error. The answer of `work` has each run's trace under the run's line.
+- A tool takes no key and reads no standard input. The private key that `--key` named signs each write of the session, so the tool `sign` signs your judgement of a claim with your key, and a session signs only the judgement that you state.
+- The tools `view_trust` and `view_aside` ask you whether to change the keys that a named view trusts, or the claims that it sets aside, in a dialog that your client shows or that a hook you set up answers. They change the named view only when you accept; a client that cannot ask you gets back the `praxis view trust` or `praxis view aside` command for you to run.
 
-The command line does the rest, such as `praxis view machine`, which adds a machine to a named view and makes the machine's key. A `sign` that `work` writes counts in a named view only when the named view trusts the machine's key. A goal and the assigned machines decide what is worked on and by which machines, and leave what is accepted unchanged; what is accepted in a named view changes only when you accept the dialog of `trust`, as SPEC's [Authority over a named view](../SPEC.md#authority-over-a-named-view) states.
+A session needs a shell only for what no tool does, such as `praxis wui`, the web interface, `praxis tui`, and a command that signs with a key other than the session's. A `sign` that `work` writes counts in a named view only when the named view trusts the machine's key. A goal and the assigned machines decide what is worked on and by which machines, and leave what is accepted unchanged; what is accepted in a named view changes only when you accept the dialog of `view_trust` or `view_aside`, or when the session signs with your key, as SPEC's [Authority over a named view](../SPEC.md#authority-over-a-named-view) states.
 
-To let a session call the four tools with no permission prompt from Claude Code, add an allow rule to your Claude Code settings: `mcp__plugin_praxis_store__*` for the plugin's server, which Claude Code lists as `plugin:praxis:store`, or `mcp__praxis__*` for a server that you added with `claude mcp add`. [Claude Code's permissions](https://code.claude.com/docs/en/permissions) state the rule's form, and [Claude Code's page on MCP](https://code.claude.com/docs/en/mcp) lists the names of a plugin's tools. The tool `trust` still asks you before it changes a named view.
+To let a session call the tools with no permission prompt from Claude Code, add an allow rule to your Claude Code settings: `mcp__plugin_praxis_store__*` for the plugin's server, which Claude Code lists as `plugin:praxis:store`, or `mcp__praxis__*` for a server that you added with `claude mcp add`. [Claude Code's permissions](https://code.claude.com/docs/en/permissions) state the rule's form, and [Claude Code's page on MCP](https://code.claude.com/docs/en/mcp) lists the names of a plugin's tools. The tools `view_trust` and `view_aside` still ask you before they change a named view.
 
-`mutate`'s reply to a write lists each claim that the write created or named, with the claim's state, and under each claim that is not accepted, what the claim still needs: the `sign` actions that the claim has, whether the named view sets the claim aside, the claims whose acceptance would derive it, and whether a goal needs it.
-
-At a session's start, the server also sends instructions of three paragraphs, which Claude Code and Codex pass to the model. The paragraphs state what Praxis is, that a session writes claims signed with the key that `--key` named, and what the four tools do.
+At a session's start, the server also sends instructions of three paragraphs, which Claude Code and Codex pass to the model. The paragraphs state what Praxis is, that a session writes claims signed with the key that `--key` named, and that the server has one tool for each command.
 
 ## What a session does
 
@@ -96,8 +93,8 @@ SPEC says "Writing a claim accepts it only for an agent that trusts the writer's
 
 - It writes your own claim, in your words, and the premises that imply the claim, and makes the claim a goal of your named view.
 - It signs with your key, the key named `me`, because the session acts for you, so a claim that it writes is accepted in your named view, which trusts that key.
-- With the skill `praxis-work`, it adds the starter machines with `praxis view machine`, asks you through the tool `trust` to trust the machines' keys, assigns the machines, and runs `praxis work` in the session's shell, which keeps the machines' traces in a file.
-- It names each statement that only you can judge, asks for your judgement, and signs the judgement that you state with `praxis sign --key me <claim> 0` or `praxis sign --key me <claim> 1`. A machine that asks a model differs: it is a machine with a key of its own, and it never signs with yours.
-- It reports to you in plain sentences: each claim by its number and its own words, such as px-6, "Deploys to production run only on weekdays", and each machine by its name. It keeps the machines' traces in `/tmp/praxis-traces` and states a machine's reasons in a sentence of its own.
+- With the skill `praxis-work`, it adds the starter machines with the tool `view_machine`, asks you through the tool `view_trust` to trust the machines' keys, assigns the machines with the tool `view_assign`, and runs the loop of work with the tool `work`, whose answer has the machines' traces.
+- It names each statement that only you can judge, asks for your judgement, and signs the judgement that you state with the tool `sign`, with the exit `0` or `1`. A machine that asks a model differs: it is a machine with a key of its own, and it never signs with yours.
+- It reports to you in plain sentences: each claim by its number and its own words, such as px-6, "Deploys to production run only on weekdays", and each machine by its name. It reads a machine's trace in the answer of the tool `work` and states the machine's reasons in a sentence of its own.
 
 For a reader who does not trust your key, a claim that the session writes is accepted only when a key that the reader trusts signs exit 0 on it, or when the claim is derived from accepted claims. In your own named view, a machine that does not prove such a claim signs exit 1 on it, and the claim is then contested. [Doing the work](07-working.md) covers `praxis work`, and [Machines](05-machines.md#trusting-a-machine) covers trust.

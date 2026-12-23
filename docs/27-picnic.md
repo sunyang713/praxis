@@ -28,7 +28,7 @@ No view reads the picnic's statements, so the store opens on [the hood](23-web-i
 - A query in the search box, such as `contradiction` or `accepted`, lists the statements in that state at the position of the timeline, and the timeline marks each position at which the answer is not empty.
 - The pane says why the claim in focus is accepted or is not. The goal px-16 follows from the pavilion, its tables, and cold food, each a click away. px-2 is set aside though Thursday's forecast signed exit 0 on it, and it could not be true together with Friday's rain.
 
-The address holds the claims set aside and the goals in the same form as the trust: `aside` sets claims aside and `restore` restores them, the words of `praxis view aside` and of the MCP server's tool `trust`, and `goal` adds goals and `ungoal` removes them, as `praxis view goal` and `praxis view goal --remove` do. The named view's file is never written. The site has the same application, the picnic's log, and its view's file, so each row of the table above is read from the published store as from a served one.
+The address holds the claims set aside and the goals in the same form as the trust: `aside` sets claims aside and `restore` restores them, as `praxis view aside`, `praxis view aside --remove`, and the MCP server's tool `view_aside` do, and `goal` adds goals and `ungoal` removes them, as `praxis view goal` and `praxis view goal --remove` do. The named view's file is never written. The site has the same application, the picnic's log, and its view's file, so each row of the table above is read from the published store as from a served one.
 
 ## The tests
 

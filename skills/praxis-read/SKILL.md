@@ -7,7 +7,7 @@ description: Read what a Praxis store contains before answering or writing: what
 
 A store contains claims, and the person reads them in a view: the store read with the person's choices, which are the keys that the person trusts and the claims that the person sets aside. A named view is a file that names one such set of choices, with the person's goals and assigned machines. A claim is accepted in a named view when a key that the named view trusts signed exit 0 on the claim, or when the claim is the conclusion of an accepted claim whose premises are all accepted, and the named view does not set the claim aside. A key is a person's, which signs the person's judgement of a claim, or a machine's, which signs the exit of a run of the machine's program. Not accepted means that no trusted key has signed exit 0 on the claim and that the claim is not derived; not accepted never means false. In each answer from the store, name the claim, how the claim reads, and why.
 
-The MCP server's tool `query` reads the store. `query {q}` takes a query, and `query {id}` takes one claim, by px-N or id, and returns the claim in full: how it reads, what it waits for, its statement, its premises and conclusion, the claims that name it, its provenance, and its history.
+The Praxis MCP server has one tool for each command of `praxis`, with the command's name, arguments, and description. The tool `query` reads the store: `query {query}` takes a query and answers with one line for each claim or key that the query selects, a claim as its number, how it reads, and its statement. The tool `context {claim}` answers with a claim's statements in full, and the tool `diff` answers with each claim that a second view makes worse.
 
 | To find | Query |
 |---|---|
@@ -27,11 +27,11 @@ The MCP server's tool `query` reads the store. `query {q}` takes a query, and `q
 
 ## Why a claim is accepted
 
-Trace a claim down: `query {id}` shows the claims that imply the claim, and each of those names its premises. Trace each premise in turn until each branch ends at a claim on which a trusted key signed exit 0, a machine's key or a person's. Report that path to the person with the signer at each end, such as "px-12 is accepted because px-9 and px-10 imply it, and `entails` proved that they do; the person's key signed px-9 as true, and the commit's machine proved px-10."
+Trace a claim down: `query {query: "(image (converse conclusion) \"px-N\")"}` lists the claims that imply the claim, `query {query: "(image premise \"px-M\")"}` lists the premises of each of those, and `query {query: "(image accept \"px-N\")"}` lists the trusted keys that signed exit 0 on a claim. Trace each premise in turn until each branch ends at a claim on which a trusted key signed exit 0, a machine's key or a person's. Report that path to the person with the signer at each end, such as "px-12 is accepted because px-9 and px-10 imply it, and `entails` proved that they do; the person's key signed px-9 as true, and the commit's machine proved px-10."
 
 ## A what-if
 
-The named view `what-if` trusts the what-if key, a key kept for a what-if, and reads each claim on which the what-if key signed exit 0 as accepted. `query {q, view: "what-if"}` reads in that named view, and in a shell, `praxis diff --with what-if` prints each claim that the what-if makes worse, with its cause. Tell the person that a claim accepted only in the named view `what-if` is accepted under the what-if and not accepted in the person's own named view.
+The named view `what-if` trusts the what-if key, a key kept for a what-if, and reads each claim on which the what-if key signed exit 0 as accepted. `query {query, view: "what-if"}` reads in that named view, and the tool `diff {with: "what-if"}` answers with each claim that the what-if makes worse, with its cause. Tell the person that a claim accepted only in the named view `what-if` is accepted under the what-if and not accepted in the person's own named view.
 
 ## Answering
 

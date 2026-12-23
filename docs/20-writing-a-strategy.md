@@ -5,7 +5,7 @@ A strategy is a program that decides which claims to write, in the loop of claim
 | Form | Reads with | Writes with | Examples |
 |---|---|---|---|
 | A program | `praxis query` | `praxis claim` | `level` |
-| A skill | The MCP server's `query`, or `praxis query` | The MCP server's `mutate`, or `praxis claim` | `praxis-write`, `praxis-ingest` |
+| A skill | The MCP server's tool `query`, or `praxis query` | The MCP server's tool `claim`, or `praxis claim` | `praxis-write`, `praxis-ingest` |
 
 ## A strategy as a program
 
@@ -21,7 +21,7 @@ ids=$($PREFIX/libexec/praxis/level --key search 2) && if [ -n "$ids" ]; then pra
 
 ## What a skill contains
 
-A skill is a folder with one file, `SKILL.md`. The file opens with two fields between `---` lines, `name` and `description`. A session loads the skill when the session's task fits the description. The body lists the steps, each a command of [the command line](21-command-line.md) or a call of the MCP server's `query` or `mutate`. A skill that pairs a person's decision with the store's claims has four steps:
+A skill is a folder with one file, `SKILL.md`. The file opens with two fields between `---` lines, `name` and `description`. A session loads the skill when the session's task fits the description. The body lists the steps, each a command of [the command line](21-command-line.md) or a call of the MCP server's tool of that command's name. A skill that pairs a person's decision with the store's claims has four steps:
 
 ```markdown
 ---
@@ -46,7 +46,7 @@ A session that uses a skill may do five things:
 - write claims;
 - change the goals and the assigned machines of its named view;
 - run machines on claims, with the tool `work` or with `praxis work`;
-- ask the person, through the tool `trust`, to change what a named view trusts or sets aside;
+- ask the person, through the tools `view_trust` and `view_aside`, to change what a named view trusts or sets aside;
 - keep a key of its own for claims that are to be accepted only on a proof, as [the search](16-search.md#the-searchs-key) does, or for `sign` actions that count only in some named views, as [a what-if](17-what-if.md) does.
 
 The session never accepts a claim, never reports a claim as accepted where no view shows it accepted, never edits a store's files or a named view's file, and never signs with the person's key a `sign` that is to count only in those named views.

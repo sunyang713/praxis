@@ -13,7 +13,7 @@ The `praxis` command writes claims to a store's log, runs machines and signs the
 | `praxis view machine` | Nothing | The named view's file, the program's bytes in `.praxis/machines/`, and the machine's private key in `.praxis/keys/`, in the store's folder |
 | `praxis context`, `praxis query`, `praxis diff`, `praxis verify`, `praxis wui` | Nothing | Nothing |
 | `praxis tui` | What its keys write | The named view's file |
-| `praxis mcp` | A `sign` of exit 0 on each claim that a model's session writes, and the `sign` actions of its tool `work` | The named view's file: its goals and assigned machines, and its trust and claims set aside when you agree |
+| `praxis mcp` | A `sign` of exit 0 on each claim that a model's session writes, the `sign` actions of its tools `sign` and `work`, a store that its tool `init` makes, and a private key that its tool `key` makes | The named view's file: its goals, assigned machines, and machines, and its trust and claims set aside when you agree |
 | `level` | A `sign` of exit 0 on each claim that it writes, through `praxis claim` | Nothing |
 | `sudoku` | A `sign` of exit 0 on each claim that it writes, through the core's functions | Nothing |
 
@@ -146,7 +146,7 @@ The relations are `premise`, `conclusion`, `accept`, `reject`, and `decline`. [Q
 
 `praxis verify` checks the whole store by the rules by which the store takes in an action, from the log's first action to its last. Of each claim, it checks that the id is the SHA-256 of the claim's encoding, and that each premise and the conclusion are statements that the store had when the claim entered. Of each action, it checks that the id is the SHA-256 of the action's encoding, that the store had the claim that the action names and the log had each action that its `from` lists, and that the signature verifies under the key. The rule of one `sign` for each key and claim governs a write to one store, and `praxis verify` does not apply it: [a merged store](../SPEC.md#merging) keeps two signs of one key on one claim, so a store that contains two follows the rules. When every claim and action follows the rules, the command prints one line, such as `checked 3 claims and 4 actions: each claim's id, and each action's id, signature, and from`, and exits 0. Otherwise it exits 1 and prints on standard error the first claim or action that breaks a rule, by its id, with the rule. `praxis verify` takes no `--key`, signs nothing, and writes nothing to the store. Praxis checks a signature when an action enters a store, and a command that reads the store checks no signature, so `praxis verify` is the command to run on a store that another program may have changed.
 
-The MCP server's tools take the same named views: the tools `query`, `work`, and `trust` each take a parameter `view`, the name of a named view, and a session reads in the named view `default` until a call names another. [Claude Code and Codex](10-agents.md) describes the tools.
+The MCP server has one tool for each command of this page other than `praxis tui`, `praxis mcp`, `praxis wui`, and `praxis help`, under the command's name, arguments, and description. Its tools take the same named views: each tool of a command that takes `--view NAME` takes an argument `view`, the name of a named view, and a call that names none reads in the named view `default`. [Claude Code and Codex](10-agents.md) describes the tools.
 
 ## The strategy program
 
