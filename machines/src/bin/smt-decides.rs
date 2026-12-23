@@ -109,7 +109,7 @@ fn main() -> ExitCode {
     {
         Ok(context) => praxis_machines::context(
             &context,
-            |_| (77, PROVES.to_owned()),
+            |_| (1, PROVES.to_owned()),
             |premises, conclusion| match decided(
                 premises,
                 match conclusion {
@@ -118,12 +118,12 @@ fn main() -> ExitCode {
                 },
             ) {
                 Ok(ended) => ended,
-                Err(Ended::Refused(why)) => (77, why),
-                Err(Ended::Failed(why)) => (2, format!("smt-decides: {why}")),
+                Err(Ended::Refused(why)) => (1, why),
+                Err(Ended::Failed(why)) => (1, format!("smt-decides: {why}")),
             },
-            || (77, PROVES.to_owned()),
+            || (1, PROVES.to_owned()),
         ),
-        Err(e) => (2, format!("smt-decides: {e}")),
+        Err(e) => (1, format!("smt-decides: {e}")),
     };
     eprintln!("{trace}");
     ExitCode::from(code)

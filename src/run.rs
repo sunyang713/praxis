@@ -1,6 +1,6 @@
 use crate::choices::{Assigned, Disk, Trusted, abbrev, by, label, read, told};
 use crate::work::End;
-use praxis_core::{Store, Term, View, coded, context, exit, last, query, sign};
+use praxis_core::{Store, Term, View, context, exit, last, query, sign};
 use std::collections::BTreeSet;
 use std::fs::File;
 use std::ops::ControlFlow;
@@ -124,9 +124,8 @@ pub(crate) fn worked<R>(
                                                                         held,
                                                                     ) {
                                                                         Ok(ran) => match match ran.end {
-                                                                            End::Exit(code) => {
-                                                                                coded(code, |byte| vec![byte], Vec::new)
-                                                                            }
+                                                                            End::Exit(0) => vec![0x00],
+                                                                            End::Exit(_) => vec![0x01],
                                                                             End::Signal(_) | End::Timeout => Vec::new(),
                                                                         }
                                                                         .as_slice()
@@ -135,12 +134,7 @@ pub(crate) fn worked<R>(
                                                                                 sign(store, &claim, *byte, by)
                                                                             }) {
                                                                                 Ok(_) => {
-                                                                                    let said = exit(
-                                                                                        *byte,
-                                                                                        || "proved",
-                                                                                        || "not proved",
-                                                                                        || "declined, exit 77: the machine does not check a claim of this form",
-                                                                                    );
+                                                                                    let said = exit(*byte, || "proved", || "not proved");
                                                                                     Ok((
                                                                                         match (
                                                                                             viewed.keys.contains(&key),

@@ -36,7 +36,7 @@ fn held(folder: &str, commit: &[u8]) -> std::io::Result<Result<String, String>> 
 }
 
 fn main() -> ExitCode {
-    let failed = |why: String| (2, format!("git-entails: {why}"));
+    let failed = |why: String| (1, format!("git-entails: {why}"));
     let (code, trace) = match std::io::stdin()
         .lock()
         .bytes()
@@ -44,7 +44,7 @@ fn main() -> ExitCode {
     {
         Ok(context) => praxis_machines::context(
             &context,
-            |_| (77, PROVES.to_owned()),
+            |_| (1, PROVES.to_owned()),
             |premises, conclusion| match premises
                 .iter()
                 .filter_map(|premise| {
@@ -152,7 +152,7 @@ fn main() -> ExitCode {
                                                                 )
                                                             } else {
                                                                 Ok((
-                                                                    2,
+                                                                    1,
                                                                     format!(
                                                                         "{}git archive {id}: {}; tar: {unpacked}",
                                                                         String::from_utf8_lossy(&archived.stderr),
@@ -179,10 +179,7 @@ fn main() -> ExitCode {
                                 }
                             }
                             None => (
-                                match looked.as_slice() {
-                                    [] => 77,
-                                    [_, ..] => 2,
-                                },
+                                1,
                                 looked
                                     .iter()
                                     .filter_map(|(_, held)| match held {
@@ -197,9 +194,9 @@ fn main() -> ExitCode {
                         Err(e) => failed(e.to_string()),
                     }
                 }
-                _ => (77, PROVES.to_owned()),
+                _ => (1, PROVES.to_owned()),
             },
-            || (77, PROVES.to_owned()),
+            || (1, PROVES.to_owned()),
         ),
         Err(e) => failed(e.to_string()),
     };

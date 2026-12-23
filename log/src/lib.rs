@@ -164,4 +164,4 @@ pub fn read(stream: &[u8]) -> Result<Log> {
 
 mod exit;
 
-pub use exit::{coded, exit};
+pub use exit::exit;

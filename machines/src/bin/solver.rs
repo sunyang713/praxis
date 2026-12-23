@@ -10,7 +10,7 @@ struct Translation {
 }
 
 fn main() -> ExitCode {
-    let failed = |why: String| (2, format!("solver: {why}"));
+    let failed = |why: String| (1, format!("solver: {why}"));
     let (code, trace) = match std::io::stdin()
         .lock()
         .bytes()
@@ -18,7 +18,7 @@ fn main() -> ExitCode {
     {
         Ok(context) => praxis_machines::context(
             &context,
-            |_| (77, "solver proves a claim with premises".to_owned()),
+            |_| (1, "solver proves a claim with premises".to_owned()),
             |premises, conclusion| {
                 let statements: Vec<String> = premises
                     .iter()
@@ -184,9 +184,9 @@ fn main() -> ExitCode {
                                     "not proved: z3 timed out after 30 seconds, no certain answer",
                                     String::new(),
                                 ),
-                                _ => (2, "no answer", String::new()),
+                                _ => (1, "no answer", String::new()),
                             },
-                            None => (2, "no answer", String::new()),
+                            None => (1, "no answer", String::new()),
                         };
                         (
                             code,
@@ -208,7 +208,7 @@ fn main() -> ExitCode {
                         }
                         }
                         false => (
-                            2,
+                            1,
                             format!(
                                 "the translation gives {} assertions for {} statements",
                                 translation.assertions.len(),
@@ -216,13 +216,13 @@ fn main() -> ExitCode {
                             ),
                         ),
                         },
-                        Err(e) => (2, format!("structured_output: {e}")),
+                        Err(e) => (1, format!("structured_output: {e}")),
                     },
-                    |trace| (2, trace),
+                    |trace| (1, trace),
                     failed,
                 )
             },
-            || (77, "solver proves a claim with premises".to_owned()),
+            || (1, "solver proves a claim with premises".to_owned()),
         ),
         Err(e) => failed(e.to_string()),
     };

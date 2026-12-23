@@ -192,13 +192,13 @@ fn smt_decides_proves_a_not_whose_premises_cannot_all_be_true_and_names_those_pr
 }
 
 #[test]
-fn smt_decides_gives_nothing_to_sign_on_a_statement_outside_its_text_or_a_claim_without_premises()
+fn smt_decides_does_not_prove_a_statement_outside_its_text_or_a_claim_without_premises()
 {
     let positive = "(declare-const x Int)\n(assert (> x 0))\n";
     [
         (
             "english",
-            record("premise", "The fleet has 100 nodes") + &record("conclusion", SHIPS),
+            [record("premise", "The fleet has 100 nodes"), record("conclusion", SHIPS)].concat(),
             "premise 1 is not SMT-LIB that smt-decides reads: line 1 column 1: The is no \
              command: a command is a list, and a statement holds declare-sort, declare-const, \
              declare-fun, and assert",
@@ -222,7 +222,7 @@ fn smt_decides_gives_nothing_to_sign_on_a_statement_outside_its_text_or_a_claim_
         ),
         (
             "unasserted",
-            record("premise", positive) + &record("conclusion", "; It rains.\n"),
+            [record("premise", positive), record("conclusion", "; It rains.\n")].concat(),
             "the conclusion is not SMT-LIB that smt-decides reads: the text asserts nothing",
         ),
         (
@@ -233,7 +233,11 @@ fn smt_decides_gives_nothing_to_sign_on_a_statement_outside_its_text_or_a_claim_
         ),
         (
             "differently",
-            record("premise", positive) + &record("conclusion", "(declare-const x Bool)\n(assert x)\n"),
+            [
+                record("premise", positive),
+                record("conclusion", "(declare-const x Bool)\n(assert x)\n"),
+            ]
+            .concat(),
             "premise 1 and the conclusion declare x differently: (declare-const x Int) and \
              (declare-const x Bool)",
         ),
@@ -257,7 +261,8 @@ fn smt_decides_gives_nothing_to_sign_on_a_statement_outside_its_text_or_a_claim_
     .for_each(|(name, context, refusal)| {
         let (code, trace) = decided(name, context);
         assert!(
-            code == Some(77) && trace.starts_with(*refusal),
+            code == Some(1)
+                && Vec::from(trace.clone()).starts_with(&Vec::from((*refusal).to_owned())),
             "{name}: {code:?} {trace}"
         );
     });

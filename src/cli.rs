@@ -246,11 +246,9 @@ pub fn main(
                     &crate::read(&store, &last(&store)?, &crate::trusted(place, view)?)?,
                     name,
                 )?;
-                let byte = |code: i32| praxis_core::coded(code, |byte| vec![byte], Vec::new);
                 let exits: Vec<u8> = match code.as_str() {
-                    "0" => byte(0),
-                    "1" => byte(1),
-                    "77" => byte(77),
+                    "0" => vec![0x00],
+                    "1" => vec![0x01],
                     _ => Vec::new(),
                 };
                 match exits.as_slice() {
@@ -259,8 +257,8 @@ pub fn main(
                         Clean::Yes,
                     )),
                     _ => Err(Box::<dyn Error>::from(format!(
-                        "{code:?} is no exit that a sign records: name 0 for proved, 1 for \
-                         not proved, or 77 for a claim of a form that is not checked"
+                        "{code:?} is no exit that a sign records: name 0 for proved, or 1 for \
+                         not proved"
                     ))),
                 }
             }

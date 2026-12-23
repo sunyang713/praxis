@@ -516,16 +516,16 @@ fn draw(context: &Context<'_>) -> Result<Item, String> {
                 .collect::<Vec<String>>(),
         )
     };
-    let holders = |id: &str| signers(&debate.signs, schools, id, &|sign| praxis_log::exit(sign.exit, || vec![sign], Vec::new, Vec::new), &always);
-    let deniers = |id: &str| signers(&debate.signs, schools, id, &|sign| praxis_log::exit(sign.exit, Vec::new, || vec![sign], Vec::new), &always);
-    let holding = |id: &str| signers(&present, schools, id, &|sign| praxis_log::exit(sign.exit, || vec![sign], Vec::new, Vec::new), &counts);
-    let denying = |id: &str| signers(&present, schools, id, &|sign| praxis_log::exit(sign.exit, Vec::new, || vec![sign], Vec::new), &counts);
+    let holders = |id: &str| signers(&debate.signs, schools, id, &|sign| praxis_log::exit(sign.exit, || vec![sign], Vec::new), &always);
+    let deniers = |id: &str| signers(&debate.signs, schools, id, &|sign| praxis_log::exit(sign.exit, Vec::new, || vec![sign]), &always);
+    let holding = |id: &str| signers(&present, schools, id, &|sign| praxis_log::exit(sign.exit, || vec![sign], Vec::new), &counts);
+    let denying = |id: &str| signers(&present, schools, id, &|sign| praxis_log::exit(sign.exit, Vec::new, || vec![sign]), &counts);
     let proofs = |claim: &str| {
         listed(
             &present
                 .iter()
                 .filter(|sign| {
-                    sign.claim.as_str() == claim && praxis_log::exit(sign.exit, || true, || false, || false) && counts(sign)
+                    sign.claim.as_str() == claim && praxis_log::exit(sign.exit, || true, || false) && counts(sign)
                 })
                 .map(|sign| format!("{} proved it", named(sign.key)))
                 .collect::<Vec<String>>(),
@@ -1147,8 +1147,8 @@ fn draw(context: &Context<'_>) -> Result<Item, String> {
                 "{}: it holds {} and denies {}, and its ground, with what follows from it by \
                  valid arguments, holds {}. This view {}; press to {}.",
                 upper(&name),
-                many(signed_as(&|byte| praxis_log::exit(byte, || true, || false, || false)), "statement"),
-                many(signed_as(&|byte| praxis_log::exit(byte, || false, || true, || false)), "statement"),
+                many(signed_as(&|byte| praxis_log::exit(byte, || true, || false)), "statement"),
+                many(signed_as(&|byte| praxis_log::exit(byte, || false, || true)), "statement"),
                 many(ground, "statement"),
                 match on {
                     true => "trusts it",

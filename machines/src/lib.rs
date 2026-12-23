@@ -250,9 +250,9 @@ pub fn ask<R>(
                 };
                 ended(code, format!("{}\n{word}\n{spent}", answer.reasons))
             }
-            Err(e) => ended(2, format!("structured_output: {e}")),
+            Err(e) => ended(1, format!("structured_output: {e}")),
         },
-        |trace| ended(2, trace),
+        |trace| ended(1, trace),
         failed,
     )
 }

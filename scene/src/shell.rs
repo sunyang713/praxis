@@ -198,7 +198,7 @@ fn proved(whole: &View, key: &str) -> (String, String) {
         .actions
         .iter()
         .filter(|action| action.key == key)
-        .map(|action| (&action.claim, praxis_log::exit(action.exit, || true, || false, || false)))
+        .map(|action| (&action.claim, praxis_log::exit(action.exit, || true, || false)))
         .collect();
     let ran: BTreeSet<&String> = runs.iter().map(|(claim, _)| *claim).collect();
     let held: BTreeSet<&String> = runs
@@ -301,7 +301,6 @@ fn vouched(world: &World, sign: &Signed<'_>) -> Item {
         sign.exit,
         || ("proved", "✓", "proved"),
         || ("not-proved", "✗", "not proved"),
-        || ("declined", "–", "declined"),
     );
     let doubt = if sign.counts {
         String::new()
@@ -364,15 +363,15 @@ fn pane(
             .map(|sign| vouched(world, sign))
             .collect()
     };
-    let proofs = vouching(true, &|byte| praxis_log::exit(byte, || true, || false, || false));
-    let doubts = vouching(true, &|byte| praxis_log::exit(byte, || false, || true, || false));
-    let foreign = vouching(false, &|byte| praxis_log::exit(byte, || true, || false, || false));
+    let proofs = vouching(true, &|byte| praxis_log::exit(byte, || true, || false));
+    let doubts = vouching(true, &|byte| praxis_log::exit(byte, || false, || true));
+    let foreign = vouching(false, &|byte| praxis_log::exit(byte, || true, || false));
     let proved = !proofs.is_empty();
     let stepped = |rule: &str| -> String {
         signs(read, rule)
             .iter()
             .filter(|sign| {
-                sign.counts && praxis_log::exit(sign.exit, || true, || false, || false)
+                sign.counts && praxis_log::exit(sign.exit, || true, || false)
             })
             .map(|sign| format!("{} proved", world.called(sign.key)))
             .collect::<Vec<_>>()
@@ -644,7 +643,6 @@ fn pane(
                         sign.exit,
                         || ("proved", "✓"),
                         || ("not-proved", "✗"),
-                        || ("declined", "–"),
                     );
                     item(
                         "p",
@@ -921,7 +919,6 @@ pub fn scene(
                     false => "proved",
                 },
                 || "did not prove",
-                || "declined",
             ),
             world.said(&action.claim)
         )
@@ -943,7 +940,6 @@ pub fn scene(
                     false => Some("proved"),
                 },
                 || Some("not-proved"),
-                || None,
             ),
             (index < basis.count).then_some("past"),
             (index + 1 == basis.count).then_some("now"),

@@ -63,6 +63,14 @@ fn replied(answer: Answer) -> String {
     )
 }
 
+fn within(found: &str, sought: &str) -> usize {
+    let (found, sought) = (Vec::from(found.to_owned()), Vec::from(sought.to_owned()));
+    found
+        .windows(sought.len())
+        .filter(|window| *window == sought.as_slice())
+        .count()
+}
+
 fn run(machine: &str, path: impl AsRef<std::ffi::OsStr>, context: &str) -> (Option<i32>, String) {
     let mut ran = Command::new(built(machine))
         .env("PATH", path)
@@ -143,23 +151,23 @@ fn entails_asks_of_a_not_whether_its_premises_can_all_be_true() {
 }
 
 #[test]
-fn entails_gives_nothing_to_sign_on_a_claim_with_no_premises_and_asks_no_model() {
+fn entails_does_not_prove_a_claim_with_no_premises_and_asks_no_model() {
     let path = std::env::var_os("PATH").unwrap();
     let proving = model("unasked", &replied(Answer::Proved));
     assert_eq!(
         run(ENTAILS, searched(&proving, &path), "statement 9\n2 + 2 = 4"),
-        (Some(77), "entails proves a claim with premises\n".to_owned())
+        (Some(1), "entails proves a claim with premises\n".to_owned())
     );
     assert!(!proving.join("asked").exists());
     assert_eq!(
         run(ENTAILS, searched(&proving, &path), "premise 99\nshort\n").0,
-        Some(77),
+        Some(1),
         "a context off the grammar is no claim"
     );
 }
 
 #[test]
-fn a_run_whose_model_gives_no_answer_gives_nothing_to_sign() {
+fn a_run_whose_model_gives_no_answer_does_not_prove_the_claim() {
     let path = std::env::var_os("PATH").unwrap();
     [
         ("exited", format!("{}\nexit 1", replied(Answer::Proved))),
@@ -175,7 +183,7 @@ fn a_run_whose_model_gives_no_answer_gives_nothing_to_sign() {
     .for_each(|(name, reply)| {
         let (code, trace) = run(ENTAILS, searched(&model(name, reply), &path), GIVES);
         assert!(
-            code == Some(2) && trace.contains("no answer: claude"),
+            code == Some(1) && within(&trace, "no answer: claude") > 0,
             "{name}: {code:?} {trace}"
         );
     });
@@ -183,7 +191,7 @@ fn a_run_whose_model_gives_no_answer_gives_nothing_to_sign() {
     std::fs::remove_file(none.join("claude")).unwrap();
     let (code, trace) = run(ENTAILS, &none, GIVES);
     assert!(
-        code == Some(2) && trace.starts_with("entails: "),
+        code == Some(1) && Vec::from(trace.clone()).starts_with(b"entails: "),
         "a PATH whose one folder contains no claude: {code:?} {trace}"
     );
 }
@@ -210,7 +218,7 @@ fn oracle_asks_the_model_with_no_tools_of_a_claim_with_a_statement() {
     assert_eq!(
         run(ORACLE, searched(&proving, &path), "conclusion 1\nc"),
         (
-            Some(77),
+            Some(1),
             "oracle proves a statement, premises with a conclusion, or a NOT\n".to_owned()
         )
     );
@@ -295,7 +303,7 @@ fn solver_denies_the_conclusion_and_does_not_prove_a_claim_the_solver_can_satisf
 }
 
 #[test]
-fn solver_gives_nothing_to_sign_on_an_error_before_the_result_a_short_translation_or_no_premises() {
+fn solver_does_not_prove_on_an_error_before_the_result_a_short_translation_or_no_premises() {
     let path = std::env::var_os("PATH").unwrap();
     let not = "premise 6\nx is 2premise 6\nx is 3";
     let erred = model(
@@ -304,20 +312,20 @@ fn solver_gives_nothing_to_sign_on_an_error_before_the_result_a_short_translatio
     );
     let (code, trace) = run(SOLVER, searched(&erred, &path), not);
     assert!(
-        code == Some(2) && trace.contains("(error "),
+        code == Some(1) && within(&trace, "(error ") > 0,
         "{code:?} {trace}"
     );
     let short = model("solver-short", &translated("", &["(= 1 2)"]));
     let (code, trace) = run(SOLVER, searched(&short, &path), not);
     assert!(
-        code == Some(2)
-            && trace.contains("the translation gives 1 assertions for 2 statements")
-            && !trace.contains("z3 said"),
+        code == Some(1)
+            && within(&trace, "the translation gives 1 assertions for 2 statements") > 0
+            && within(&trace, "z3 said") == 0,
         "z3 is not asked: {code:?} {trace}"
     );
     assert_eq!(
         run(SOLVER, searched(&short, &path), "statement 9\n2 + 2 = 4"),
-        (Some(77), "solver proves a claim with premises\n".to_owned())
+        (Some(1), "solver proves a claim with premises\n".to_owned())
     );
 }
 
@@ -408,7 +416,7 @@ fn git_entails_asks_the_model_of_the_code_at_the_premises_commit_in_a_folder_it_
 }
 
 #[test]
-fn git_entails_gives_nothing_to_sign_on_a_claim_that_names_no_commit_or_no_folder_that_contains_it()
+fn git_entails_does_not_prove_a_claim_that_names_no_commit_or_no_folder_that_contains_it()
 {
     let path = std::env::var_os("PATH").unwrap();
     let (dir, [(_, commit), _]) = repository("unfound");
@@ -423,17 +431,17 @@ fn git_entails_gives_nothing_to_sign_on_a_claim_that_names_no_commit_or_no_folde
     let named = format!("In the repository at `{}`, run is safe", dir.display());
     assert_eq!(
         ran("run takes a lease", &named).0,
-        Some(77),
+        Some(1),
         "no premise is a commit"
     );
     assert_eq!(
         ran(&commit, "run is safe").0,
-        Some(77),
+        Some(1),
         "no words name a folder"
     );
     let (code, trace) = ran(&commit, "In the repository at `/`, run is safe");
     assert!(
-        code == Some(2) && trace.starts_with("no such commit in /: "),
+        code == Some(1) && Vec::from(trace.clone()).starts_with(b"no such commit in /: "),
         "a folder that contains no such commit: {code:?} {trace}"
     );
     assert_eq!(
@@ -443,7 +451,7 @@ fn git_entails_gives_nothing_to_sign_on_a_claim_that_names_no_commit_or_no_folde
             &record("statement", &commit)
         )
         .0,
-        Some(77),
+        Some(1),
         "a commit alone is the commit machine's to prove"
     );
     assert!(!unasked.join("asked").exists());
@@ -550,13 +558,13 @@ fn git_commit_proves_a_commit_that_the_key_its_file_ends_with_signed() {
     );
     assert_eq!(
         run(&factorys, &path, &record("statement", "2 + 2 = 4")).0,
-        Some(77),
-        "a statement that is no commit gets nothing to sign"
+        Some(1),
+        "a statement that is no commit is not proved"
     );
     assert_eq!(
         run(COMMIT, &path, &context(&signed)),
         (
-            Some(2),
+            Some(1),
             "git-commit carries no key: its file ends with no key's id, 64 hex digits\n".to_owned()
         ),
         "the file as built carries no key"

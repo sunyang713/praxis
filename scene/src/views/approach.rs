@@ -723,7 +723,7 @@ fn draw(context: &Context<'_>) -> Result<Item, String> {
                         .copied()
                         .filter(|step| live(step)),
                 )
-                .flat_map(|claim| signed(claim, &|byte| praxis_log::exit(byte, || false, || true, || false)))
+                .flat_map(|claim| signed(claim, &|byte| praxis_log::exit(byte, || false, || true)))
                 .collect::<BTreeSet<String>>(),
         )
     };
@@ -850,7 +850,7 @@ fn draw(context: &Context<'_>) -> Result<Item, String> {
         .whole
         .actions
         .iter()
-        .filter(|action| praxis_log::exit(action.exit, || false, || true, || false))
+        .filter(|action| praxis_log::exit(action.exit, || false, || true))
         .map(claimed)
         .collect::<BTreeSet<&String>>()
         .len();
@@ -896,8 +896,8 @@ fn draw(context: &Context<'_>) -> Result<Item, String> {
             Place::Revise => format!("{} did not prove it", refusers(id)),
             Place::Doubt => format!(
                 "{} proved it, {} did not",
-                machines(&signed(id, &|byte| praxis_log::exit(byte, || true, || false, || false))),
-                machines(&signed(id, &|byte| praxis_log::exit(byte, || false, || true, || false)))
+                machines(&signed(id, &|byte| praxis_log::exit(byte, || true, || false))),
+                machines(&signed(id, &|byte| praxis_log::exit(byte, || false, || true)))
             ),
             Place::Conflict | Place::Blocked | Place::Shelved => String::new(),
         }
@@ -1132,7 +1132,7 @@ fn draw(context: &Context<'_>) -> Result<Item, String> {
             },
             None => "Not in the log at this position.".to_owned(),
             Some(Place::Landed) => {
-                let proved = signed(id, &|byte| praxis_log::exit(byte, || true, || false, || false));
+                let proved = signed(id, &|byte| praxis_log::exit(byte, || true, || false));
                 let how = match proved.is_empty() {
                     true => "Done: it follows from what it needs.".to_owned(),
                     false => format!("Done: proved by {}.", vouched(&proved)),
@@ -1152,8 +1152,8 @@ fn draw(context: &Context<'_>) -> Result<Item, String> {
             ),
             Some(Place::Doubt) => format!(
                 "{} proved it and {} did not: a person decides which to trust.",
-                capitalised(&machines(&signed(id, &|byte| praxis_log::exit(byte, || true, || false, || false)))),
-                machines(&signed(id, &|byte| praxis_log::exit(byte, || false, || true, || false)))
+                capitalised(&machines(&signed(id, &|byte| praxis_log::exit(byte, || true, || false)))),
+                machines(&signed(id, &|byte| praxis_log::exit(byte, || false, || true)))
             ),
             Some(Place::Conflict) => format!(
                 "It cannot be true together with {}: a person sets one of them aside.",
@@ -1233,7 +1233,7 @@ fn draw(context: &Context<'_>) -> Result<Item, String> {
                         "These cannot all be true: {all}. {} proved it, and each of them is \
                          done, so they are in a contradiction. A person sets one of them aside, \
                          or stops trusting what proved it.",
-                        capitalised(&machines(&signed(id, &|byte| praxis_log::exit(byte, || true, || false, || false))))
+                        capitalised(&machines(&signed(id, &|byte| praxis_log::exit(byte, || true, || false))))
                     ),
                     (false, true) => format!(
                         "These cannot all be true: {all}. They are in no contradiction here, \
@@ -1249,7 +1249,7 @@ fn draw(context: &Context<'_>) -> Result<Item, String> {
             }
             (true, false, Some(kind)) => match kind {
                 Place::Landed => {
-                    let proved = signed(id, &|byte| praxis_log::exit(byte, || true, || false, || false));
+                    let proved = signed(id, &|byte| praxis_log::exit(byte, || true, || false));
                     let landed = age(id)
                         .map_or_else(String::new, |back| format!(" It landed {}.", when(back)));
                     match proved.is_empty() {
@@ -1265,7 +1265,7 @@ fn draw(context: &Context<'_>) -> Result<Item, String> {
                                         listed(&names(
                                             &plan.premises.get(&step).cloned().unwrap_or_default()
                                         )),
-                                        machines(&signed(&step, &|byte| praxis_log::exit(byte, || true, || false, || false)))
+                                        machines(&signed(&step, &|byte| praxis_log::exit(byte, || true, || false)))
                                     )
                             }
                             None => format!(
@@ -1282,8 +1282,8 @@ fn draw(context: &Context<'_>) -> Result<Item, String> {
                 Place::Doubt => format!(
                     "{call} is done for now, but the machines disagree: {} proved it, and {} did \
                      not. A person decides which to trust.",
-                    machines(&signed(id, &|byte| praxis_log::exit(byte, || true, || false, || false))),
-                    machines(&signed(id, &|byte| praxis_log::exit(byte, || false, || true, || false)))
+                    machines(&signed(id, &|byte| praxis_log::exit(byte, || true, || false))),
+                    machines(&signed(id, &|byte| praxis_log::exit(byte, || false, || true)))
                 ),
                 Place::Revise => format!(
                     "{} did not prove {}. A person revises it: divides it into what it needs, or \
@@ -1326,8 +1326,8 @@ fn draw(context: &Context<'_>) -> Result<Item, String> {
     };
     let prefix = match stepped { Some(step) => {
         let state = match (accepted.contains(step), rejected(step)) {
-            (true, _) => format!("{} proved it", machines(&signed(step, &|byte| praxis_log::exit(byte, || true, || false, || false)))),
-            (false, true) => format!("{} did not prove it", machines(&signed(step, &|byte| praxis_log::exit(byte, || false, || true, || false)))),
+            (true, _) => format!("{} proved it", machines(&signed(step, &|byte| praxis_log::exit(byte, || true, || false)))),
+            (false, true) => format!("{} did not prove it", machines(&signed(step, &|byte| praxis_log::exit(byte, || false, || true)))),
             (false, false) => "no trusted machine has proved it yet".to_owned(),
         };
         format!(

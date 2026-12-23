@@ -141,7 +141,7 @@ impl TryFrom<&[u8]> for Action {
         let listed = form.len().saturating_sub(7921);
         let exits: Vec<Exit> = part(64, 1)
             .into_iter()
-            .filter(|byte| crate::exit::read(*byte, || true, || true, || true, || false))
+            .filter(|byte| crate::exit::read(*byte, || true, || true, || false))
             .collect();
         let read: Vec<Self> = exits
             .into_iter()

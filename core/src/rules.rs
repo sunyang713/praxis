@@ -147,9 +147,6 @@ pub(crate) fn shaped<R>(
     }
 }
 
-/// An action is the bytes of its five fields: 7,921 bytes and 32 more for each
-/// action that its from lists, an exit byte of exit 0, 1, or 77, and a from in
-/// ascending order.
 pub(crate) fn formed<R>(
     bytes: &[u8],
     accept: impl FnOnce(Action) -> R,
@@ -161,14 +158,14 @@ pub(crate) fn formed<R>(
         exit.as_slice(),
         Action::try_from(bytes),
     ) {
-        (true, [0x00 | 0x01 | 0x4d], Ok(action)) => accept(action),
-        (true, [0x00 | 0x01 | 0x4d], Err(_)) => refuse(
+        (true, [0x00 | 0x01], Ok(action)) => accept(action),
+        (true, [0x00 | 0x01], Err(_)) => refuse(
             "a from that does not list its ids in ascending order: each id of a from is \
              greater than the id before it"
                 .to_owned(),
         ),
         (true, _, _) => refuse(format!(
-            "the exit byte {}: a sign names exit 0, 1, or 77 with the byte 0x00, 0x01, or 0x4d",
+            "the exit byte {}: a sign names exit 0 or 1 with the byte 0x00 or 0x01",
             exit.iter()
                 .map(|byte| format!("{byte:#04x}"))
                 .collect::<String>()
@@ -248,12 +245,7 @@ pub(crate) fn unsigned<R>(
         .get(&(stated.key.to_owned(), stated.claim.to_owned()))
     {
         Some((place, first)) if *place < before => {
-            match exit(
-                *first,
-                || exit(stated.exit, || true, || false, || false),
-                || false,
-                || false,
-            ) {
+            match exit(*first, || exit(stated.exit, || true, || false), || false) {
                 true => already(said),
                 false => refuse(said),
             }

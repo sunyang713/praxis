@@ -99,24 +99,24 @@ fn main() -> ExitCode {
                                             )
                                         }
                                     },
-                                    || (77, PROVES.to_owned()),
+                                    || (1, PROVES.to_owned()),
                                 )
                             },
-                            |_, _| (77, PROVES.to_owned()),
-                            || (77, PROVES.to_owned()),
+                            |_, _| (1, PROVES.to_owned()),
+                            || (1, PROVES.to_owned()),
                         )
                     }
                     Some(_) | None => (
-                        2,
+                        1,
                         "git-commit carries no key: its file ends with no key's id, 64 hex digits"
                             .to_owned(),
                     ),
                 },
-                Err(e) => (2, format!("git-commit: {e}")),
+                Err(e) => (1, format!("git-commit: {e}")),
             },
-            Err(e) => (2, format!("git-commit: {e}")),
+            Err(e) => (1, format!("git-commit: {e}")),
         },
-        Err(e) => (2, format!("git-commit: {e}")),
+        Err(e) => (1, format!("git-commit: {e}")),
     };
     eprintln!("{trace}");
     ExitCode::from(code)

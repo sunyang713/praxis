@@ -1080,7 +1080,7 @@ fn draw(context: &Context<'_>) -> Result<Item, String> {
                 (claim, exit) if claim.as_str() == id => Some(format!(
                     "{} {} {what}{}",
                     (context.named)(&action.key),
-                    if praxis_log::exit(exit, || true, || false, || false) {
+                    if praxis_log::exit(exit, || true, || false) {
                         "proved"
                     } else {
                         "did not prove"

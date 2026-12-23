@@ -164,7 +164,6 @@ pub fn draw(context: &Context<'_>) -> Result<Item, String> {
                     action.exit,
                     || ("proved", "✓", "proved it"),
                     || ("not-proved", "✗", "did not prove it"),
-                    || ("declined", "–", "declined it"),
                 );
                 let by = (context.named)(&action.key);
                 item(

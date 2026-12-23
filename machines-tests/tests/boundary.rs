@@ -106,14 +106,14 @@ fn the_loop_of_work_signs_exits_0_and_1_and_works_the_needed_claims_or_its_queri
     assert!(
         made.iter().chain(&chosen).all(|ran| ran.status.success())
             && worked.status.success()
-            && worked.stdout == Vec::from(format!("px-1 {broken:.8}: no sign, exit 2\n"))
+            && worked.stdout == Vec::from(format!("px-1 {broken:.8}: not proved\n"))
             && signed.status.success()
-            && signed.stdout.is_empty()
-            && left.stdout == b"px-1 [not accepted] 2 + 2 = 4\n"
-            && checked.stdout.starts_with(b"checked 1 claim and 1 action: "),
-        "praxis work writes no sign for a machine that exits with the code 2, and the claim \
-         keeps that run in the work left: {made:?} {chosen:?} {worked:?} {signed:?} {left:?} \
-         {checked:?}"
+            && signed.stdout == Vec::from(format!("key {broken}\n"))
+            && left.status.success()
+            && left.stdout.is_empty()
+            && checked.stdout.starts_with(b"checked 1 claim and 2 actions: "),
+        "praxis work signs exit 1 for a machine that exits with the code 2, and the claim \
+         has no work left: {made:?} {chosen:?} {worked:?} {signed:?} {left:?} {checked:?}"
     );
 
     let dir = store("praxis-boundary-claims");

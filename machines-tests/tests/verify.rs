@@ -346,18 +346,18 @@ fn verify_names_an_action_of_a_length_that_no_action_has() {
 }
 
 #[test]
-fn verify_names_an_action_whose_exit_is_not_0_1_or_77() {
+fn verify_names_an_action_whose_exit_is_neither_0_nor_1() {
     let run = |program: &str, args: &[&str]| {
         let ran = Command::new(program).args(args).output().unwrap();
         (ran.status.code().unwrap(), ran.stdout, ran.stderr)
     };
     let store = store(&run, "praxis-verify-exit");
-    let forged = signed(&store, "judge", &hashed(TWO), 0x02, &[latest(&store)]);
+    let forged = signed(&store, "judge", &hashed(TWO), 0x4d, &[latest(&store)]);
     appended(&store, &forged);
     breaks(
         &store,
         &format!("the action {}", id(&forged)),
-        "the exit byte 0x02: a sign names exit 0, 1, or 77 with the byte 0x00, 0x01, or 0x4d",
+        "the exit byte 0x4d: a sign names exit 0 or 1 with the byte 0x00 or 0x01",
     );
 }
 
@@ -378,7 +378,7 @@ fn verify_accepts_two_signs_of_one_key_on_one_claim_and_a_write_of_a_second_is_r
         &signed(&store, "judge", &hashed(ONE), 0x00, &[latest(&store)]),
     );
     let unlike = praxis(&store, &["verify"], &[]);
-    let again = praxis(&store, &["sign"], &["--key", "judge", "px-1", "77"]);
+    let again = praxis(&store, &["sign"], &["--key", "judge", "px-1", "1"]);
     assert!(
         alike
             == (

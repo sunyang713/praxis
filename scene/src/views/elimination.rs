@@ -685,7 +685,7 @@ fn draw(context: &Context<'_>) -> Result<Item, String> {
     let quoted = |id: &String| format!("“{}”", (context.reading)(id));
     let machine = |hash: &String| (context.named)(hash);
     let sources = |id: &String| {
-        voices(read, id, &|action| praxis_log::exit(action.exit, || vec![action], Vec::new, Vec::new))
+        voices(read, id, &|action| praxis_log::exit(action.exit, || vec![action], Vec::new))
             .into_iter()
             .map(|(hash, counts)| match counts {
                 true => machine(hash),
@@ -695,7 +695,7 @@ fn draw(context: &Context<'_>) -> Result<Item, String> {
     };
     let doubters = |id: &String| {
         listed(
-            &voices(read, id, &|action| praxis_log::exit(action.exit, Vec::new, || vec![action], Vec::new))
+            &voices(read, id, &|action| praxis_log::exit(action.exit, Vec::new, || vec![action]))
                 .into_iter()
                 .map(|(hash, _)| machine(hash))
                 .collect::<Vec<String>>(),
@@ -713,7 +713,7 @@ fn draw(context: &Context<'_>) -> Result<Item, String> {
     };
     let idle = |cut: &Cut<'_>| {
         let untrusted = |id: &String| {
-            voices(read, id, &|action| praxis_log::exit(action.exit, || vec![action], Vec::new, Vec::new))
+            voices(read, id, &|action| praxis_log::exit(action.exit, || vec![action], Vec::new))
                 .into_iter()
                 .filter(|(_, counts)| !counts)
                 .map(|(hash, _)| machine(hash))
@@ -755,7 +755,7 @@ fn draw(context: &Context<'_>) -> Result<Item, String> {
             .collect())
     };
     let traced = |id: &String| {
-        voices(read, id, &|action| praxis_log::exit(action.exit, || vec![action], Vec::new, Vec::new))
+        voices(read, id, &|action| praxis_log::exit(action.exit, || vec![action], Vec::new))
             .into_iter()
             .filter(|(_, counts)| *counts)
             .map(|(hash, _)| hash)

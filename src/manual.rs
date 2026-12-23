@@ -94,8 +94,8 @@ pub const COMMANDS: [(&str, &str, &str); 19] = [
          that takes text or a query, a row of the keys, each by the name that \
          the view's file gives it and what it signed in the store, with the trust of each, \
          a row of the claims set aside, a row of the goals, and at the bottom a timeline with \
-         one tick for each action, a square for the action that wrote a claim and for a sign \
-         of exit 77, a disc for any other sign of exit 0, and a cross for a sign of exit 1. \
+         one tick for each action, a square for the action that wrote a claim, \
+         a disc for any other sign of exit 0, and a cross for a sign of exit 1. \
          Dragging along the timeline redraws the page at each \
          position, and play, a step, and the arrow keys move along it. A query in the search \
          box marks each position at which its answer is not empty, and lists its answer. A \
@@ -168,17 +168,16 @@ pub const COMMANDS: [(&str, &str, &str); 19] = [
     ),
     (
         "sign",
-        "[--store DIR] --key NAME [--view NAME] <claim> <0|1|77>",
+        "[--store DIR] --key NAME [--view NAME] <claim> <0|1>",
         "Writes an action signed with the private key NAME, which states an exit on a claim: \
-         0 for proved, 1 for not proved, and 77 for a claim of a form that is not checked. It \
+         0 for proved, and 1 for not proved. It \
          prints the action's id and runs no machine.\n\n  \
          praxis sign --key me px-1 0\n\n\
          The sign states your own judgement of the claim: exit 0 that the claim is true, and \
          exit 1 that it is not proved. The store refuses any other exit, and a second sign of \
          your key on one claim. A sign counts in a named view that trusts its key, within the \
          key's limit where the named view sets one: a sign of \
-         exit 0 that counts is an accept, one of exit 1 a reject, and one of exit 77 a decline, \
-         which accepts nothing, rejects nothing, and contests nothing. Without --key the \
+         exit 0 that counts is an accept, and one of exit 1 a reject. Without --key the \
          command writes nothing and exits 1. praxis work runs a machine and signs its exit \
          with the machine's own key.\n\n\
          The tool sign of praxis mcp takes no key: the private key that praxis mcp --key \
@@ -195,7 +194,7 @@ pub const COMMANDS: [(&str, &str, &str); 19] = [
          praxis query '(image premise px-3)'\n\n\
          A query is a claim's number or id, a name, or an s-expression. The names of sets are \
          accepted, contested, contradiction, aside, goals, needed, and work-left, and the names \
-         of relations are premise, conclusion, accept, reject, and decline. The second query \
+         of relations are premise, conclusion, accept, and reject. The second query \
          above selects px-3, the third the claims that are not accepted, and the fourth the \
          premises of px-3. work-left selects the needed claims that the named view does not \
          set aside and on which an assigned machine still has to run. SPEC.md states the \
@@ -213,17 +212,18 @@ pub const COMMANDS: [(&str, &str, &str); 19] = [
          praxis work px-1\n\n\
          For each claim worked that the named view does not set aside, and each assigned \
          machine whose key has no sign on the claim, praxis work runs the machine on the \
-         claim. It records an exit of 0, 1, or 77 in a sign. Any \
-         other exit, a signal, or the time limit of 90 minutes is a failed run, which records \
+         claim. It records the exit code 0 in a sign of exit 0, and any other exit code in a \
+         sign of exit 1. A run that a signal or the time limit of 90 minutes ended is a \
+         failed run, which records \
          nothing, and praxis work does not run it again. It then reads the store again, and \
          ends when no run is left. A claim that is accepted is still worked, so each machine \
          runs on it once, and praxis work run again at once runs no machine. The line of a \
          run whose sign does not count in the named view, which does not trust the machine's \
          key, says so.\n\n\
          A machine reads the claim's context on its standard input and exits 0 when it proves \
-         the claim, 1 when it does not, and 77 when the claim is not of a form that it checks. \
+         the claim, and with any other code when it does not. \
          praxis work prints a line for each run on standard output, proved, not proved, \
-         declined, or no sign, and \"nothing to work\" when no run of its machines is left. \
+         or no sign, and \"nothing to work\" when no run of its machines is left. \
          What the machine \
          wrote to its standard error, the run's trace, goes to the standard error of praxis \
          work, under a line that names the run, so praxis work 2>traces keeps each trace in a \
@@ -246,7 +246,7 @@ pub const COMMANDS: [(&str, &str, &str); 19] = [
          machines that Praxis installs are files in libexec/praxis/ beside the bin/ folder of \
          praxis, the folder that praxis help --machines prints. One of them, smt-decides, asks \
          no model: it proves a claim with premises whose statements are SMT-LIB declarations \
-         and assertions by computing with z3, which Praxis links into it, and exits 77 on any \
+         and assertions by computing with z3, which Praxis links into it, and exits 1 on any \
          other claim.",
     ),
     (
@@ -312,7 +312,7 @@ pub const COMMANDS: [(&str, &str, &str); 19] = [
          the claims that you set aside, your goals, and your assigned machines. A sign counts \
          in it when you trust the key that signed it and the sign is within the key's limit, \
          where you set one: a sign of exit 0 that counts is an \
-         accept, one of exit 1 a reject, and one of exit 77 a decline. No action records a \
+         accept, and one of exit 1 a reject. No action records a \
          named view, so another agent that reads the same store can trust other keys and read \
          the store otherwise.\n\n\
          The tool trust of praxis view mcp asks you through the client before it changes the \
@@ -527,8 +527,8 @@ pub fn page() -> String {
             "Praxis records claims, runs machines on them when you run praxis work, and computes \
              which claims are accepted. A claim is a statement, or premises that imply a conclusion, or \
              premises that are not all true. A machine is any executable that exits 0 when it \
-             proves a claim, 1 when it does not, and 77 when the claim is not of a form that it \
-             checks. A claim is accepted when a key you trust \
+             proves a claim, and with any other code when it does not. \
+             A claim is accepted when a key you trust \
              signed exit 0 on it, or when it is derived from accepted claims. A claim \
              that is not accepted is work to do.\n\n\
              A store contains claims and a log of signed actions, and \

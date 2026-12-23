@@ -17,24 +17,19 @@ pub struct View {
     pub conclusion: BTreeSet<(String, String)>,
     pub accept: BTreeSet<(String, String)>,
     pub reject: BTreeSet<(String, String)>,
-    pub decline: BTreeSet<(String, String)>,
     pub sets: BTreeMap<String, BTreeSet<String>>,
     pub relations: BTreeMap<String, BTreeSet<(String, String)>>,
 }
 
 impl View {
     pub fn relation(&self, name: &str) -> Option<&BTreeSet<(String, String)>> {
-        [
-            ("premise", &self.premise),
-            ("conclusion", &self.conclusion),
-            ("accept", &self.accept),
-            ("reject", &self.reject),
-            ("decline", &self.decline),
-        ]
-        .into_iter()
-        .find(|(named, _)| *named == name)
-        .map(|(_, relation)| relation)
-        .or_else(|| self.relations.get(name))
+        match name {
+            "premise" => Some(&self.premise),
+            "conclusion" => Some(&self.conclusion),
+            "accept" => Some(&self.accept),
+            "reject" => Some(&self.reject),
+            _ => self.relations.get(name),
+        }
     }
 }
 
@@ -268,9 +263,8 @@ pub fn seen(
                     .map(|conclusion| (id.clone(), conclusion.clone()))
             })
             .collect(),
-        reject: signed(&|byte| crate::exit::exit(byte, || false, || true, || false)),
-        decline: signed(&|byte| crate::exit::exit(byte, || false, || false, || true)),
-        accept: signed(&|byte| crate::exit::exit(byte, || true, || false, || false)),
+        reject: signed(&|byte| crate::exit::exit(byte, || false, || true)),
+        accept: signed(&|byte| crate::exit::exit(byte, || true, || false)),
         sets: BTreeMap::new(),
         relations: BTreeMap::new(),
         claims,

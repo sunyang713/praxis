@@ -961,7 +961,7 @@ fn draw(context: &Context<'_>) -> Result<Item, String> {
             .map(|action| {
                 format!(
                     "{} by {}",
-                    praxis_log::exit(action.exit, || "proved", || "not proved", || "declined"),
+                    praxis_log::exit(action.exit, || "proved", || "not proved"),
                     (context.named)(&action.key)
                 )
             })
@@ -1277,7 +1277,7 @@ fn draw(context: &Context<'_>) -> Result<Item, String> {
             .iter()
             .filter(|action| {
                 action.claim == *step
-                    && praxis_log::exit(action.exit, || true, || false, || false)
+                    && praxis_log::exit(action.exit, || true, || false)
                     && read.view.keys.contains(&action.key)
             })
             .map(|action| format!("{} proved", (context.named)(&action.key)))

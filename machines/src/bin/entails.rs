@@ -5,7 +5,7 @@ use std::process::{Command, ExitCode, Stdio};
 const PROVES: &str = "entails proves a claim with premises";
 
 fn main() -> ExitCode {
-    let failed = |why: String| (2, format!("entails: {why}"));
+    let failed = |why: String| (1, format!("entails: {why}"));
     let (code, trace) = match std::io::stdin()
         .lock()
         .bytes()
@@ -13,7 +13,7 @@ fn main() -> ExitCode {
     {
         Ok(context) => praxis_machines::context(
             &context,
-            |_| (77, PROVES.to_owned()),
+            |_| (1, PROVES.to_owned()),
             |premises, conclusion| {
                 praxis_machines::ask(
                     &|dir, args| match Command::new("claude")
@@ -35,7 +35,7 @@ fn main() -> ExitCode {
                     failed,
                 )
             },
-            || (77, PROVES.to_owned()),
+            || (1, PROVES.to_owned()),
         ),
         Err(e) => failed(e.to_string()),
     };

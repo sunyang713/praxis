@@ -163,7 +163,7 @@ const TOOLS: [(
             (
                 "exit",
                 text,
-                r#"{"type": "string", "enum": ["0", "1", "77"]}"#,
+                r#"{"type": "string", "enum": ["0", "1"]}"#,
             ),
         ],
         WRITES,

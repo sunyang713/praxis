@@ -1517,7 +1517,7 @@ impl<'a> Map<'a> {
                 let proved = signs
                     .iter()
                     .any(|(by, exit)| {
-                        *by == machine && praxis_log::exit(*exit, || true, || false, || false)
+                        *by == machine && praxis_log::exit(*exit, || true, || false)
                     });
                 let trusted = read.view.keys.contains(machine);
                 let name = (self.context.named)(machine);

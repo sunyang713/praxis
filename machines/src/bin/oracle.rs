@@ -3,7 +3,7 @@ use std::path::Path;
 use std::process::{Command, ExitCode, Stdio};
 
 fn main() -> ExitCode {
-    let failed = |why: String| (2, format!("oracle: {why}"));
+    let failed = |why: String| (1, format!("oracle: {why}"));
     let (code, trace) = match std::io::stdin()
         .lock()
         .bytes()
@@ -45,7 +45,7 @@ fn main() -> ExitCode {
                 failed,
             ),
             _ => (
-                77,
+                1,
                 "oracle proves a statement, premises with a conclusion, or a NOT".to_owned(),
             ),
         },

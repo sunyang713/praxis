@@ -143,8 +143,8 @@ fn work_signs_each_run_with_its_machines_key_and_refuses_what_the_stores_folder_
     let rejects = praxis(&["query", "(image reject px-1)"]);
     let done = praxis(&["work"]);
     let assigned = praxis(&["view", "assign", &other]);
-    let declined = praxis(&["work"]);
-    let declines = praxis(&["query", "(image decline px-1)"]);
+    let coded = praxis(&["work"]);
+    let both = praxis(&["query", "(image reject px-1)"]);
     let needed = praxis(&["view", "goal", "px-2"]);
     let private = dir.join(".praxis/keys").join(&yes_hash);
     let kept = dir.join(".praxis/machines").join(&yes_hash);
@@ -157,7 +157,7 @@ fn work_signs_each_run_with_its_machines_key_and_refuses_what_the_stores_folder_
     std::fs::write(&private, &pair).unwrap();
     std::fs::remove_file(&kept).unwrap();
     let programless = praxis(&["work"]);
-    let unsigned = praxis(&["query", "(image (union accept (union reject decline)) px-2)"]);
+    let unsigned = praxis(&["query", "(image (union accept reject) px-2)"]);
     std::fs::write(&kept, &bytes).unwrap();
     std::fs::set_permissions(&kept, std::fs::Permissions::from_mode(0o555)).unwrap();
     let restored = praxis(&["work"]);
@@ -182,10 +182,9 @@ fn work_signs_each_run_with_its_machines_key_and_refuses_what_the_stores_folder_
             && rejects.stdout == Vec::from(format!("key {no}\n"))
             && done.stdout == b"nothing to work\n"
             && assigned.status.success()
-            && declined.stdout.ends_with(
-                b": declined, exit 77: the machine does not check a claim of this form\n"
-            )
-            && declines.stdout == Vec::from(format!("key {other}\n"))
+            && coded.stdout.ends_with(b": not proved\n")
+            && within(&coded.stdout, b"\n") == 1
+            && both.stdout == Vec::from(format!("key {no}\nkey {other}\n"))
             && needed.status.success()
             && keyless.status.code().unwrap() == 1
             && keyless.stdout.is_empty()
@@ -200,10 +199,11 @@ fn work_signs_each_run_with_its_machines_key_and_refuses_what_the_stores_folder_
             && within(&restored.stdout, b"\n") == 3,
         "view assign refuses a key with no machine line, and work takes no --key; work runs \
          each assigned machine and signs its exit with that machine's key, so exits 0 and 1 \
-         of two trusted keys contest the claim and exit 77 is a decline; work refuses to run \
+         of two trusted keys contest the claim and the exit code 77 is signed as exit 1; work \
+         refuses to run \
          when the store's folder lacks a machine's private key or program, names it, and \
          signs nothing: {made:?} {chosen:?} {unassignable:?} {keyed:?} {worked:?} \
-         {contested:?} {accepts:?} {rejects:?} {done:?} {declined:?} {declines:?} \
+         {contested:?} {accepts:?} {rejects:?} {done:?} {coded:?} {both:?} \
          {keyless:?} {programless:?} {unsigned:?} {restored:?}"
     );
 }
