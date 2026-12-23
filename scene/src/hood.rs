@@ -2,7 +2,7 @@ use crate::camera::Camera;
 use crate::draw::{Item, item, real};
 use crate::views::Context;
 use crate::world::glyph;
-use praxis_log::{Exit, provenance};
+use praxis_log::provenance;
 use std::collections::{BTreeMap, BTreeSet};
 
 const WIDE: f64 = 260.0;
@@ -160,11 +160,12 @@ pub fn draw(context: &Context<'_>) -> Result<Item, String> {
             .filter(|action| action.claim == *id)
             .map(|action| {
                 let counts = read.view.keys.contains(&action.key);
-                let (class, mark, verb) = match action.exit {
-                    Exit::Proved => ("proved", "✓", "proved it"),
-                    Exit::NotProved => ("not-proved", "✗", "did not prove it"),
-                    Exit::Declined => ("declined", "–", "declined it"),
-                };
+                let (class, mark, verb) = praxis_log::exit(
+                    action.exit,
+                    || ("proved", "✓", "proved it"),
+                    || ("not-proved", "✗", "did not prove it"),
+                    || ("declined", "–", "declined it"),
+                );
                 let by = (context.named)(&action.key);
                 item(
                     "span",
@@ -173,7 +174,7 @@ pub fn draw(context: &Context<'_>) -> Result<Item, String> {
                 .text(&format!("{mark} {by} {:.8}", action.key))
                 .title(&format!(
                     "sign of exit {} under the key {}; {by} {verb}{}",
-                    action.exit.code(),
+                    action.exit,
                     action.key,
                     if counts {
                         ""

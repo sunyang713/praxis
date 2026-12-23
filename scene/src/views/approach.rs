@@ -697,13 +697,13 @@ fn draw(context: &Context<'_>) -> Result<Item, String> {
     };
     let bare_of = |id: &String| calls.get(id).map_or_else(|| name(id), |(call, _)| call.clone());
     let names = |ids: &[&String]| ids.iter().map(|id| name(id)).collect::<Vec<String>>();
-    let signed = |id: &String, wanted: Exit| {
+    let signed = |id: &String, wanted: &dyn Fn(Exit) -> bool| {
         read.view
             .actions
             .iter()
             .filter(|action| {
                 action.claim == *id
-                    && action.exit == wanted
+                    && wanted(action.exit)
                     && read.view.keys.contains(&action.key)
             })
             .map(|action| (context.named)(&action.key))
@@ -723,7 +723,7 @@ fn draw(context: &Context<'_>) -> Result<Item, String> {
                         .copied()
                         .filter(|step| live(step)),
                 )
-                .flat_map(|claim| signed(claim, Exit::NotProved))
+                .flat_map(|claim| signed(claim, &|byte| praxis_log::exit(byte, || false, || true, || false)))
                 .collect::<BTreeSet<String>>(),
         )
     };
@@ -850,7 +850,7 @@ fn draw(context: &Context<'_>) -> Result<Item, String> {
         .whole
         .actions
         .iter()
-        .filter(|action| action.exit == Exit::NotProved)
+        .filter(|action| praxis_log::exit(action.exit, || false, || true, || false))
         .map(claimed)
         .collect::<BTreeSet<&String>>()
         .len();
@@ -896,8 +896,8 @@ fn draw(context: &Context<'_>) -> Result<Item, String> {
             Place::Revise => format!("{} did not prove it", refusers(id)),
             Place::Doubt => format!(
                 "{} proved it, {} did not",
-                machines(&signed(id, Exit::Proved)),
-                machines(&signed(id, Exit::NotProved))
+                machines(&signed(id, &|byte| praxis_log::exit(byte, || true, || false, || false))),
+                machines(&signed(id, &|byte| praxis_log::exit(byte, || false, || true, || false)))
             ),
             Place::Conflict | Place::Blocked | Place::Shelved => String::new(),
         }
@@ -1132,7 +1132,7 @@ fn draw(context: &Context<'_>) -> Result<Item, String> {
             },
             None => "Not in the log at this position.".to_owned(),
             Some(Place::Landed) => {
-                let proved = signed(id, Exit::Proved);
+                let proved = signed(id, &|byte| praxis_log::exit(byte, || true, || false, || false));
                 let how = match proved.is_empty() {
                     true => "Done: it follows from what it needs.".to_owned(),
                     false => format!("Done: proved by {}.", vouched(&proved)),
@@ -1152,8 +1152,8 @@ fn draw(context: &Context<'_>) -> Result<Item, String> {
             ),
             Some(Place::Doubt) => format!(
                 "{} proved it and {} did not: a person decides which to trust.",
-                capitalised(&machines(&signed(id, Exit::Proved))),
-                machines(&signed(id, Exit::NotProved))
+                capitalised(&machines(&signed(id, &|byte| praxis_log::exit(byte, || true, || false, || false)))),
+                machines(&signed(id, &|byte| praxis_log::exit(byte, || false, || true, || false)))
             ),
             Some(Place::Conflict) => format!(
                 "It cannot be true together with {}: a person sets one of them aside.",
@@ -1233,7 +1233,7 @@ fn draw(context: &Context<'_>) -> Result<Item, String> {
                         "These cannot all be true: {all}. {} proved it, and each of them is \
                          done, so they are in a contradiction. A person sets one of them aside, \
                          or stops trusting what proved it.",
-                        capitalised(&machines(&signed(id, Exit::Proved)))
+                        capitalised(&machines(&signed(id, &|byte| praxis_log::exit(byte, || true, || false, || false))))
                     ),
                     (false, true) => format!(
                         "These cannot all be true: {all}. They are in no contradiction here, \
@@ -1247,32 +1247,31 @@ fn draw(context: &Context<'_>) -> Result<Item, String> {
                     ),
                 }
             }
-            (true, false, None) => String::new(),
             (true, false, Some(kind)) => match kind {
                 Place::Landed => {
-                    let proved = signed(id, Exit::Proved);
+                    let proved = signed(id, &|byte| praxis_log::exit(byte, || true, || false, || false));
                     let landed = age(id)
                         .map_or_else(String::new, |back| format!(" It landed {}.", when(back)));
                     match proved.is_empty() {
-                        false => format!("{call} is done: proved by {}.{landed}", vouched(&proved)),
-                        true => provenance(&read.view, accepted, id)
+                        true => match provenance(&read.view, accepted, id)
                             .rests
                             .into_iter()
                             .find(|(from, _)| from == id)
-                            .map(|(_, step)| step)
-                            .map_or_else(
-                                || format!("{call} is done: it follows from what it needs.{landed}"),
-                                |step| {
+                        {
+                            Some((_, step)) => {
                                     format!(
                                         "{call} is done: it follows from {}, by the step of the \
                                          plan that {} proved.{landed}",
                                         listed(&names(
                                             &plan.premises.get(&step).cloned().unwrap_or_default()
                                         )),
-                                        machines(&signed(&step, Exit::Proved))
+                                        machines(&signed(&step, &|byte| praxis_log::exit(byte, || true, || false, || false)))
                                     )
-                                },
-                            ),
+                            }
+                            None => format!(
+                                "{call} is done: it follows from what it needs.{landed}"),
+                        },
+                        false => format!("{call} is done: proved by {}.{landed}", vouched(&proved)),
                     }
                 }
                 Place::Conflict => format!(
@@ -1283,8 +1282,8 @@ fn draw(context: &Context<'_>) -> Result<Item, String> {
                 Place::Doubt => format!(
                     "{call} is done for now, but the machines disagree: {} proved it, and {} did \
                      not. A person decides which to trust.",
-                    machines(&signed(id, Exit::Proved)),
-                    machines(&signed(id, Exit::NotProved))
+                    machines(&signed(id, &|byte| praxis_log::exit(byte, || true, || false, || false))),
+                    machines(&signed(id, &|byte| praxis_log::exit(byte, || false, || true, || false)))
                 ),
                 Place::Revise => format!(
                     "{} did not prove {}. A person revises it: divides it into what it needs, or \
@@ -1322,12 +1321,13 @@ fn draw(context: &Context<'_>) -> Result<Item, String> {
                     "{call} is set aside in this view, so nothing that needs it can land."
                 ),
             },
+            (true, false, None) => String::new(),
         }
     };
-    let prefix = stepped.map_or_else(String::new, |step| {
+    let prefix = match stepped { Some(step) => {
         let state = match (accepted.contains(step), rejected(step)) {
-            (true, _) => format!("{} proved it", machines(&signed(step, Exit::Proved))),
-            (false, true) => format!("{} did not prove it", machines(&signed(step, Exit::NotProved))),
+            (true, _) => format!("{} proved it", machines(&signed(step, &|byte| praxis_log::exit(byte, || true, || false, || false)))),
+            (false, true) => format!("{} did not prove it", machines(&signed(step, &|byte| praxis_log::exit(byte, || false, || true, || false)))),
             (false, false) => "no trusted machine has proved it yet".to_owned(),
         };
         format!(
@@ -1335,7 +1335,7 @@ fn draw(context: &Context<'_>) -> Result<Item, String> {
             subject.map_or_else(String::new, &name),
             listed(&names(&plan.premises.get(step).cloned().unwrap_or_default()))
         )
-    });
+    } None => String::new() };
     let readied: Vec<&String> = plan
         .statements
         .iter()

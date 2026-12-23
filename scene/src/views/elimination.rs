@@ -1,7 +1,7 @@
 use crate::draw::{Item, item, real};
 use crate::views::{Applies, Context, Relations, Surface};
 use crate::world::{Mark, Read};
-use praxis_log::{Claim, Exit, View, provenance};
+use praxis_log::{Action, Claim, View, provenance};
 use std::collections::{BTreeMap, BTreeSet};
 
 pub const VIEW: Surface = Surface {
@@ -434,11 +434,11 @@ fn joined<'w>(parts: impl IntoIterator<Item = &'w str>) -> String {
     parts.into_iter().collect::<Vec<&str>>().join(" ")
 }
 
-fn voices<'a>(read: &'a Read, claim: &str, sign: Exit) -> Vec<(&'a String, bool)> {
+fn voices<'a>(read: &'a Read, claim: &str, sign: &dyn Fn(&'a Action) -> Vec<&'a Action>) -> Vec<(&'a String, bool)> {
     read.view
         .actions
         .iter()
-        .filter(|action| action.claim == *claim && action.exit == sign)
+        .filter(|action| action.claim == *claim).flat_map(sign)
         .map(|action| (&action.key, read.view.keys.contains(&action.key)))
         .fold(
             Vec::new(),
@@ -685,7 +685,7 @@ fn draw(context: &Context<'_>) -> Result<Item, String> {
     let quoted = |id: &String| format!("“{}”", (context.reading)(id));
     let machine = |hash: &String| (context.named)(hash);
     let sources = |id: &String| {
-        voices(read, id, Exit::Proved)
+        voices(read, id, &|action| praxis_log::exit(action.exit, || vec![action], Vec::new, Vec::new))
             .into_iter()
             .map(|(hash, counts)| match counts {
                 true => machine(hash),
@@ -695,7 +695,7 @@ fn draw(context: &Context<'_>) -> Result<Item, String> {
     };
     let doubters = |id: &String| {
         listed(
-            &voices(read, id, Exit::NotProved)
+            &voices(read, id, &|action| praxis_log::exit(action.exit, Vec::new, || vec![action], Vec::new))
                 .into_iter()
                 .map(|(hash, _)| machine(hash))
                 .collect::<Vec<String>>(),
@@ -713,7 +713,7 @@ fn draw(context: &Context<'_>) -> Result<Item, String> {
     };
     let idle = |cut: &Cut<'_>| {
         let untrusted = |id: &String| {
-            voices(read, id, Exit::Proved)
+            voices(read, id, &|action| praxis_log::exit(action.exit, || vec![action], Vec::new, Vec::new))
                 .into_iter()
                 .filter(|(_, counts)| !counts)
                 .map(|(hash, _)| machine(hash))
@@ -755,7 +755,7 @@ fn draw(context: &Context<'_>) -> Result<Item, String> {
             .collect())
     };
     let traced = |id: &String| {
-        voices(read, id, Exit::Proved)
+        voices(read, id, &|action| praxis_log::exit(action.exit, || vec![action], Vec::new, Vec::new))
             .into_iter()
             .filter(|(_, counts)| *counts)
             .map(|(hash, _)| hash)

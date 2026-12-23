@@ -215,10 +215,10 @@ pub fn seen(
         })
         .map(|action| action.id.clone())
         .collect();
-    let signed = |exit: Exit| -> BTreeSet<(String, String)> {
+    let signed = |chosen: &dyn Fn(Exit) -> bool| -> BTreeSet<(String, String)> {
         actions
             .iter()
-            .filter(|action| action.exit == exit && counts.contains(&action.id))
+            .filter(|action| chosen(action.exit) && counts.contains(&action.id))
             .map(|action| (action.claim.clone(), action.key.clone()))
             .collect()
     };
@@ -268,9 +268,9 @@ pub fn seen(
                     .map(|conclusion| (id.clone(), conclusion.clone()))
             })
             .collect(),
-        reject: signed(Exit::NotProved),
-        decline: signed(Exit::Declined),
-        accept: signed(Exit::Proved),
+        reject: signed(&|byte| crate::exit::exit(byte, || false, || true, || false)),
+        decline: signed(&|byte| crate::exit::exit(byte, || false, || false, || true)),
+        accept: signed(&|byte| crate::exit::exit(byte, || true, || false, || false)),
         sets: BTreeMap::new(),
         relations: BTreeMap::new(),
         claims,

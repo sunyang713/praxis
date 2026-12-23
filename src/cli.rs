@@ -1,5 +1,5 @@
 use praxis_core::{
-    Cause, Claim, Exit, Reason, Term, View, action, claim, context, diff, discover, last, open,
+    Cause, Claim, Reason, Term, View, action, claim, context, diff, discover, last, open,
     query, sign,
 };
 use std::collections::{BTreeMap, BTreeSet};
@@ -241,19 +241,22 @@ pub fn main(verb: &str, args: &[String], disk: crate::Disk<'_>) -> ExitCode {
                     &crate::read(&store, &last(&store)?, &crate::trusted(place, view)?)?,
                     name,
                 )?;
-                let exit = Exit::ALL
-                    .into_iter()
-                    .find(|exit| exit.code() == code.as_str())
-                    .ok_or_else(|| {
-                        format!(
-                            "{code:?} is no exit that a sign records: name 0 for proved, 1 for \
-                             not proved, or 77 for a claim of a form that is not checked"
-                        )
-                    })?;
-                Ok((
-                    vec![crate::by(&me?, |by| sign(&mut store, &on, exit, by))?],
-                    Clean::Yes,
-                ))
+                let exits: Vec<u8> = match code.as_str() {
+                    "0" => vec![0x00],
+                    "1" => vec![0x01],
+                    "77" => vec![0x4d],
+                    _ => Vec::new(),
+                };
+                match exits.as_slice() {
+                    &[exit] => Ok((
+                        vec![crate::by(&me?, |by| sign(&mut store, &on, exit, by))?],
+                        Clean::Yes,
+                    )),
+                    _ => Err(Box::<dyn Error>::from(format!(
+                        "{code:?} is no exit that a sign records: name 0 for proved, 1 for \
+                         not proved, or 77 for a claim of a form that is not checked"
+                    ))),
+                }
             }
             ("view goal" | "view aside", names @ [_, ..]) => {
                 let store = opened()?;

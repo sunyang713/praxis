@@ -68,7 +68,7 @@ pub fn claim(store: &mut Store, entry: &Claim, by: &Key<'_>) -> Result<String> {
                 let stated = rules::Stated {
                     key: by.id,
                     claim: &id,
-                    exit: Exit::Proved,
+                    exit: 0x00,
                     from: &from,
                 };
                 let held = rules::held(&log);

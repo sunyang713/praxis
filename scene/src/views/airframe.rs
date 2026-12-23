@@ -1,7 +1,7 @@
 use crate::draw::{Item, item, real};
 use crate::views::{Applies, Context, Relations, Surface};
 use crate::world::{Mark, glyph};
-use praxis_log::{Exit, View};
+use praxis_log::View;
 use std::collections::BTreeSet;
 use std::f64::consts::{FRAC_PI_2, TAU};
 
@@ -1080,7 +1080,7 @@ fn draw(context: &Context<'_>) -> Result<Item, String> {
                 (claim, exit) if claim.as_str() == id => Some(format!(
                     "{} {} {what}{}",
                     (context.named)(&action.key),
-                    if exit == Exit::Proved {
+                    if praxis_log::exit(exit, || true, || false, || false) {
                         "proved"
                     } else {
                         "did not prove"

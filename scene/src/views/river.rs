@@ -1,7 +1,7 @@
 use crate::draw::{Item, item, real};
 use crate::views::{Applies, Context, Relations, Surface};
 use crate::world::Mark;
-use praxis_log::{Claim, Exit, View};
+use praxis_log::{Claim, View};
 use std::collections::{BTreeMap, BTreeSet};
 
 pub const VIEW: Surface = Surface {
@@ -961,11 +961,7 @@ fn draw(context: &Context<'_>) -> Result<Item, String> {
             .map(|action| {
                 format!(
                     "{} by {}",
-                    match action.exit {
-                        Exit::Proved => "proved",
-                        Exit::NotProved => "not proved",
-                        Exit::Declined => "declined",
-                    },
+                    praxis_log::exit(action.exit, || "proved", || "not proved", || "declined"),
                     (context.named)(&action.key)
                 )
             })
@@ -1281,7 +1277,7 @@ fn draw(context: &Context<'_>) -> Result<Item, String> {
             .iter()
             .filter(|action| {
                 action.claim == *step
-                    && action.exit == Exit::Proved
+                    && praxis_log::exit(action.exit, || true, || false, || false)
                     && read.view.keys.contains(&action.key)
             })
             .map(|action| format!("{} proved", (context.named)(&action.key)))

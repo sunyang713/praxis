@@ -73,30 +73,7 @@ impl From<&[u8]> for Claim {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub enum Exit {
-    Proved,
-    NotProved,
-    Declined,
-}
-
-impl Exit {
-    pub const ALL: [Self; 3] = [Self::Proved, Self::NotProved, Self::Declined];
-
-    pub fn code(self) -> &'static str {
-        match self {
-            Self::Proved => "0",
-            Self::NotProved => "1",
-            Self::Declined => "77",
-        }
-    }
-}
-
-const BYTES: [(Exit, u8); 3] = [
-    (Exit::Proved, 0x00),
-    (Exit::NotProved, 0x01),
-    (Exit::Declined, 0x4d),
-];
+pub type Exit = u8;
 
 pub fn unhex(digits: &str) -> Vec<u8> {
     digits
@@ -112,12 +89,7 @@ pub fn stated(key: &str, claim: &str, exit: Exit, from: &BTreeSet<String>) -> Ve
     [key, claim]
         .into_iter()
         .flat_map(unhex)
-        .chain(
-            BYTES
-                .iter()
-                .filter(|(of, _)| *of == exit)
-                .map(|(_, byte)| *byte),
-        )
+        .chain([exit])
         .chain(from.iter().flat_map(|id| unhex(id)))
         .collect()
 }
@@ -167,10 +139,9 @@ impl TryFrom<&[u8]> for Action {
             form.iter().skip(from).take(count).copied().collect()
         };
         let listed = form.len().saturating_sub(7921);
-        let exits: Vec<Exit> = BYTES
-            .iter()
-            .filter(|(_, byte)| part(64, 1).contains(byte))
-            .map(|(exit, _)| *exit)
+        let exits: Vec<Exit> = part(64, 1)
+            .into_iter()
+            .filter(|byte| crate::exit::read(*byte, || true, || true, || true, || false))
             .collect();
         let read: Vec<Self> = exits
             .into_iter()

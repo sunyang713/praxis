@@ -422,11 +422,12 @@ pub enum Ended {
 impl std::fmt::Display for Ended {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::Signed(Exit::Proved) => f.write_str("proved"),
-            Self::Signed(Exit::NotProved) => f.write_str("not proved"),
-            Self::Signed(Exit::Declined) => {
-                f.write_str("declined, exit 77: the machine does not check a claim of this form")
-            }
+            Self::Signed(exit) => f.write_str(praxis_core::exit(
+                *exit,
+                || "proved",
+                || "not proved",
+                || "declined, exit 77: the machine does not check a claim of this form",
+            )),
             Self::Failed(end) => write!(f, "no sign, {end}"),
             Self::Already => {
                 f.write_str("no sign: the machine's key has already signed an exit on it")
@@ -475,10 +476,12 @@ pub(crate) fn ran(
             })?;
         let ran = work::run(&file, stated, LIMIT, terminal, &held)?;
         let ended = match ran.end {
-            End::Exit(code) => Exit::ALL
-                .into_iter()
-                .find(|exit| exit.code() == code.to_string())
-                .map_or(Ended::Failed(End::Exit(code)), Ended::Signed),
+            End::Exit(code) => match code {
+                0 => Ended::Signed(0x00),
+                1 => Ended::Signed(0x01),
+                77 => Ended::Signed(0x4d),
+                _ => Ended::Failed(End::Exit(code)),
+            },
             end @ (End::Signal(_) | End::Timeout) => Ended::Failed(end),
         };
         if let Ended::Signed(exit) = ended {

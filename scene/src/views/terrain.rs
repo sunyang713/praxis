@@ -198,15 +198,15 @@ fn signers<'a>(
     signs: &[Signed<'a>],
     schools: &[&'a String],
     id: &str,
-    exit: Exit,
+    chosen: &dyn for<'s> Fn(&'s Signed<'a>) -> Vec<&'s Signed<'a>>,
     counted: &dyn Fn(&Signed<'a>) -> bool,
 ) -> Vec<&'a String> {
     schools
         .iter()
         .copied()
         .filter(|key| {
-            signs.iter().any(|sign| {
-                sign.claim.as_str() == id && sign.key == *key && sign.exit == exit && counted(sign)
+            signs.iter().flat_map(chosen).any(|sign| {
+                sign.claim.as_str() == id && sign.key == *key && counted(sign)
             })
         })
         .collect()
@@ -516,16 +516,16 @@ fn draw(context: &Context<'_>) -> Result<Item, String> {
                 .collect::<Vec<String>>(),
         )
     };
-    let holders = |id: &str| signers(&debate.signs, schools, id, Exit::Proved, &always);
-    let deniers = |id: &str| signers(&debate.signs, schools, id, Exit::NotProved, &always);
-    let holding = |id: &str| signers(&present, schools, id, Exit::Proved, &counts);
-    let denying = |id: &str| signers(&present, schools, id, Exit::NotProved, &counts);
+    let holders = |id: &str| signers(&debate.signs, schools, id, &|sign| praxis_log::exit(sign.exit, || vec![sign], Vec::new, Vec::new), &always);
+    let deniers = |id: &str| signers(&debate.signs, schools, id, &|sign| praxis_log::exit(sign.exit, Vec::new, || vec![sign], Vec::new), &always);
+    let holding = |id: &str| signers(&present, schools, id, &|sign| praxis_log::exit(sign.exit, || vec![sign], Vec::new, Vec::new), &counts);
+    let denying = |id: &str| signers(&present, schools, id, &|sign| praxis_log::exit(sign.exit, Vec::new, || vec![sign], Vec::new), &counts);
     let proofs = |claim: &str| {
         listed(
             &present
                 .iter()
                 .filter(|sign| {
-                    sign.claim.as_str() == claim && sign.exit == Exit::Proved && counts(sign)
+                    sign.claim.as_str() == claim && praxis_log::exit(sign.exit, || true, || false, || false) && counts(sign)
                 })
                 .map(|sign| format!("{} proved it", named(sign.key)))
                 .collect::<Vec<String>>(),
@@ -1130,11 +1130,11 @@ fn draw(context: &Context<'_>) -> Result<Item, String> {
                     .filter(|id| ground.contains(id.as_str()))
                     .count()
             });
-            let signed_as = |exit: Exit| {
+            let signed_as = |chosen: &dyn Fn(Exit) -> bool| {
                 debate
                     .signs
                     .iter()
-                    .filter(|sign| sign.key == key && sign.exit == exit)
+                    .filter(|sign| sign.key == key && chosen(sign.exit))
                     .count()
             };
             item(
@@ -1147,8 +1147,8 @@ fn draw(context: &Context<'_>) -> Result<Item, String> {
                 "{}: it holds {} and denies {}, and its ground, with what follows from it by \
                  valid arguments, holds {}. This view {}; press to {}.",
                 upper(&name),
-                many(signed_as(Exit::Proved), "statement"),
-                many(signed_as(Exit::NotProved), "statement"),
+                many(signed_as(&|byte| praxis_log::exit(byte, || true, || false, || false)), "statement"),
+                many(signed_as(&|byte| praxis_log::exit(byte, || false, || true, || false)), "statement"),
                 many(ground, "statement"),
                 match on {
                     true => "trusts it",

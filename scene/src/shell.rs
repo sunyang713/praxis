@@ -198,7 +198,7 @@ fn proved(whole: &View, key: &str) -> (String, String) {
         .actions
         .iter()
         .filter(|action| action.key == key)
-        .map(|action| (&action.claim, matches!(action.exit, Exit::Proved)))
+        .map(|action| (&action.claim, praxis_log::exit(action.exit, || true, || false, || false)))
         .collect();
     let ran: BTreeSet<&String> = runs.iter().map(|(claim, _)| *claim).collect();
     let held: BTreeSet<&String> = runs
@@ -297,11 +297,12 @@ fn signs<'a>(read: &'a Read, id: &str) -> Vec<Signed<'a>> {
 
 fn vouched(world: &World, sign: &Signed<'_>) -> Item {
     let key = world.called(sign.key);
-    let (class, mark, verb) = match sign.exit {
-        Exit::Proved => ("proved", "✓", "proved"),
-        Exit::NotProved => ("not-proved", "✗", "not proved"),
-        Exit::Declined => ("declined", "–", "declined"),
-    };
+    let (class, mark, verb) = praxis_log::exit(
+        sign.exit,
+        || ("proved", "✓", "proved"),
+        || ("not-proved", "✗", "not proved"),
+        || ("declined", "–", "declined"),
+    );
     let doubt = if sign.counts {
         String::new()
     } else {
@@ -357,20 +358,22 @@ fn pane(
     let said = |text: &str| item("p", "why").text(text);
     let head = |text: &str| item("h3", "").text(text);
     let on = signs(read, id);
-    let vouching = |counts: bool, exit: Exit| -> Vec<Item> {
+    let vouching = |counts: bool, chosen: &dyn Fn(Exit) -> bool| -> Vec<Item> {
         on.iter()
-            .filter(|sign| sign.counts == counts && sign.exit == exit)
+            .filter(|sign| sign.counts == counts && chosen(sign.exit))
             .map(|sign| vouched(world, sign))
             .collect()
     };
-    let proofs = vouching(true, Exit::Proved);
-    let doubts = vouching(true, Exit::NotProved);
-    let foreign = vouching(false, Exit::Proved);
+    let proofs = vouching(true, &|byte| praxis_log::exit(byte, || true, || false, || false));
+    let doubts = vouching(true, &|byte| praxis_log::exit(byte, || false, || true, || false));
+    let foreign = vouching(false, &|byte| praxis_log::exit(byte, || true, || false, || false));
     let proved = !proofs.is_empty();
     let stepped = |rule: &str| -> String {
         signs(read, rule)
             .iter()
-            .filter(|sign| sign.counts && sign.exit == Exit::Proved)
+            .filter(|sign| {
+                sign.counts && praxis_log::exit(sign.exit, || true, || false, || false)
+            })
             .map(|sign| format!("{} proved", world.called(sign.key)))
             .collect::<Vec<_>>()
             .join(" and that ")
@@ -637,18 +640,19 @@ fn pane(
                 ]
                 .into_iter()
                 .chain(on.iter().map(|sign| {
-                    let (class, mark) = match sign.exit {
-                        Exit::Proved => ("proved", "✓"),
-                        Exit::NotProved => ("not-proved", "✗"),
-                        Exit::Declined => ("declined", "–"),
-                    };
+                    let (class, mark) = praxis_log::exit(
+                        sign.exit,
+                        || ("proved", "✓"),
+                        || ("not-proved", "✗"),
+                        || ("declined", "–"),
+                    );
                     item(
                         "p",
                         &format!("sign {class}{}", if sign.counts { "" } else { " foreign" }),
                     )
                     .text(&format!(
                         "{mark} sign of exit {}: the key {}, {}{}",
-                        sign.exit.code(),
+                        sign.exit,
                         sign.key,
                         world.called(sign.key),
                         if sign.counts {
@@ -910,12 +914,15 @@ pub fn scene(
         format!(
             "{} {}: {}",
             world.called(&action.key),
-            match (world.written.contains(&action.id), action.exit) {
-                (true, Exit::Proved) => "wrote",
-                (false, Exit::Proved) => "proved",
-                (_, Exit::NotProved) => "did not prove",
-                (_, Exit::Declined) => "declined",
-            },
+            praxis_log::exit(
+                action.exit,
+                || match world.written.contains(&action.id) {
+                    true => "wrote",
+                    false => "proved",
+                },
+                || "did not prove",
+                || "declined",
+            ),
             world.said(&action.claim)
         )
     };
@@ -929,12 +936,15 @@ pub fn scene(
     let ticks = ordered.iter().enumerate().map(|(index, action)| {
         let classes = [
             Some("tick"),
-            match (world.written.contains(&action.id), action.exit) {
-                (true, Exit::Proved) => Some("claim"),
-                (false, Exit::Proved) => Some("proved"),
-                (_, Exit::NotProved) => Some("not-proved"),
-                (_, Exit::Declined) => None,
-            },
+            praxis_log::exit(
+                action.exit,
+                || match world.written.contains(&action.id) {
+                    true => Some("claim"),
+                    false => Some("proved"),
+                },
+                || Some("not-proved"),
+                || None,
+            ),
             (index < basis.count).then_some("past"),
             (index + 1 == basis.count).then_some("now"),
             hits.get(index).copied().unwrap_or(false).then_some("hit"),

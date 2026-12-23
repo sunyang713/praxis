@@ -161,3 +161,7 @@ pub fn read(stream: &[u8]) -> Result<Log> {
         claims: claims.into_iter().map(|entry| (entry.id(), entry)).collect(),
     })
 }
+
+mod exit;
+
+pub use exit::exit;

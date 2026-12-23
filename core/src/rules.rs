@@ -4,7 +4,7 @@
 
 use fips205::slh_dsa_sha2_128s::PublicKey;
 use fips205::traits::{SerDes, Verifier};
-use praxis_log::{Action, Claim, Exit, Log, encoded, hash, stated, unhex};
+use praxis_log::{Action, Claim, Exit, Log, encoded, exit, hash, stated, unhex};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// What a store contains. A place is an action's position in the log, and the
@@ -243,14 +243,22 @@ pub(crate) fn unsigned<R>(
         "the key {} has already signed an exit on the claim {}",
         stated.key, stated.claim
     );
-    match (
-        held.signed
-            .get(&(stated.key.to_owned(), stated.claim.to_owned())),
-        stated.exit,
-    ) {
-        (Some((place, Exit::Proved)), Exit::Proved) if *place < before => already(said),
-        (Some((place, _)), _) if *place < before => refuse(said),
-        (Some(_) | None, _) => accept(),
+    match held
+        .signed
+        .get(&(stated.key.to_owned(), stated.claim.to_owned()))
+    {
+        Some((place, first)) if *place < before => {
+            match exit(
+                *first,
+                || exit(stated.exit, || true, || false, || false),
+                || false,
+                || false,
+            ) {
+                true => already(said),
+                false => refuse(said),
+            }
+        }
+        Some(_) | None => accept(),
     }
 }
 

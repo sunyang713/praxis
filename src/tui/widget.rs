@@ -25,19 +25,11 @@ const FAILED: Style = Style::new().fg(Color::Red);
 const WORK: [&str; 4] = ["aside", "work-left", "goals", "needed"];
 
 fn ended(exit: praxis_core::Exit) -> &'static str {
-    match exit {
-        praxis_core::Exit::Proved => "proved",
-        praxis_core::Exit::NotProved => "not proved",
-        praxis_core::Exit::Declined => "declined",
-    }
+    praxis_core::exit(exit, || "proved", || "not proved", || "declined")
 }
 
 fn outcome(exit: praxis_core::Exit) -> Style {
-    match exit {
-        praxis_core::Exit::Proved => Style::new().fg(Color::Green),
-        praxis_core::Exit::NotProved => FAILED,
-        praxis_core::Exit::Declined => INK,
-    }
+    praxis_core::exit(exit, || Style::new().fg(Color::Green), || FAILED, || INK)
 }
 
 fn words(state: &State, member: &str) -> (&'static str, Color, &'static str) {
