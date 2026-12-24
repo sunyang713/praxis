@@ -1,0 +1,111 @@
+#!/usr/bin/env sh
+set -eu
+set -o pipefail
+praxis init
+praxis key planner > planner.key
+read -r planner < planner.key
+praxis key tom > tom.key
+read -r tom < tom.key
+praxis key mira > mira.key
+read -r mira < mira.key
+praxis view machine machines/tests
+shasum -a 256 machines/tests | cut -c 1-64 | xargs -I HASH grep HASH .praxis/views/default | cut -d ' ' -f 2 > tests.key
+read -r tests < tests.key
+praxis view machine machines/release
+shasum -a 256 machines/release | cut -c 1-64 | xargs -I HASH grep HASH .praxis/views/default | cut -d ' ' -f 2 > release.key
+read -r release < release.key
+praxis view machine machines/bench-laptop
+shasum -a 256 machines/bench-laptop | cut -c 1-64 | xargs -I HASH grep HASH .praxis/views/default | cut -d ' ' -f 2 > laptop.key
+read -r laptop < laptop.key
+praxis view machine machines/bench-ci
+shasum -a 256 machines/bench-ci | cut -c 1-64 | xargs -I HASH grep HASH .praxis/views/default | cut -d ' ' -f 2 > ci.key
+read -r ci < ci.key
+praxis claim --key planner "; tally 2.0 is on the package index, with signed binaries for Linux and macOS.
+(declare-fun done (String) Bool)
+(assert (= (done \"tally 2.0 release\") true))"
+praxis claim --key planner "; tally 2.0 reads CSV files whose quoted fields hold newlines.
+(declare-fun done (String) Bool)
+(assert (= (done \"csv parser\") true))"
+praxis claim --key planner "; tally's test suite passes at the commit tagged v2.0.0-rc1.
+(declare-fun done (String) Bool)
+(assert (= (done \"tests at rc1\") true))"
+praxis claim --key planner "; tally 2.0 sums a 1 GB CSV file in under 4 seconds on the reference machine.
+(declare-fun done (String) Bool)
+(assert (= (done \"speed\") true))"
+praxis claim --key planner "; Signed Linux binaries of tally 2.0 are built for x86-64 and arm64.
+(declare-fun done (String) Bool)
+(assert (= (done \"linux binaries\") true))"
+praxis claim --key planner "; Signed macOS binaries of tally 2.0 are built for arm64.
+(declare-fun done (String) Bool)
+(assert (= (done \"macos binaries\") true))"
+praxis claim --key planner "; The changelog lists every change from tally 1.9 to 2.0.
+(declare-fun done (String) Bool)
+(assert (= (done \"changelog\") true))"
+praxis claim --key planner "; Mira approves tally 2.0 for release.
+(declare-fun approved (String) Bool)
+(assert (= (approved \"tally 2.0 release\") true))"
+praxis claim --key planner --premise px-2 --conclusion px-3
+praxis claim --key planner --premise px-3 --conclusion px-5
+praxis claim --key planner --premise px-3 --conclusion px-6
+praxis claim --key planner --premise px-3 --premise px-4 --premise px-7 --conclusion px-8
+praxis claim --key planner --premise px-5 --premise px-6 --premise px-8 --conclusion px-1
+praxis view goal px-1
+praxis sign --key tom px-2 0
+praxis view trust --name "the test suite" "$tests"
+praxis view assign "$tests" '(union px-9 px-22)'
+praxis work px-9
+praxis view trust --name "the release job" "$release"
+praxis view assign "$release" px-10
+praxis work px-10
+praxis view trust --name "the benchmark on Mira's laptop" "$laptop"
+praxis view assign "$laptop" px-4
+praxis work px-4
+praxis view trust --name "the benchmark in CI" "$ci"
+praxis view assign "$ci" px-4
+praxis work px-4
+praxis claim --key planner "; Apple's notary service accepts the macOS binaries of tally 2.0.
+(declare-fun done (String) Bool)
+(assert (= (done \"notarization\") true))"
+praxis claim --key planner "; The team's Apple developer certificate is valid through March 2027.
+(declare-fun done (String) Bool)
+(assert (= (done \"apple certificate\") true))"
+praxis claim --key planner --premise px-3 --premise px-14 --conclusion px-6
+praxis claim --key planner --premise px-15 --conclusion px-14
+praxis view aside px-11
+praxis claim --key planner "; The guide to moving from tally 1.x to 2.0 is published on tally.dev.
+(declare-fun done (String) Bool)
+(assert (= (done \"migration guide\") true))"
+praxis claim --key planner "; The migration guide lists each flag that tally 2.0 renames or removes.
+(declare-fun done (String) Bool)
+(assert (= (done \"breaking changes\") true))"
+praxis claim --key planner "; Every example in the migration guide runs under tally 2.0.
+(declare-fun done (String) Bool)
+(assert (= (done \"guide examples\") true))"
+praxis claim --key planner "; Tom approves the migration guide for publication.
+(declare-fun approved (String) Bool)
+(assert (= (approved \"migration guide\") true))"
+praxis claim --key planner --premise px-19 --conclusion px-20
+praxis claim --key planner --premise px-19 --premise px-20 --conclusion px-21
+praxis claim --key planner --premise px-1 --premise px-21 --conclusion px-18
+praxis view goal px-18
+praxis sign --key mira px-19 0
+praxis work px-22
+praxis claim --key planner "; tally.dev's front page announces tally 2.0.
+(declare-fun done (String) Bool)
+(assert (= (done \"front page\") true))"
+praxis claim --key planner --premise px-1 --conclusion px-25
+praxis claim --key planner "; The install page on tally.dev names the tally 2.0 packages.
+(declare-fun done (String) Bool)
+(assert (= (done \"install page\") true))"
+praxis claim --key planner --premise px-5 --premise px-6 --conclusion px-27
+praxis view trust --name "the planner of the release" "$planner"
+praxis view trust --name "Mira" "$mira"
+praxis view trust --name "Tom" "$tom"
+praxis view trust --view sources --name "Mira" "$mira"
+praxis view trust --view sources --name "Tom" "$tom"
+praxis view trust --view sources --name "the test suite" "$tests"
+praxis view trust --view sources --name "the release job" "$release"
+praxis view trust --view sources --name "the benchmark on Mira's laptop" "$laptop"
+praxis view trust --view sources --name "the benchmark in CI" "$ci"
+praxis view goal --view sources px-1 px-18
+praxis view aside --view sources px-11

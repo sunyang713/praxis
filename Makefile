@@ -28,7 +28,7 @@ check: all
 
 SOURCE = https://github.com/sunyang713/praxis/blob/master
 
-stores = $(sort $(patsubst examples/%/Makefile,target/examples/%,$(wildcard examples/*/Makefile)) $(addprefix target/examples/,picnic decision dinner constitution))
+stores = $(sort $(patsubst examples/%/Makefile,target/examples/%,$(wildcard examples/*/Makefile)) $(addprefix target/examples/,picnic decision dinner constitution music tracker tracker-2))
 
 demo: all
 	rm -rf target/site
