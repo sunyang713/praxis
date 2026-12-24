@@ -16,6 +16,16 @@ use std::time::{Duration, Instant};
 
 const TOKENS: &str = include_str!("wui/tokens.css");
 
+pub const SHEETS: [&str; 2] = [
+    concat!(include_str!("wui/tokens.css"), include_str!("wui/style.css")),
+    include_str!("wui/arrangement.css"),
+];
+
+pub const MARKS: [&str; 2] = [
+    include_str!("../brand/mark.svg"),
+    include_str!("../brand/mark-dark.svg"),
+];
+
 const HTML: &str = "text/html; charset=utf-8";
 
 const TEXT: &str = "text/plain; charset=utf-8";

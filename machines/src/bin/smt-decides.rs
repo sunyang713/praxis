@@ -1,4 +1,4 @@
-use praxis_machines::smt::{self, Disagreement, Statement};
+use praxis_kit::smt::{self, Disagreement, Statement};
 use praxis_z3::{Answer, Z3};
 use std::io::Read;
 use std::process::ExitCode;

@@ -1,4 +1,3 @@
-#[path = "../../machines/src/smt.rs"]
 pub mod smt;
 
 mod logic;

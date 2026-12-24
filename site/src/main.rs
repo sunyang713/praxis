@@ -3,20 +3,18 @@ mod seq;
 mod vega;
 
 use leptos::prelude::*;
+use praxis::wui::{MARKS, SHEETS};
 use pulldown_cmark::{CodeBlockKind, Event, HeadingLevel, Options, Parser, Tag, TagEnd};
 use std::env;
 use std::error::Error;
 use std::path::{Component, Path, PathBuf};
 use std::process::ExitCode;
 
-const CSS: &str = concat!(
-    include_str!("../../src/wui/tokens.css"),
-    include_str!("../../src/wui/style.css")
-);
-const ARRANGEMENT: &str = include_str!("../../src/wui/arrangement.css");
+const CSS: &str = SHEETS[0];
+const ARRANGEMENT: &str = SHEETS[1];
 const DOCS: &str = include_str!("docs.css");
-const MARK: &str = include_str!("../../brand/mark.svg");
-const MARK_DARK: &str = include_str!("../../brand/mark-dark.svg");
+const MARK: &str = MARKS[0];
+const MARK_DARK: &str = MARKS[1];
 const FIRST: &str = "<h1>Praxis</h1><ul>\
     <li><a href=\"docs/\">The documentation</a></li>\
     <li><a href=\"stores/\">The example stores</a></li></ul>";

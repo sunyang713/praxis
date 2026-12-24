@@ -1,5 +1,3 @@
-pub mod smt;
-
 use serde::Deserialize;
 use std::io::Write;
 use std::path::Path;
