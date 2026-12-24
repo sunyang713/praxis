@@ -28,13 +28,21 @@ check: all
 
 SOURCE = https://github.com/sunyang713/praxis/blob/master
 
-stores = $(sort $(patsubst examples/%/Makefile,target/examples/%,$(wildcard examples/*/Makefile)))
+stores = $(sort $(patsubst examples/%/Makefile,target/examples/%,$(wildcard examples/*/Makefile)) $(addprefix target/examples/,picnic decision dinner constitution))
 
 demo: all
 	rm -rf target/site
 	target/release/site target/site $(SOURCE) docs/README.md docs/[0-9]*.md SPEC.md
 	$(MAKE) $(stores)
 	target/release/praxis wui --site target/site/stores $(foreach store,$(stores),--store $(store))
+
+target/examples/%: examples/%/claims $(addprefix target/release/,praxis $(programs))
+	rm -rf $@ $@.part
+	mkdir -p target/examples
+	cp -R examples/$* $@.part
+	cd $@.part && PATH="$(CURDIR)/target/release:$$PATH" sh claims
+	target/release/praxis verify --store $@.part
+	mv $@.part $@
 
 target/examples/%: examples/%/Makefile $(addprefix target/release/,praxis $(programs))
 	rm -rf $@ $@.part

@@ -1,0 +1,54 @@
+#!/usr/bin/env sh
+set -eu
+set -o pipefail
+praxis init
+praxis key host > host.key
+read -r host < host.key
+praxis key thursday-forecast > thursday.key
+read -r thursday < thursday.key
+praxis key friday-forecast > friday.key
+read -r friday < friday.key
+praxis view machine machines/reader
+shasum -a 256 machines/reader | cut -c 1-64 | xargs -I HASH grep HASH .praxis/views/default | cut -d ' ' -f 2 > reader.key
+read -r reader < reader.key
+praxis claim --key host "The picnic is on Saturday, 19 June 2027, in Riverside Park."
+praxis claim --key host "Saturday, 19 June 2027, is dry in Riverside Park."
+praxis claim --key host "If Saturday, 19 June 2027, is dry in Riverside Park, the picnic of that day is on the park's lawn."
+praxis claim --key host "The picnic of Saturday, 19 June 2027, is on Riverside Park's lawn."
+praxis claim --key host "If the picnic of Saturday, 19 June 2027, is on Riverside Park's lawn, its guests sit on blankets."
+praxis claim --key host "The guests of the picnic of Saturday, 19 June 2027, sit on blankets."
+praxis claim --key host "If the picnic of Saturday, 19 June 2027, is on Riverside Park's lawn, its food is cooked on the lawn's grill."
+praxis claim --key host "The food of the picnic of Saturday, 19 June 2027, is cooked on the lawn's grill."
+praxis claim --key host "Rain falls in Riverside Park on Saturday, 19 June 2027, from noon."
+praxis claim --key host "If rain falls in Riverside Park on Saturday, 19 June 2027, the picnic of that day is under the park's pavilion."
+praxis claim --key host "The picnic of Saturday, 19 June 2027, is under Riverside Park's pavilion."
+praxis claim --key host "If the picnic of Saturday, 19 June 2027, is under Riverside Park's pavilion, its guests sit at the pavilion's tables."
+praxis claim --key host "The guests of the picnic of Saturday, 19 June 2027, sit at the pavilion's tables."
+praxis claim --key host "If the picnic of Saturday, 19 June 2027, is under Riverside Park's pavilion, its food is served cold."
+praxis claim --key host "The food of the picnic of Saturday, 19 June 2027, is served cold."
+praxis claim --key host "The picnic of Saturday, 19 June 2027, has a place, seats for its guests, and a way to serve its food."
+praxis claim --key host "The cake for the picnic of Saturday, 19 June 2027, is ordered from the bakery on Mill Street."
+praxis claim --key host --premise px-2 --premise px-3 --conclusion px-4
+praxis claim --key host --premise px-4 --premise px-5 --conclusion px-6
+praxis claim --key host --premise px-4 --premise px-7 --conclusion px-8
+praxis claim --key host --premise px-9 --premise px-10 --conclusion px-11
+praxis claim --key host --premise px-11 --premise px-12 --conclusion px-13
+praxis claim --key host --premise px-11 --premise px-14 --conclusion px-15
+praxis claim --key host --premise px-4 --premise px-6 --premise px-8 --conclusion px-16
+praxis claim --key host --premise px-11 --premise px-13 --premise px-15 --conclusion px-16
+praxis claim --key host --premise px-2 --premise px-9
+praxis sign --key thursday-forecast px-2 0
+praxis sign --key friday-forecast px-9 0
+praxis view trust --name "a reader of the plan" "$reader"
+praxis view assign "$reader" '(image (converse premise) *)'
+praxis work px-18 px-19 px-20 px-21 px-22 px-23 px-24 px-25 px-26
+praxis view goal px-16
+praxis view trust --name "the host" "$host"
+praxis view trust --name "Thursday's forecast" "$thursday"
+praxis view trust --name "Friday's forecast" "$friday"
+praxis view trust --view friday --name "the host" "$host"
+praxis view trust --view friday --name "Thursday's forecast" "$thursday"
+praxis view trust --view friday --name "Friday's forecast" "$friday"
+praxis view trust --view friday --name "a reader of the plan" "$reader"
+praxis view aside --view friday px-2 px-4 px-6 px-8
+praxis view goal --view friday px-16
