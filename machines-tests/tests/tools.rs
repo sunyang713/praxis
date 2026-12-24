@@ -118,6 +118,7 @@ fn each_command_has_a_tool_of_its_name_with_its_manual_text_and_its_answers() {
                 ("claim", "claim"),
                 ("sign", "sign"),
                 ("query", "query"),
+                ("log", "log"),
                 ("context", "context"),
                 ("diff", "diff"),
                 ("work", "work"),
@@ -260,6 +261,13 @@ fn each_command_has_a_tool_of_its_name_with_its_manual_text_and_its_answers() {
                 vec!["context", "px-99"],
             ),
             ("verify", json!({}), vec!["verify"]),
+            ("log", json!({}), vec!["log"]),
+            ("log", json!({"full": true}), vec!["log", "--full"]),
+            (
+                "log",
+                json!({"store": ".", "full": false}),
+                vec!["log", "--store", "."],
+            ),
             (
                 "goal",
                 json!({"claim": ["px-3"]}),
@@ -328,7 +336,7 @@ fn each_command_has_a_tool_of_its_name_with_its_manual_text_and_its_answers() {
     ];
     let under = ["trust", "aside", "goal", "assign", "machine"];
     let top = [
-        "init", "key", "claim", "sign", "query", "context", "diff", "work", "verify",
+        "init", "key", "claim", "sign", "query", "log", "context", "diff", "work", "verify",
     ];
     let joined = under.map(|word| format!("view_{word}"));
     let foreign: Vec<(Value, Value)> = under
@@ -368,8 +376,8 @@ fn each_command_has_a_tool_of_its_name_with_its_manual_text_and_its_answers() {
                 .iter()
                 .all(|reply| reply["result"]["protocolVersion"] == json!("2025-06-18"))
             && json!(offered) == json!([top, under])
-            && described == [9, 5]
-            && foreign.len() == 24
+            && described == [10, 5]
+            && foreign.len() == 25
             && foreign.iter().all(|(refusal, reply)| {
                 reply["result"]["isError"] == json!(true)
                     && reply["result"]["content"][0]["text"] == *refusal

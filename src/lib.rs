@@ -14,4 +14,4 @@ pub use choices::{
     lines, listed, machines, named, named_views, parted, plural, read, signer, told, trust,
     trusted, without,
 };
-pub(crate) use choices::{assigned, entered, trusting};
+pub(crate) use choices::{assigned, entered, logged, trusting};

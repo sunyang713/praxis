@@ -15,7 +15,7 @@ flowchart LR
   you -->|asks| session
   session -->|calls| server
   session -->|calls| views
-  server -->|query, context, diff, and verify read| store
+  server -->|query, log, context, diff, and verify read| store
   server -->|claim and sign write actions signed with your key into| store
   views -->|goal, assign, and machine change| named
   server -->|work runs| machines
@@ -78,7 +78,7 @@ Each line gives a session one set of commands: the first server offers the comma
 
 `--key` names the private key that signs the session's claims, here the key that `praxis key me` made in the store's folder. Praxis has no default key, and `praxis mcp` started without `--key` writes no claim. `praxis view mcp` refuses `--key`, because no command under `praxis view` signs. Each server starts in any folder: at each call of a tool it looks for the store, and `praxis mcp` reads the key. Where no store is found, each tool but `init` answers with a line that names `praxis init`, and where the store has no key of that name, a tool that writes to the log answers with a line that names `praxis key`.
 
-`praxis mcp` has one tool for each command of the top level, `init`, `key`, `claim`, `sign`, `query`, `context`, `diff`, `work`, and `verify`, and no other tool. `praxis view mcp` has one tool for each command under `praxis view`, `trust`, `aside`, `goal`, `assign`, and `machine`, and no other tool. The command line and a server are the same: what you do with a command and its manual text, a session does with the tool of the command's word, arguments, and description.
+`praxis mcp` has one tool for each command of the top level, `init`, `key`, `claim`, `sign`, `query`, `log`, `context`, `diff`, `work`, and `verify`, and no other tool. `praxis view mcp` has one tool for each command under `praxis view`, `trust`, `aside`, `goal`, `assign`, and `machine`, and no other tool. The command line and a server are the same: what you do with a command and its manual text, a session does with the tool of the command's word, arguments, and description.
 
 - A tool of `praxis mcp` has its command's name, and a tool of `praxis view mcp` has the word of its command that follows `view`, as in `trust`. A tool of one server is unknown to the other.
 - A tool's description is the description of its command, which `praxis help <command>` prints. The two are one text in the program's source.

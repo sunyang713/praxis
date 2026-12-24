@@ -1,4 +1,4 @@
-pub const COMMANDS: [(&str, &str, &str); 19] = [
+pub const COMMANDS: [(&str, &str, &str); 20] = [
     (
         "init",
         "[--store DIR]",
@@ -45,14 +45,16 @@ pub const COMMANDS: [(&str, &str, &str); 19] = [
         "Serves a store to a model's session over the Model Context Protocol, on standard input \
          and standard output. Claude Code or Codex starts this command for a session.\n\n\
          The session has one tool for each command of the top level, init, key, claim, sign, \
-         query, context, diff, work, and verify, and no other tool. A tool has its command's \
+         query, log, context, diff, work, and verify, and no other tool. A tool has its \
+         command's \
          name, and a tool's description is the description of its command here. The commands \
          under view are the tools of a second interface, which praxis view mcp starts.\n\n\
          A tool's arguments are its command's arguments and options under the same names, \
          without the dashes and the brackets, and with the same meaning. An option that takes \
          a value, such as --view NAME, is a string under the option's name, view. An option or \
          an argument that the command takes more than once, such as --premise and the queries \
-         of work, is a list of strings. --public is true or false, and the --limit of work is \
+         of work, is a list of strings. --public and --full are true or false, and the \
+         --limit of work is \
          a whole number under limit. The exit of sign is the \
          string exit, and the two actions of diff are first_action and second_action. A tool \
          reads the DIR of its --store from the directory that praxis mcp started in. A tool's \
@@ -201,6 +203,28 @@ pub const COMMANDS: [(&str, &str, &str); 19] = [
          set aside and on which an assigned machine whose query selects the claim still has \
          to run. SPEC.md states the \
          grammar under the heading Queries.",
+    ),
+    (
+        "log",
+        "[--store DIR] [--full]",
+        "Prints the claims of a store and then the actions of its log, as text. The command \
+         reads the store alone: it reads no named view and takes no key, so two runs on one \
+         store print the same bytes.\n\n  \
+         praxis log\n  \
+         praxis log --full\n\n\
+         The first line is the word claims. Each claim of the store follows on a line of its \
+         own, in the order of the claims' numbers: the claim's number and its statement, as \
+         praxis query prints the two. A claim with premises is its premises, the arrow that \
+         praxis query prints, and its conclusion, and a NOT is its premises and the words no \
+         conclusion. A line with the word log follows, and then each action on a line of its \
+         own, in the order of the log: the action's id, its key, its exit, the number of the \
+         claim that it is on, and the id of each action that its from names. The command \
+         prints no signature.\n\n\
+         The command prints an id or a key as its first eight hexadecimal digits, or as more \
+         digits where eight do not tell it apart from every other id and key of the store. \
+         With --full, it prints every id and every key whole, and names each claim by its id \
+         in place of its number, in the list of claims and on each action's line. The command \
+         refuses --view and --key, and writes nothing to the store or to a named view.",
     ),
     (
         "work",
@@ -438,7 +462,7 @@ pub const COMMANDS: [(&str, &str, &str); 19] = [
     ),
 ];
 
-pub const OPTIONS: [(&str, &str); 5] = [
+pub const OPTIONS: [(&str, &str); 6] = [
     (
         "--store DIR",
         "The store is DIR/.praxis/, which praxis init --store DIR makes. Without this \
@@ -472,6 +496,14 @@ pub const OPTIONS: [(&str, &str); 5] = [
         "The time limit of each run of a machine is that count of seconds, a whole number. \
          Without this option the time limit is 90 minutes. A run that the time limit ended is \
          a failed run, which records nothing.",
+    ),
+    (
+        "--full",
+        "The command praxis log prints every id and every key whole, as 64 hexadecimal digits, \
+         and names each claim by its id in place of its number, in the list of claims and on \
+         each action's line. Without this option it prints an id or a key as its first eight \
+         digits, or as more where eight do not tell it apart from every other id and key of \
+         the store, and names a claim by its number.",
     ),
     (
         "--port PORT",
@@ -565,7 +597,8 @@ pub fn page() -> String {
              command claim writes a claim by signing exit 0 on it. The \
              command work runs machines and signs their exits with the machines' keys. The command \
              context prints a claim's context, the bytes that a machine reads, and the command \
-             sign records your judgement of a claim. The commands query, diff, and tui read. The \
+             sign records your judgement of a claim. The commands query, log, diff, and tui \
+             read. The \
              commands view trust, view aside, view goal, view assign, and view machine change \
              a named view. \
              The command mcp serves a store to a model's session, and the command view mcp \

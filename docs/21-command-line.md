@@ -11,7 +11,7 @@ The `praxis` command writes claims to a store's log, runs machines and signs the
 | `praxis sign` | A `sign` of the exit, 0 or 1, that it names on one claim: your own judgement | Nothing |
 | `praxis view trust`, `praxis view aside`, `praxis view goal`, `praxis view assign` | Nothing | The named view's file in `.praxis/views/`, in the store's folder |
 | `praxis view machine` | Nothing | The named view's file, the program's bytes in `.praxis/machines/`, and the machine's private key in `.praxis/keys/`, in the store's folder |
-| `praxis context`, `praxis query`, `praxis diff`, `praxis verify`, `praxis wui` | Nothing | Nothing |
+| `praxis context`, `praxis query`, `praxis log`, `praxis diff`, `praxis verify`, `praxis wui` | Nothing | Nothing |
 | `praxis tui` | What its keys write | The named view's file |
 | `praxis mcp` | A `sign` of exit 0 on each claim that a model's session writes, the `sign` actions of its tools `sign` and `work`, a store that its tool `init` makes, and a private key that its tool `key` makes | The file of the named view `default`, with the session's key trusted, where that named view has no file |
 | `praxis view mcp` | Nothing | What the five commands above write: the named view's file, with its goals, assigned machines, and machines, and its trust and claims set aside when you agree, and for the tool `machine` the program's bytes and the machine's private key |
@@ -120,6 +120,7 @@ Each `assign` line assigns the machine of its key the claims that its query sele
 | `praxis tui [--store DIR] [--key NAME]` | The terminal interface, where `?` lists the keys and `q` quits; [The terminal interface](22-terminal-interface.md) describes it |
 | `praxis wui [--store DIR]... [--view NAME]... [--port PORT] [--site DIR] [--scene ADDRESS [--from ADDRESS] [--probe CHANGE] [--room WIDTHxHEIGHT]] [--measure]` | The address at which it serves each store to a web browser on this computer; with `--site DIR`, the size of the log that it wrote to DIR for each store; with `--scene ADDRESS`, the scene at that address as text, and with `--room WIDTHxHEIGHT` also the camera at which the hood opens on a stage of that size; with `--measure`, the time of the slowest scene of each store. [The web interface](23-web-interface.md) describes it |
 | `praxis query [--view NAME] '<query>'` | The claims and keys a query selects, one to a line: a claim as its number, its state, and its statement |
+| `praxis log [--full]` | The store itself, read in no named view: each claim as its number and its statement, and then each action of the log in order as its id, its key, its exit, its claim, and the ids of its `from`; with `--full`, every id and key whole, and each claim by its id |
 | `praxis diff [--view NAME] <action>` | The claims that are worse now than at that action: claims no longer accepted, and claims newly in a contradiction, each with its cause and its provenance |
 | `praxis diff [--view NAME] <first action> <second action>` | The same, from the store at the first action to the store at the second |
 | `praxis diff [--view NAME] --with NAME` | The same, from the view of the command's named view to the view that also has the trust and the claims set aside of the named view that `--with` names |
@@ -146,9 +147,26 @@ The relations are `premise`, `conclusion`, `accept`, and `reject`. [Queries](../
 
 `praxis diff` exits 1 when it prints a claim that is worse, and prints `nothing made worse` and exits 0 when no claim is.
 
+`praxis log` prints the store itself, read in no named view. It prints the word `claims` on a line, each claim on a line of its own in the order of the claims' numbers, the word `log` on a line, and each action on a line of its own in the order of the log. A claim's line is the claim's number and its statement as `praxis query` prints the two, without the state that a named view gives the claim: a claim with premises is its premises, the arrow `⇒`, and its conclusion, and a NOT is its premises and the words `no conclusion`. An action's line is the action's id, its key, its exit, the number of the claim that it is on, and the id of each action that its `from` names, and the command prints no signature. For a store in which one key wrote two statements and the claim that the first implies the second, and a second key signed exit 1 on the second statement, the command prints lines of this form, with the digits of that store's ids and keys:
+
+```text
+$ praxis log
+claims
+px-1 It rains
+px-2 The street is wet
+px-3 {px-1} ⇒ px-2
+log
+1c9e02d4 7b3a90e1 0 px-1
+88f1a6b0 7b3a90e1 0 px-2 1c9e02d4
+e05d7c33 7b3a90e1 0 px-3 88f1a6b0
+42aa19f6 d60e5b28 1 px-2 e05d7c33
+```
+
+`praxis log` prints an id or a key as its first eight hexadecimal digits, or as more digits where eight do not tell it apart from every other id and key of the store. `praxis log --full` prints every id and every key whole, as 64 hexadecimal digits, and names each claim by its id in place of its number, in the list of claims and on each action's line. The output is a function of the store alone, so two runs on one store print the same bytes. `praxis log` takes `--store DIR`, refuses `--view` and `--key`, and writes nothing.
+
 `praxis verify` checks the whole store by the rules by which the store takes in an action, from the log's first action to its last. Of each claim, it checks that the id is the SHA-256 of the claim's encoding, and that each premise and the conclusion are statements that the store had when the claim entered. Of each action, it checks that the id is the SHA-256 of the action's encoding, that the store had the claim that the action names and the log had each action that its `from` lists, and that the signature verifies under the key. The rule of one `sign` for each key and claim governs a write to one store, and `praxis verify` does not apply it: [a merged store](../SPEC.md#merging) keeps two signs of one key on one claim, so a store that contains two follows the rules. When every claim and action follows the rules, the command prints one line, such as `checked 3 claims and 4 actions: each claim's id, and each action's id, signature, and from`, and exits 0. Otherwise it exits 1 and prints on standard error the first claim or action that breaks a rule, by its id, with the rule. `praxis verify` takes no `--key`, signs nothing, and writes nothing to the store. Praxis checks a signature when an action enters a store, and a command that reads the store checks no signature, so `praxis verify` is the command to run on a store that another program may have changed.
 
-`praxis mcp` has one tool for each of the commands `init`, `key`, `claim`, `sign`, `query`, `context`, `diff`, `work`, and `verify`, under the command's name, arguments, and description, and no other tool. `praxis view mcp` has one tool for each of the commands `praxis view trust`, `praxis view aside`, `praxis view goal`, `praxis view assign`, and `praxis view machine`, under the word that follows `view`, with the command's arguments and description, and no other tool. The tools take the same named views: each tool of a command that takes `--view NAME` takes an argument `view`, the name of a named view, and a call that names none reads in the named view `default`. [Claude Code and Codex](10-agents.md) describes the tools.
+`praxis mcp` has one tool for each of the commands `init`, `key`, `claim`, `sign`, `query`, `log`, `context`, `diff`, `work`, and `verify`, under the command's name, arguments, and description, and no other tool. `praxis view mcp` has one tool for each of the commands `praxis view trust`, `praxis view aside`, `praxis view goal`, `praxis view assign`, and `praxis view machine`, under the word that follows `view`, with the command's arguments and description, and no other tool. The tools take the same named views: each tool of a command that takes `--view NAME` takes an argument `view`, the name of a named view, and a call that names none reads in the named view `default`. [Claude Code and Codex](10-agents.md) describes the tools.
 
 ## The strategy program
 

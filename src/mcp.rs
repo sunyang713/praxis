@@ -125,7 +125,7 @@ const TOOLS: [(
     &[&str],
     &[(&str, Read, &str)],
     &str,
-); 14] = [
+); 15] = [
     ("init", "init", &["init"], &[], &[STORE], &["--"], &[], WRITES),
     (
         "key",
@@ -176,6 +176,16 @@ const TOOLS: [(
         &[STORE, VIEW],
         &["--"],
         &[("query", text, STRING)],
+        READS,
+    ),
+    (
+        "log",
+        "log",
+        &["log"],
+        &[],
+        &[STORE, ("full", "--full", flag, TRUTH)],
+        &[],
+        &[],
         READS,
     ),
     (

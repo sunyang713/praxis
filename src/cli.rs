@@ -1,6 +1,6 @@
 use praxis_core::{
-    Cause, Claim, Reason, Term, View, action, claim, context, diff, discover, last, open,
-    query, sign,
+    Cause, Claim, Reason, Term, View, action, claim, context, diff, discover, entries, last,
+    open, query, sign,
 };
 use std::collections::{BTreeMap, BTreeSet};
 use std::env;
@@ -23,6 +23,7 @@ struct Options {
     remove: bool,
     rest: Vec<String>,
     to: Vec<String>,
+    full: Vec<String>,
     limit: String,
 }
 
@@ -86,6 +87,13 @@ fn options(args: &[String], parsed: Options) -> Result<Options, String> {
             rest,
             Options {
                 to: parsed.to.iter().cloned().chain([value.clone()]).collect(),
+                ..parsed
+            },
+        ),
+        [flag, rest @ ..] if ["--full".to_owned()].contains(flag) => options(
+            rest,
+            Options {
+                full: vec![flag.clone()],
                 ..parsed
             },
         ),
@@ -361,6 +369,64 @@ pub fn main(
                     (Err(why), _) | (Ok(_), Err(why)) => Err(Box::<dyn Error>::from(why)),
                 }
             }
+            ("log", []) => match &options.view {
+                None => match opened() {
+                    Ok(store) => match entries(&store) {
+                        Ok(log) => Ok((
+                            match options.full.as_slice() {
+                                [_, ..] => {
+                                    let name = |id: &str| id.to_owned();
+                                    crate::logged(&log, &name, &name)
+                                }
+                                [] => {
+                                    let pool: Vec<&String> = log
+                                        .actions
+                                        .iter()
+                                        .flat_map(|action| [&action.id, &action.key])
+                                        .chain(log.claims.keys())
+                                        .collect::<BTreeSet<_>>()
+                                        .into_iter()
+                                        .collect();
+                                    let names: BTreeMap<String, String> = (8..=64_usize)
+                                        .rev()
+                                        .flat_map(|digits| {
+                                            let cut: Vec<String> = pool
+                                                .iter()
+                                                .map(|name| format!("{name:.digits$}"))
+                                                .collect();
+                                            let repeated: BTreeSet<String> = cut
+                                                .iter()
+                                                .zip(cut.iter().skip(1))
+                                                .filter(|(one, next)| [*one].contains(next))
+                                                .map(|(one, _)| one.clone())
+                                                .collect();
+                                            pool.iter()
+                                                .map(|name| (*name).clone())
+                                                .zip(cut)
+                                                .filter(|(_, prefix)| !repeated.contains(prefix))
+                                                .collect::<Vec<_>>()
+                                        })
+                                        .collect();
+                                    let id = |name: &str| match names.get(name) {
+                                        Some(digits) => digits.clone(),
+                                        None => crate::abbrev(name),
+                                    };
+                                    crate::logged(&log, &id, &|claim: &str| {
+                                        match log.numbers.get(claim) {
+                                            Some(number) => format!("px-{number}"),
+                                            None => id(claim),
+                                        }
+                                    })
+                                }
+                            },
+                            Clean::Yes,
+                        )),
+                        Err(e) => Err(Box::<dyn Error>::from(e)),
+                    },
+                    Err(e) => Err(Box::<dyn Error>::from(e)),
+                },
+                Some(_) => Err(Box::<dyn Error>::from(usage.clone())),
+            },
             ("query", [text]) => {
                 let store = opened()?;
                 let read = crate::read(&store, &last(&store)?, &crate::trusted(place, view)?)?;

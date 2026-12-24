@@ -1,7 +1,7 @@
 pub use praxis_core::VOCABULARY;
 use fips205::slh_dsa_sha2_128s::PrivateKey;
 use fips205::traits::{SerDes, Signer as _};
-use praxis_core::{Key, Name, Store, Term, View, query};
+use praxis_core::{Claim, Key, Log, Name, Store, Term, View, query};
 use std::collections::{BTreeMap, BTreeSet};
 use std::error::Error;
 use std::io::ErrorKind;
@@ -104,6 +104,69 @@ pub fn first_line(statement: &[u8]) -> String {
     )
 }
 
+fn shape(
+    entry: &Claim,
+    numbers: &BTreeMap<String, usize>,
+    name: &dyn Fn(&str) -> String,
+) -> String {
+    let premises = || {
+        entry
+            .premises
+            .iter()
+            .map(|id| (numbers.get(id), id))
+            .collect::<BTreeSet<_>>()
+            .into_iter()
+            .map(|(_, id)| name(id.as_str()))
+            .collect::<Vec<_>>()
+            .join(", ")
+    };
+    match (entry.premises.is_empty(), &entry.conclusion) {
+        (true, _) => first_line(&entry.statement),
+        (false, Some(conclusion)) => format!("{{{}}} ⇒ {}", premises(), name(conclusion.as_str())),
+        (false, None) => format!("{{{}}}, no conclusion", premises()),
+    }
+}
+
+pub(crate) fn logged(
+    log: &Log,
+    id: &dyn Fn(&str) -> String,
+    claim: &dyn Fn(&str) -> String,
+) -> Vec<String> {
+    let numbered: BTreeMap<usize, &String> = log
+        .numbers
+        .iter()
+        .map(|(name, number)| (*number, name))
+        .collect();
+    ["claims".to_owned()]
+        .into_iter()
+        .chain(
+            numbered
+                .values()
+                .flat_map(|name| match log.claims.get(name.as_str()) {
+                    Some(entry) => vec![format!(
+                        "{} {}",
+                        claim(name.as_str()),
+                        shape(entry, &log.numbers, claim)
+                    )],
+                    None => Vec::new(),
+                }),
+        )
+        .chain(["log".to_owned()])
+        .chain(log.actions.iter().map(|action| {
+            [
+                id(action.id.as_str()),
+                id(action.key.as_str()),
+                action.exit.to_string(),
+                claim(action.claim.as_str()),
+            ]
+            .into_iter()
+            .chain(action.from.iter().map(|from| id(from.as_str())))
+            .collect::<Vec<_>>()
+            .join(" ")
+        }))
+        .collect()
+}
+
 pub fn listed(read: &View, id: &str) -> String {
     match read.claims.get(id) {
         Some(entry) => {
@@ -142,17 +205,7 @@ pub fn listed(read: &View, id: &str) -> String {
                 .into_iter()
                 .reduce(|states, next| format!("{states}, {next}"))
                 .unwrap(),
-                match (entry.premises.is_empty(), &entry.conclusion) {
-                    (true, _) => first_line(&entry.statement),
-                    (false, Some(conclusion)) => format!(
-                        "{{{}}} ⇒ {}",
-                        labels(read, &entry.premises),
-                        label(read, conclusion)
-                    ),
-                    (false, None) => {
-                        format!("{{{}}}, no conclusion", labels(read, &entry.premises))
-                    }
-                }
+                shape(entry, &read.numbers, &|id| label(read, id))
             )
         }
         None => format!("key {id}"),

@@ -116,7 +116,7 @@ fn main() -> ExitCode {
             }
         },
         [
-            verb @ ("init" | "query" | "work" | "diff" | "context" | "view" | "verify"),
+            verb @ ("init" | "query" | "log" | "work" | "diff" | "context" | "view" | "verify"),
             given @ ..,
         ] if given
             .iter()
@@ -130,7 +130,7 @@ fn main() -> ExitCode {
             ExitCode::FAILURE
         }
         [
-            verb @ ("init" | "claim" | "query" | "work" | "diff" | "context" | "sign"),
+            verb @ ("init" | "claim" | "query" | "log" | "work" | "diff" | "context" | "sign"),
             ..,
         ] => cli::main(verb, &rest, &disk, &lease, &limit),
         ["tui", ..] => {
@@ -189,7 +189,8 @@ fn main() -> ExitCode {
                          claims. A wrong proposal is a claim that stays not accepted for every \
                          agent that does not trust the session's key.\n\nThis server, `praxis \
                          mcp`, has one tool for each command of the top level of `praxis`: \
-                         `init`, `key`, `claim`, `sign`, `query`, `context`, `diff`, `work`, and \
+                         `init`, `key`, `claim`, `sign`, `query`, `log`, `context`, `diff`, \
+                         `work`, and \
                          `verify`. A tool's description is the manual's text for its command. A \
                          tool takes the command's arguments and options under their names, and \
                          answers with what the command prints. A tool takes no key: each write \
