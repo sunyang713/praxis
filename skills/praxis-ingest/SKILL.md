@@ -42,7 +42,7 @@ The machines are files in the folder that `praxis help --machines` prints. In ea
 | `entails` | a claim with premises, or a NOT, by asking a model about the statements alone |
 | `solver` | the same claims, by having a model translate the statements into logic and asking the solver `z3`; its trace lists the statements of `z3`'s unsat core, a set of statements that cannot all be true together |
 
-The skill `praxis-work` sets up the named view `what-if`, which trusts the keys of `git-entails` and `entails` and assigns both machines, so the tool `work {view: "what-if"}` runs both on each claim that the goals need. `solver` is the machine of the named view `search`, which the section on the search sets up, and `work {view: "search", query: ["<claim>"]}` runs `solver` on one claim.
+The skill `praxis-work` sets up the named view `what-if`, which trusts the keys of `git-entails` and `entails` and assigns each the claims of its form, so the tool `work {view: "what-if"}` runs each on the needed claims that its query selects. `solver` is the machine of the named view `search`, which the section on the search sets up, and `work {view: "search", query: ["<claim>"]}` runs `solver` on one claim.
 
 ## The keys
 
@@ -111,7 +111,7 @@ The search is the fast check of the propositions against the store: one NOT over
    ```text
    machine {view: "search", program: "<solver>"}
    ```
-   The tool answers with the named view's lines, and the line `machine KEY HASH` gives the key of `solver`. Assign the machine with `assign {view: "search", key: ["<the key of solver>"]}`, and ask the person with the tool `trust` of `praxis view mcp` to trust that key there: `trust {view: "search", key: ["<the key of solver>"]}`. The named view `search` trusts no other key, so it accepts a NOT exactly when `solver` proved the NOT.
+   The tool answers with the named view's lines, and the line `machine KEY HASH` gives the key of `solver`. Assign the machine the claims with premises with `assign {view: "search", key: ["<the key of solver>"], query: "(image (converse premise) *)"}`, and ask the person with the tool `trust` of `praxis view mcp` to trust that key there: `trust {view: "search", key: ["<the key of solver>"]}`. The named view `search` trusts no other key, so it accepts a NOT exactly when `solver` proved the NOT.
 2. To check a set of claims X, write the NOT of X with the key `search` in a shell, which prints the NOT's id, then run `solver` on the NOT, and read whether the NOT is accepted in the named view `search`:
    ```text
    praxis claim --key search --premise <x1> --premise <x2> ...

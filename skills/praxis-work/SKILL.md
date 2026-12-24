@@ -5,7 +5,7 @@ description: Set up Praxis for a first session, and run the machines on the clai
 
 # The loop of work
 
-A machine, a program with a key of its own that proves a claim or does not, runs only when an agent runs it, so a claim stays unproved until you run the loop of work. Praxis has two MCP servers: `praxis mcp` has one tool for each command of the top level of `praxis`, and `praxis view mcp` has one tool for each command under `praxis view`, which are `trust`, `aside`, `goal`, `assign`, and `machine`. A tool has its command's word, arguments, and description, and the tool `work` of `praxis mcp` runs the loop as `praxis work` does. The goals of a named view are the claims that the person wants accepted. They need each goal, every claim that concludes a needed statement, and that claim's premises. `praxis work` runs each assigned machine of the named view once on each needed claim that the named view does not set aside, and records the exit in a `sign` action, signed with the machine's own key: exit 0 when the machine proved the claim, exit 1 when it did not, and exit 77, a decline, when the claim is not of a form that the machine checks. A named view names the person's choices, and a `sign` counts in it when it trusts the key that signed it.
+A machine, a program with a key of its own that proves a claim or does not, runs only when an agent runs it, so a claim stays unproved until you run the loop of work. Praxis has two MCP servers: `praxis mcp` has one tool for each command of the top level of `praxis`, and `praxis view mcp` has one tool for each command under `praxis view`, which are `trust`, `aside`, `goal`, `assign`, and `machine`. A tool has its command's word, arguments, and description, and the tool `work` of `praxis mcp` runs the loop as `praxis work` does. The goals of a named view are the claims that the person wants accepted. They need each goal, every claim that concludes a needed statement, and that claim's premises. `praxis work` runs each assigned machine of the named view once on each needed claim that the machine's query selects and that the named view does not set aside, and records the exit in a `sign` action, signed with the machine's own key: exit 0 when the machine proved the claim, and exit 1 when it did not. A named view names the person's choices, and a `sign` counts in it when it trusts the key that signed it.
 
 ## What the person sees
 
@@ -34,11 +34,13 @@ Call the Praxis tools for each step of this section: `trust`, `machine`, and `as
    - `trust {view: "what-if", key: ["<me>", "<entails key>", "<git-entails key>"]}`
 
    Each answer says that the person did not accept, or lists the named view's lines after the change. If the answer says that the client cannot ask the person, show the person the command that the answer names, to run in a terminal.
-6. Assign the machines in both named views, which a session may do on its own:
-   - `assign {key: ["<git-entails key>", "<entails key>"]}`
-   - `assign {view: "what-if", key: ["<git-entails key>", "<entails key>"]}`
+6. Assign each machine the claims of the form that it checks, in both named views, which a session may do on its own. A call takes one key and one query:
+   - `assign {key: ["<entails key>"], query: "(image (converse premise) *)"}`
+   - `assign {key: ["<git-entails key>"], query: "(image (converse premise) (match \"committer \"))"}`
+   - `assign {view: "what-if", key: ["<entails key>"], query: "(image (converse premise) *)"}`
+   - `assign {view: "what-if", key: ["<git-entails key>"], query: "(image (converse premise) (match \"committer \"))"}`
 
-   The tool `work` runs both on every needed claim: `git-entails` declines a claim that names no commit, and `entails` declines a statement. Where both check a claim and one proves it and the other does not, the claim is contested.
+   The first query selects the claims with premises, and the second the claims with a premise that is a commit, whose bytes contain the word `committer` and a space. The tool `work` runs each machine on the needed claims that its query selects. A machine that runs on a claim of another form does not prove the claim and signs exit 1 on it, which contests the claim where another machine proves it. Where both machines check a claim and one proves it and the other does not, the claim is contested.
 7. Run the work: `work {}`, then `work {view: "what-if"}`.
 8. Tell the person, in a few lines, what the setup did: the store and the key that it made, the machines whose keys each named view trusts now, by name, the assigned machines, and what the work ran.
 
@@ -49,7 +51,7 @@ Call the Praxis tools for each step of this section: `trust`, `machine`, and `as
 | `oracle` | any claim, by asking a model whether the claim is true |
 | `git-entails` | a claim with premises exactly one of which is a commit, by asking a model that reads that commit's files |
 
-The named view `what-if` reads a what-if: the skill `praxis-what-if` signs exit 0 on a claim with a key kept for the what-if, which the named view `what-if` alone trusts, so the claim is accepted there and nowhere else. A later release of Praxis may install machines with other bytes, and a machine with other bytes is another machine with another key: add it with the tool `machine` of `praxis view mcp`, ask the person to trust its key, assign it, and remove the earlier machine with `assign {remove: true, key: ["<its key>"]}`. Add `solver` or `oracle` to a named view in the same way.
+The named view `what-if` reads a what-if: the skill `praxis-what-if` signs exit 0 on a claim with a key kept for the what-if, which the named view `what-if` alone trusts, so the claim is accepted there and nowhere else. A later release of Praxis may install machines with other bytes, and a machine with other bytes is another machine with another key: add it with the tool `machine` of `praxis view mcp`, ask the person to trust its key, assign it the earlier machine's query, and remove the earlier machine with `assign {remove: true, key: ["<its key>"]}`. Add `solver` or `oracle` to a named view in the same way.
 
 ## Running
 
@@ -61,8 +63,9 @@ Run the work after each batch of writes, so that what you wrote is proved or not
 | The claims that the goals of the named view of the what-if need | `work {view: "what-if"}` |
 | Only the claims that a query selects | `work {query: ["(match \"deploy\")"]}` |
 | One claim | `work {query: ["px-7"]}` |
+| The needed claims, with a time limit of 60 seconds for each run | `work {limit: 60}` |
 
-The tool `work` answers with a line for each run, proved, not proved, declined, or no sign, and the machine's trace under it, and reads the store again after each run. It runs a machine on a claim once: it skips a machine whose key already has a `sign` on the claim, since the store takes one `sign` for each key and claim, so a second call directly after a first runs nothing. With no query and no goal in the named view, it answers `nothing to work`: set a goal with the tool `goal` of `praxis view mcp`, `goal {claim: ["px-N"]}`. In a named view that assigns no machine, it runs nothing and answers with nothing: assign the machines as step 6 of the first session does.
+The tool `work` answers with a line for each run, proved, not proved, or no sign, and the machine's trace under it, and reads the store again after each run. It runs a machine on the claims that the machine's query selects, and on a claim once: it skips a machine whose key already has a `sign` on the claim, since the store takes one `sign` for each key and claim, so a second call directly after a first runs nothing. With no query and no goal in the named view, it answers `nothing to work`: set a goal with the tool `goal` of `praxis view mcp`, `goal {claim: ["px-N"]}`. In a named view that assigns no machine, it runs nothing and answers with nothing: assign the machines as step 6 of the first session does.
 
 A claim that no assigned machine proved needs a change that the work cannot make: a division into premises, or a different claim, which the skill `praxis-write` writes.
 

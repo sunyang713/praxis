@@ -15,7 +15,7 @@ Praxis has two MCP servers: `praxis mcp` has one tool for each command of the to
 | What is accepted | `accepted` |
 | What is not yet accepted | `(minus * accepted)` |
 | The goals, and the claims that they need | `goals`, `needed` |
-| The work left: each needed claim that is not set aside and on which an assigned machine still has to run | `work-left` |
+| The work left: each needed claim that is not set aside and on which an assigned machine whose query selects the claim still has to run | `work-left` |
 | What a machine ran on and did not prove | `(intersect (minus * accepted) (image (converse reject) (image reject *)))` |
 | Contested claims: a trusted key signed exit 0 on the claim and another signed exit 1 | `contested` |
 | Claims in a contradiction: each a premise of an accepted NOT, a claim with premises and no conclusion, whose premises are all accepted | `contradiction` |

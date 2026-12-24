@@ -16,7 +16,7 @@ Each server starts in any folder. At each call of a tool, it looks for the neare
 
 The plugin and its servers send nothing over a network. The servers read and write one store, a folder on the same computer.
 
-`praxis mcp` runs machines through its tool `work`, as `praxis work` does: the assigned machines of a named view, on the claims that the view's goals need or on the claims that a call's queries select. The person runs `praxis work`, or a session calls the tool with the skill `praxis-work`. Four of the machines that Praxis installs, `entails`, `git-entails`, `oracle`, and `solver`, ask a model by running the `claude` command of the person's own Claude Code. Those machines send a claim's statements, and `git-entails` also lets the model read the files of one commit. A machine is a program with a key of its own, which `praxis view machine` makes, and a machine's `sign` counts only in a named view that trusts the machine's key.
+`praxis mcp` runs machines through its tool `work`, as `praxis work` does: the assigned machines of a named view, each on the claims that its own query selects among the claims that the view's goals need or that a call's queries select. The person runs `praxis work`, or a session calls the tool with the skill `praxis-work`. Four of the machines that Praxis installs, `entails`, `git-entails`, `oracle`, and `solver`, ask a model by running the `claude` command of the person's own Claude Code. Those machines send a claim's statements, and `git-entails` also lets the model read the files of one commit. A machine is a program with a key of its own, which `praxis view machine` makes, and a machine's `sign` counts only in a named view that trusts the machine's key.
 
 ## Installing
 

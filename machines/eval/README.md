@@ -11,7 +11,7 @@ flowchart LR
   C --> X --> M --> T
 ```
 
-A case is a file of statements, one a line. Each line is a premise, a line that begins with `conclusion: ` is the conclusion, and a line that begins with `#` says where the case comes from. A case with no conclusion is a NOT, which a machine proves when its premises cannot all be true. The folder gives the expected answer: a machine is right on a case in `proved/` when it exits 0, and on a case in `not-proved/` when it exits 1; any other exit gives nothing to sign and counts as no sign.
+A case is a file of statements, one a line. Each line is a premise, a line that begins with `conclusion: ` is the conclusion, and a line that begins with `#` says where the case comes from. A case with no conclusion is a NOT, which a machine proves when its premises cannot all be true. The folder gives the expected answer: a machine is right on a case in `proved/` when it exits 0, and on a case in `not-proved/` when it exits 1.
 
 ```sh
 make -C machines/eval run MACHINES="target/release/entails target/release/solver" N=5
