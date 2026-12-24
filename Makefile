@@ -25,12 +25,10 @@ check: all
 	$(CARGO) deny --workspace check licenses
 	rm -rf target/examples
 	$(MAKE) $(stores)
-	examples/check target/release/praxis examples/texts target/examples $(names)
 
 SOURCE = https://github.com/sunyang713/praxis/blob/master
 
-names = $(sort $(patsubst examples/%/claims,%,$(shell grep -l '^write ' examples/*/claims)))
-stores = $(addprefix target/examples/,$(names))
+stores = $(sort $(patsubst examples/%/Makefile,target/examples/%,$(wildcard examples/*/Makefile)))
 
 demo: all
 	rm -rf target/site
@@ -38,13 +36,13 @@ demo: all
 	$(MAKE) $(stores)
 	target/release/praxis wui --site target/site/stores $(foreach store,$(stores),--store $(store))
 
-define example
-$(1): examples/$(2)/claims examples/make target/release/praxis $(sort $(foreach machine,$(shell awk '/^(run|name) /{print $$2} /^strategy /{print $$2; print $$3}' examples/$(2)/claims),$(if $(findstring /,$(machine)),examples/$(2)/$(machine),$(filter $(addprefix target/release/,$(programs)),target/release/$(machine)))))
-	rm -rf $$@
-	examples/make target/release/praxis target/examples $(2) || { rm -rf $$@ && false; }
-endef
-
-$(foreach store,$(stores),$(eval $(call example,$(store),$(notdir $(store)))))
+target/examples/%: examples/%/Makefile $(addprefix target/release/,praxis $(programs))
+	rm -rf $@ $@.part
+	mkdir -p target/examples
+	cp -R examples/$* $@.part
+	$(MAKE) -C $@.part PRAXIS=$(CURDIR)/target/release/praxis
+	target/release/praxis verify --store $@.part
+	mv $@.part $@
 
 install: all
 	mkdir -p $(DESTDIR)$(bindir) $(DESTDIR)$(libexecdir)/praxis $(DESTDIR)$(datarootdir)/praxis/git $(DESTDIR)$(datarootdir)/man/man1 $(DESTDIR)$(prefix)/.claude
