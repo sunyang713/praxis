@@ -346,6 +346,7 @@ run machines/payroll px-27 px-28 px-29 px-30 px-31 px-32 px-33 px-34 px-35 px-36
 run machines/accountant px-40 px-41 px-42 px-43 px-44 px-45 px-46 px-47 px-48 px-49 px-50 px-51
 run machines/workbook px-52 px-53 px-54 px-55
 goal px-58
+assign smt-decides (image (converse premise) *)
 strategy recalculate smt-decides
 run machines/rota px-39
 aside px-38

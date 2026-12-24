@@ -38,7 +38,7 @@ fn work_names_a_sign_outside_a_keys_limit_gives_the_trace_and_refuses_a_changed_
     let (machine, hash) = (digits(&added, 8), digits(&added, 73));
     let signed = praxis(&["sign", "--key", "judge", "px-1", "0"]);
     let chosen = [
-        praxis(&["view", "assign", &machine]),
+        praxis(&["view", "assign", &machine, "*"]),
         praxis(&["view", "trust", "--to", &digits(&signed, 0), &machine]),
     ];
     let said = |claim: &str| {

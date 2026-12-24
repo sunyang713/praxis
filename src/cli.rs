@@ -8,6 +8,7 @@ use std::error::Error;
 use std::io::{self, Write};
 use std::path::PathBuf;
 use std::process::ExitCode;
+use std::time::Duration;
 
 #[derive(Clone, Debug, Default)]
 struct Options {
@@ -22,6 +23,7 @@ struct Options {
     remove: bool,
     rest: Vec<String>,
     to: Vec<String>,
+    limit: String,
 }
 
 fn options(args: &[String], parsed: Options) -> Result<Options, String> {
@@ -87,6 +89,13 @@ fn options(args: &[String], parsed: Options) -> Result<Options, String> {
                 ..parsed
             },
         ),
+        [flag, value, rest @ ..] if ["--limit".to_owned()].contains(flag) => options(
+            rest,
+            Options {
+                limit: value.clone(),
+                ..parsed
+            },
+        ),
         [flag, value, rest @ ..] if flag == "--conclusion" => options(
             rest,
             Options {
@@ -145,6 +154,7 @@ pub fn main(
     args: &[String],
     disk: crate::choices::Disk<'_>,
     lease: crate::run::Lease<'_>,
+    limit: &(Vec<Duration>, String),
 ) -> ExitCode {
     let ran = (|| -> Ran {
         let start = env::current_dir()?;
@@ -290,36 +300,66 @@ pub fn main(
                 Ok((crate::lines(&after), Clean::Yes))
             }
             ("view assign" | "view machine", texts @ [_, ..]) => {
-                let (machines, assigned) = match (verb, texts) {
-                    ("view machine", [key, hash]) => Ok((
-                        BTreeMap::from([(key.clone(), hash.clone())]),
-                        BTreeSet::new(),
-                    )),
-                    ("view machine", _) => Err(usage.clone()),
-                    _ => texts.iter().try_fold(
-                        (BTreeMap::new(), BTreeSet::new()),
-                        |(machines, keys): (BTreeMap<String, String>, BTreeSet<String>), text| {
-                            crate::trusting(
-                                text,
-                                |member| Ok((machines.clone(), &keys | &member.keys)),
-                                Err,
-                            )
+                let named: Result<crate::Trusted, String> = match (verb, texts, options.remove) {
+                    ("view machine", [key, hash], _) => Ok(crate::Trusted {
+                        machines: BTreeMap::from([(key.clone(), hash.clone())]),
+                        ..crate::Trusted::default()
+                    }),
+                    ("view machine", _, _) => Err(usage.clone()),
+                    (_, [key, text], false) => crate::trusting(
+                        key,
+                        |_| match <Term as std::str::FromStr>::from_str(text) {
+                            Ok(term) => Ok(crate::Trusted {
+                                assigned: BTreeMap::from([(key.clone(), term.to_string())]),
+                                ..crate::Trusted::default()
+                            }),
+                            Err(e) => Err(format!(
+                                "{text:?} is no query: {e}. praxis view assign takes one key and \
+                                 one query, as in `praxis view assign KEY '*'`"
+                            )),
                         },
+                        Err,
                     ),
-                }?;
-                let named = crate::Trusted {
-                    machines,
-                    assigned,
-                    ..crate::Trusted::default()
+                    (_, _, false) => Err(
+                        "praxis view assign takes one key and one query, as in `praxis view \
+                         assign KEY '*'`, and with --remove it takes keys and no query"
+                            .to_owned(),
+                    ),
+                    (_, keys, true) => {
+                        keys.iter()
+                            .try_fold(crate::Trusted::default(), |named, key| {
+                                crate::trusting(
+                                    key,
+                                    |_| {
+                                        Ok(crate::joined(
+                                            &named,
+                                            &crate::Trusted {
+                                                assigned: BTreeMap::from([(
+                                                    key.clone(),
+                                                    "*".to_owned(),
+                                                )]),
+                                                ..crate::Trusted::default()
+                                            },
+                                        ))
+                                    },
+                                    Err,
+                                )
+                            })
+                    }
                 };
-                let before = crate::trusted(place, view)?;
-                let after = if options.remove {
-                    crate::parted(&before, &named)
-                } else {
-                    crate::joined(&before, &named)
-                };
-                crate::trust(place, view, &after)?;
-                Ok((crate::lines(&after), Clean::Yes))
+                match (named, crate::trusted(place, view)) {
+                    (Ok(named), Ok(before)) => {
+                        let after = match options.remove {
+                            true => crate::parted(&before, &named),
+                            false => crate::joined(&before, &named),
+                        };
+                        match crate::trust(place, view, &after) {
+                            Ok(()) => Ok((crate::lines(&after), Clean::Yes)),
+                            Err(why) => Err(Box::<dyn Error>::from(why)),
+                        }
+                    }
+                    (Err(why), _) | (Ok(_), Err(why)) => Err(Box::<dyn Error>::from(why)),
+                }
             }
             ("query", [text]) => {
                 let store = opened()?;
@@ -366,9 +406,14 @@ pub fn main(
                     .map(|text| text.parse::<Term>())
                     .collect::<Result<Vec<_>, _>>()?;
                 let choices = crate::trusted(place, view)?;
-                match crate::assigned(place, &choices, disk, Ok, Err)?.as_slice() {
-                    [] => Ok((Vec::new(), Clean::Yes)),
-                    named => {
+                let within: Result<Duration, String> =
+                    match (options.limit.as_str(), limit.0.as_slice()) {
+                        ("", _) => Ok(crate::run::LIMIT),
+                        (_, [given, ..]) => Ok(*given),
+                        (_, []) => Err(limit.1.clone()),
+                    };
+                match (within, crate::assigned(place, &choices, disk, Ok, Err)?.as_slice()) {
+                    (Ok(limit), named @ [_, ..]) => {
                         let terminal = crate::work::terminal()?;
                         crate::run::worked(
                             store,
@@ -380,6 +425,7 @@ pub fn main(
                                 Some(tty) => vec![tty],
                                 None => Vec::new(),
                             },
+                            limit,
                             disk,
                             lease,
                             &|line, traced| match told(line, traced) {
@@ -398,6 +444,8 @@ pub fn main(
                             |why| Err(Box::<dyn Error>::from(why)),
                         )
                     }
+                    (Ok(_), []) => Ok((Vec::new(), Clean::Yes)),
+                    (Err(why), _) => Err(Box::<dyn Error>::from(why)),
                 }
             }
             ("diff", actions @ ([] | [_] | [_, _])) => {

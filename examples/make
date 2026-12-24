@@ -21,18 +21,25 @@ names its step, and the rest of the line gives the step's arguments:
                               source with praxis key: KEY is a lowercase
                               letter, then lowercase letters, digits, and -,
                               other than writer
-  sign KEY EXIT N...          signs with KEY the exit EXIT, 0, 1, or 77, on
+  sign KEY EXIT N...          signs with KEY the exit EXIT, 0 or 1, on
                               each claim N with praxis sign: the judgement of
                               the person or the source whose key KEY is
+  assign MACHINE QUERY        adds MACHINE to the view with praxis view
+                              machine, which makes the machine's key, and
+                              gives MACHINE the query QUERY, which selects
+                              the claims of the form that MACHINE checks,
+                              such as (image (converse premise) *)
   run MACHINE N...            adds MACHINE to the view with praxis view
                               machine, which makes the machine's key, and
                               runs MACHINE on each claim N with praxis work,
-                              which signs each exit with that key: an N is a
-                              claim or a query, such as needed
+                              which signs each exit with that key. Where no
+                              assign line above names MACHINE, its query
+                              selects the claims N of its run lines
   strategy PROGRAM MACHINE    runs the strategy PROGRAM, which writes claims
                               and prints each claim for MACHINE to prove;
                               runs MACHINE on each claim printed; and runs
-                              PROGRAM again, until it prints no claim
+                              PROGRAM again, until it prints no claim: an
+                              assign line above gives MACHINE its query
   aside N...                  sets the claims N aside in the view
   goal N...                   makes the claims N goals of the view
   name WHO NOUN               trusts WHO in the view under the name NOUN, a
@@ -54,7 +61,8 @@ claims in the order in which they are written, the lines' claims first.
 MACHINE and PROGRAM are each the path of a file from examples/NAME, such as
 machines/reader, or the name of a program that Praxis installs, such as
 smt-decides, in the folder that PRAXIS help --machines prints. The view
-trusts and assigns each MACHINE that a run line or a strategy line runs.
+trusts each MACHINE that an assign line, a run line, or a strategy line
+names, and assigns each its query.
 EOF
   exit 2
 }
@@ -143,23 +151,64 @@ machine() {
   key=$(printf '%s\n' "$lines" | awk -v hash="${hash%% *}" '$1 == "machine" && $3 == hash { print $2 }')
 }
 
+chosen() {
+  eval "printf '%s\n' \"\${query_$1-}\""
+}
+
+noted() {
+  case " $assigned " in
+    *" $key "*) ;;
+    *) assigned="$assigned $key" ;;
+  esac
+}
+
+assigns() {
+  read -r who query <<EOF
+$1
+EOF
+  [ -n "$query" ] || failed "\"assign $1\" names no MACHINE and QUERY"
+  machine "$who"
+  "$praxis" view trust --store "$store" "$key" >/dev/null
+  eval "query_$key=\$query"
+  fixed="$fixed $key"
+  noted
+}
+
 ran() {
   [ "$#" -ge 2 ] || failed "\"run $rest\" names no MACHINE and claim"
   machine "$1"
   shift
+  query=$(chosen "$key")
+  case " $fixed " in
+    *" $key "*) ;;
+    *)
+      for claim in "$@"; do
+        case $query in
+          "") query=$claim ;;
+          *) query="(union $query $claim)" ;;
+        esac
+      done
+      eval "query_$key=\$query"
+      ;;
+  esac
   "$praxis" view trust --store "$store" "$key" >/dev/null
-  "$praxis" view assign --store "$store" "$key" >/dev/null
+  "$praxis" view assign --store "$store" "$key" "$query" >/dev/null
   "$praxis" work --store "$store" "$@"
   "$praxis" view assign --store "$store" --remove "$key" >/dev/null
-  assigned="$assigned $key"
+  noted
 }
 
 solved() {
   [ "$#" -eq 2 ] || failed "\"strategy $rest\" names no PROGRAM and MACHINE"
   strategy=$(program "$1")
   machine "$2"
+  case " $fixed " in
+    *" $key "*) ;;
+    *) failed "\"strategy $rest\" names a MACHINE with no query: write a line \"assign $2 QUERY\" above it" ;;
+  esac
+  query=$(chosen "$key")
   "$praxis" view trust --store "$store" "$key" >/dev/null
-  "$praxis" view assign --store "$store" "$key" >/dev/null
+  "$praxis" view assign --store "$store" "$key" "$query" >/dev/null
   while claims=$("$strategy" --store "$store" --key writer) ||
     failed "the strategy $1 ended without its goal"
     [ -n "$claims" ]; do
@@ -167,7 +216,7 @@ solved() {
     "$praxis" work --store "$store" $claims </dev/null
   done
   "$praxis" view assign --store "$store" --remove "$key" >/dev/null
-  assigned="$assigned $key"
+  noted
 }
 
 called() {
@@ -213,6 +262,7 @@ mkdir "$store"
 "$praxis" init --store "$store" >/dev/null
 (cd "$store" && "$praxis" key writer >/dev/null)
 assigned=
+fixed=
 line=0
 held=no
 while IFS= read -r whole <&3 || [ -n "$whole" ]; do
@@ -234,6 +284,7 @@ EOF
           text=$rest
           ;;
         name) called "$rest" ;;
+        assign) assigns "$rest" ;;
         key) minted "$rest" ;;
         *) listed "$step" "$rest" ;;
       esac
@@ -241,5 +292,6 @@ EOF
   esac
 done 3<"${folder}claims"
 written
-# shellcheck disable=SC2086
-[ -z "$assigned" ] || "$praxis" view assign --store "$store" $assigned >/dev/null
+for key in $assigned; do
+  "$praxis" view assign --store "$store" "$key" "$(chosen "$key")" >/dev/null
+done

@@ -1,5 +1,5 @@
 use crate::view::{View, accepted, closure};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::ops::ControlFlow;
 use std::str::FromStr;
@@ -720,6 +720,72 @@ pub fn query(view: &View, term: &Term) -> Result<Vec<String>, Unknown> {
                     )
                 })
                 .0)
+        }
+    }
+}
+
+impl View {
+    pub fn left<R>(
+        &self,
+        assigned: &BTreeMap<String, String>,
+        among: &BTreeSet<String>,
+        found: impl FnOnce(Vec<(String, String)>) -> R,
+        refused: impl FnOnce(String) -> R,
+    ) -> R {
+        let selected: Vec<(Vec<(&String, BTreeSet<String>)>, Vec<String>)> = assigned
+            .iter()
+            .map(|(key, text)| {
+                let answered: Result<Vec<String>, String> =
+                    match <Term as FromStr>::from_str(text) {
+                        Ok(term) => match query(self, &term) {
+                            Ok(claims) => Ok(claims),
+                            Err(e) => Err(e.to_string()),
+                        },
+                        Err(e) => Err(e.to_string()),
+                    };
+                match answered {
+                    Ok(claims) => (
+                        vec![(
+                            key,
+                            claims
+                                .into_iter()
+                                .filter(|claim| {
+                                    among.contains(claim) && !self.aside.contains(claim)
+                                })
+                                .collect(),
+                        )],
+                        Vec::new(),
+                    ),
+                    Err(why) => (
+                        Vec::new(),
+                        vec![format!("the query {text} of the machine {key}: {why}")],
+                    ),
+                }
+            })
+            .collect();
+        let signed: BTreeSet<(&String, &String)> = self
+            .actions
+            .iter()
+            .map(|action| (&action.claim, &action.key))
+            .collect();
+        match selected.iter().flat_map(|(_, whys)| whys).next() {
+            Some(why) => refused(why.clone()),
+            None => found(
+                self.order
+                    .iter()
+                    .filter(|claim| self.claims.contains_key(*claim))
+                    .flat_map(|claim| {
+                        selected
+                            .iter()
+                            .flat_map(|(machines, _)| machines)
+                            .filter(|(key, claims)| {
+                                claims.contains(claim) && !signed.contains(&(claim, *key))
+                            })
+                            .map(|(key, _)| (claim.clone(), (*key).clone()))
+                            .collect::<Vec<(String, String)>>()
+                    })
+                    .collect(),
+            ),
         }
     }
 }

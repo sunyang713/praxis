@@ -24,7 +24,7 @@ pub struct Trusted {
     pub limits: BTreeSet<(String, String)>,
     pub aside: BTreeSet<String>,
     pub goals: BTreeSet<String>,
-    pub assigned: BTreeSet<String>,
+    pub assigned: BTreeMap<String, String>,
     pub machines: BTreeMap<String, String>,
     pub names: BTreeMap<String, String>,
 }
@@ -207,7 +207,12 @@ pub fn joined(trusted: &Trusted, other: &Trusted) -> Trusted {
             .collect(),
         aside: &trusted.aside | &other.aside,
         goals: &trusted.goals | &other.goals,
-        assigned: &trusted.assigned | &other.assigned,
+        assigned: trusted
+            .assigned
+            .iter()
+            .chain(&other.assigned)
+            .map(|(key, query)| (key.clone(), query.clone()))
+            .collect(),
         names: trusted
             .names
             .iter()
@@ -234,7 +239,12 @@ pub fn parted(trusted: &Trusted, other: &Trusted) -> Trusted {
             .collect(),
         aside: &trusted.aside - &other.aside,
         goals: &trusted.goals - &other.goals,
-        assigned: &trusted.assigned - &other.assigned,
+        assigned: trusted
+            .assigned
+            .iter()
+            .filter(|(key, _)| !other.assigned.contains_key(*key))
+            .map(|(key, query)| (key.clone(), query.clone()))
+            .collect(),
         names: trusted
             .names
             .iter()
@@ -261,7 +271,12 @@ pub fn lines(trusted: &Trusted) -> Vec<String> {
         )
         .chain(trusted.aside.iter().map(|claim| format!("aside {claim}")))
         .chain(trusted.goals.iter().map(|claim| format!("goal {claim}")))
-        .chain(trusted.assigned.iter().map(|key| format!("assign {key}")))
+        .chain(
+            trusted
+                .assigned
+                .iter()
+                .map(|(key, query)| format!("assign {key} {query}")),
+        )
         .chain(
             trusted
                 .machines
@@ -299,25 +314,28 @@ pub fn read(
             );
             match named {
                 Err(e) => Err(e),
-                Ok(read) => {
-                    let owing: BTreeSet<String> = praxis_core::owed(
-                        &read,
-                        &read.sets.get("needed").cloned().unwrap_or_default(),
-                        &trusted.assigned.iter().cloned().collect::<Vec<_>>(),
-                    )
-                    .into_iter()
-                    .map(|(claim, _)| claim)
-                    .collect();
-                    Ok(View {
-                        sets: read
-                            .sets
-                            .clone()
-                            .into_iter()
-                            .chain([("work-left".to_owned(), owing)])
-                            .collect(),
-                        ..read
-                    })
-                }
+                Ok(read) => read.left(
+                    &trusted.assigned,
+                    &match read.sets.get("needed") {
+                        Some(needed) => needed.clone(),
+                        None => BTreeSet::new(),
+                    },
+                    |runs| {
+                        Ok(View {
+                            sets: read
+                                .sets
+                                .clone()
+                                .into_iter()
+                                .chain([(
+                                    "work-left".to_owned(),
+                                    runs.into_iter().map(|(claim, _)| claim).collect(),
+                                )])
+                                .collect(),
+                            ..read.clone()
+                        })
+                    },
+                    |why| Err(why.into()),
+                ),
             }
         }
     }
@@ -417,6 +435,7 @@ pub fn told(
 pub(crate) struct Assigned {
     pub key: String,
     pub hash: String,
+    pub query: String,
     pub me: Person,
 }
 
@@ -430,8 +449,11 @@ pub(crate) fn assigned<R>(
     let loaded: Vec<(Vec<Assigned>, Vec<String>)> = choices
         .machines
         .iter()
-        .filter(|(key, _)| choices.assigned.contains(*key))
-        .map(|(key, hash)| {
+        .flat_map(|(key, hash)| match choices.assigned.get(key) {
+            Some(query) => vec![(key, hash, query)],
+            None => Vec::new(),
+        })
+        .map(|(key, hash, query)| {
             let program = dir.join(".praxis/machines").join(hash);
             let private = dir.join(KEYS).join(hash);
             let ((programs, unread), (privates, unkeyed)) = (disk(&program), disk(&private));
@@ -445,6 +467,7 @@ pub(crate) fn assigned<R>(
                                 vec![Assigned {
                                     key: key.clone(),
                                     hash: hash.clone(),
+                                    query: query.clone(),
                                     me,
                                 }],
                                 Vec::new(),
@@ -513,7 +536,7 @@ fn consistent<R>(
 ) -> R {
     let lacks: Vec<String> = choices
         .assigned
-        .iter()
+        .keys()
         .filter(|key| !choices.machines.contains_key(*key))
         .cloned()
         .collect();
@@ -606,14 +629,34 @@ pub fn trusted(dir: &Path, view: &str) -> Result<Trusted, String> {
                             goals: &trusted.goals | &BTreeSet::from([id.to_owned()]),
                             ..trusted
                         }),
-                        Some(("assign", key)) => Ok(Trusted {
-                            assigned: &trusted.assigned | &BTreeSet::from([key.to_owned()]),
-                            ..trusted
-                        }),
+                        Some(("assign", rest)) => match naming(rest) {
+                            (key, Some(text)) => match <Term as std::str::FromStr>::from_str(text) {
+                                Ok(term) => Ok(Trusted {
+                                    assigned: trusted
+                                        .assigned
+                                        .iter()
+                                        .map(|(held, of)| (held.clone(), of.clone()))
+                                        .chain([(key.to_owned(), term.to_string())])
+                                        .collect(),
+                                    ..trusted
+                                }),
+                                Err(e) => Err(format!(
+                                    "{}: {line:?} gives a machine's key and no query that \
+                                     praxis reads: {e}",
+                                    file.display()
+                                )),
+                            },
+                            (_, None) => Err(format!(
+                                "{}: {line:?} gives a machine's key and no query: write `assign \
+                                 <key> <query>`, as `assign <key> *` assigns the machine every \
+                                 claim",
+                                file.display()
+                            )),
+                        },
                         _ => Err(format!(
                             "{}: {line:?} is none of `trust <key> [<name>]`, `to <key> <id>`, \
-                             `aside <id>`, `goal <id>`, `assign <key>`, and `machine <key> \
-                             <hash>`",
+                             `aside <id>`, `goal <id>`, `assign <key> <query>`, and `machine \
+                             <key> <hash>`",
                             file.display()
                         )),
                     }

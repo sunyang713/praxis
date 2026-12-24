@@ -52,7 +52,8 @@ pub const COMMANDS: [(&str, &str, &str); 19] = [
          without the dashes and the brackets, and with the same meaning. An option that takes \
          a value, such as --view NAME, is a string under the option's name, view. An option or \
          an argument that the command takes more than once, such as --premise and the queries \
-         of work, is a list of strings. --public is true or false. The exit of sign is the \
+         of work, is a list of strings. --public is true or false, and the --limit of work is \
+         a whole number under limit. The exit of sign is the \
          string exit, and the two actions of diff are first_action and second_action. A tool \
          reads the DIR of its --store from the directory that praxis mcp started in. A tool's \
          answer is what its command prints on standard output, and a command's refusal is the \
@@ -108,7 +109,7 @@ pub const COMMANDS: [(&str, &str, &str); 19] = [
          its deduction, and lifting the hood keeps the position, the focus, the trust, and the claims \
          set aside. With --view NAME, the page reads with the named view NAME, a file in \
          .praxis/views/ in the store's folder, of the lines trust KEY, to KEY ID, aside ID, goal ID, \
-         assign KEY, and machine KEY HASH, where a trust line may end in the key's name. One --view applies \
+         assign KEY QUERY, and machine KEY HASH, where a trust line may end in the key's name. One --view applies \
          to every store, and one --view for each --store \
          gives each store its own view, the first --view to the first --store. With --site DIR, \
          it serves no address: it writes to DIR the application, the list of the stores, and \
@@ -197,23 +198,29 @@ pub const COMMANDS: [(&str, &str, &str); 19] = [
          of relations are premise, conclusion, accept, and reject. The second query \
          above selects px-3, the third the claims that are not accepted, and the fourth the \
          premises of px-3. work-left selects the needed claims that the named view does not \
-         set aside and on which an assigned machine still has to run. SPEC.md states the \
+         set aside and on which an assigned machine whose query selects the claim still has \
+         to run. SPEC.md states the \
          grammar under the heading Queries.",
     ),
     (
         "work",
-        "[--store DIR] [--view NAME] [<query>... | -]",
+        "[--store DIR] [--view NAME] [--limit SECONDS] [<query>... | -]",
         "Runs the assigned machines of the named view on claims, and signs each exit with the \
          private key of the machine that ran. Each argument is a query, and the claims worked \
          are the answers of all of them together; with no query, they are the claims that the \
-         goals of the named view need. In a named view with no assigned machine praxis work \
+         goals of the named view need. Each assigned machine runs on the claims worked that \
+         its own query selects, the query of its assign line. In a named view with no \
+         assigned machine praxis work \
          runs nothing and prints nothing.\n\n  \
          praxis work\n  \
-         praxis work px-1\n\n\
+         praxis work px-1\n  \
+         praxis work --limit 60\n\n\
          For each claim worked that the named view does not set aside, and each assigned \
-         machine whose key has no sign on the claim, praxis work runs the machine on the \
+         machine whose query selects the claim and whose key has no sign on it, praxis work \
+         runs the machine on the \
          claim. It records the exit code 0 in a sign of exit 0, and any other exit code in a \
-         sign of exit 1. A run that a signal or the time limit of 90 minutes ended is a \
+         sign of exit 1. The time limit of each run is 90 minutes, or the count of seconds \
+         that --limit gives. A run that a signal or the time limit ended is a \
          failed run, which records \
          nothing, and praxis work does not run it again. It then reads the store again, and \
          ends when no run is left. A claim that is accepted is still worked, so each machine \
@@ -342,21 +349,30 @@ pub const COMMANDS: [(&str, &str, &str); 19] = [
          prints the named view's lines. With --remove it removes them.\n\n  \
          praxis view goal px-3\n\n\
          The goals need each goal and, for each statement needed, every claim that concludes \
-         the statement, with that claim's premises. praxis work runs the assigned machines on \
-         the needed claims that are not set aside, and praxis query work-left lists the needed \
+         the statement, with that claim's premises. praxis work runs each assigned machine on \
+         the needed claims that its query selects and that are not set aside, and praxis \
+         query work-left lists the needed \
          claims on which an assigned machine still has to run.",
     ),
     (
         "view assign",
-        "[--store DIR] [--view NAME] [--remove] <key>...",
-        "Adds machines to the assigned machines of a named view, the machines that praxis work \
-         runs on each claim that the goals need, and prints the named view's lines. With \
-         --remove it removes them.\n\n  \
-         praxis view assign KEY\n  \
+        "[--store DIR] [--view NAME] (<key> <query> | --remove <key>...)",
+        "Assigns a machine of a named view the claims that a query selects, and prints the \
+         named view's lines. praxis work runs an assigned machine on each claim that the \
+         goals need and that the machine's query selects. With --remove it takes keys and no \
+         query, and removes each machine from the assigned machines.\n\n  \
+         praxis view assign KEY '(image (converse premise) *)'\n  \
+         praxis view assign KEY '*'\n  \
          praxis view assign --remove KEY\n\n\
          Name a machine by the key that its machine line gives, the line that praxis view \
          machine writes. The command refuses a key with no machine line in the named view. \
-         praxis work runs every assigned machine on each claim, so two assigned machines \
+         It writes the line assign KEY QUERY in the named view's file, and a second run for \
+         the same key replaces the key's query. The first query above selects the claims \
+         with premises, and the query * selects every claim. SPEC.md states the grammar of a \
+         query under the heading Queries.\n\n\
+         Assign a machine the claims of a form that it checks. A machine that runs on a claim \
+         of another form does not prove the claim, and its sign of exit 1 contests the claim \
+         where another machine proves it. Two assigned machines \
          whose keys the named view trusts and that exit 0 and 1 on one claim leave it \
          contested. A named view with no assigned machine has no work left, and praxis work \
          runs nothing in it. Assigning a machine does not trust its key: an exit of an \
@@ -375,7 +391,7 @@ pub const COMMANDS: [(&str, &str, &str); 19] = [
          makes a pair there, and it writes the line machine KEY HASH with the pair's key. The \
          command takes no key: the private key is random, and a program with a changed byte \
          has another hash, so it is another machine with another key. Assign the machine with \
-         praxis view assign KEY, and trust its key with praxis view trust KEY. The command \
+         praxis view assign KEY QUERY, and trust its key with praxis view trust KEY. The command \
          refuses a program that it cannot read, names the file, and changes nothing.",
     ),
     (
@@ -392,7 +408,8 @@ pub const COMMANDS: [(&str, &str, &str); 19] = [
          without the dashes and the brackets, and with the same meaning. An option that takes \
          a value, such as --view NAME, is a string under the option's name, view. An option or \
          an argument that the command takes more than once, such as --to, <key>..., and \
-         <claim>..., is a list of strings. --remove is true or false. A tool reads the DIR of \
+         <claim>..., is a list of strings. --remove is true or false, and the query of assign \
+         is the string query. A tool reads the DIR of \
          its --store from the directory that praxis view mcp started in. A tool's answer is \
          what its command prints on standard output, and a command's refusal is the tool's \
          error, with the line that the command prints on standard error. A tool reads no \
@@ -421,7 +438,7 @@ pub const COMMANDS: [(&str, &str, &str); 19] = [
     ),
 ];
 
-pub const OPTIONS: [(&str, &str); 4] = [
+pub const OPTIONS: [(&str, &str); 5] = [
     (
         "--store DIR",
         "The store is DIR/.praxis/, which praxis init --store DIR makes. Without this \
@@ -449,6 +466,12 @@ pub const OPTIONS: [(&str, &str); 4] = [
          their sessions. Every other command signs no action, refuses the option, and exits 1. \
          A tool of praxis mcp takes no key: each write of a session is signed with the \
          private key that praxis mcp --key named when it started.",
+    ),
+    (
+        "--limit SECONDS",
+        "The time limit of each run of a machine is that count of seconds, a whole number. \
+         Without this option the time limit is 90 minutes. A run that the time limit ended is \
+         a failed run, which records nothing.",
     ),
     (
         "--port PORT",
@@ -557,7 +580,8 @@ pub fn page() -> String {
              .praxis/views/ contains one file for each named view, with a line for each \
              key that it trusts, with its name, each action of a key's limit, each claim that \
              it sets aside, \
-             each goal, each assigned machine, and each machine of its agent's own. A named \
+             each goal, each assigned machine with its query, and each machine of its agent's \
+             own. A named \
              view with no file there trusts no key, and the commands view trust, view aside, \
              view goal, view assign, and view machine write the named view's file.\n\n\
              .praxis/machines/ contains the program of each machine that praxis view machine \

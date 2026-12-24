@@ -60,7 +60,7 @@ fn words(state: &State, member: &str) -> (&'static str, Color, &'static str) {
             Color::Reset,
             match (
                 state.read.person.as_deref() == Some(member),
-                state.read.basis.trusted.assigned.contains(member),
+                state.read.basis.trusted.assigned.contains_key(member),
             ) {
                 (true, _) => "yours",
                 (false, true) => "assigned",

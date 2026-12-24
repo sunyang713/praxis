@@ -211,7 +211,25 @@ const TOOLS: [(
         "work",
         &["work"],
         &[],
-        &[STORE, VIEW],
+        &[
+            STORE,
+            VIEW,
+            (
+                "limit",
+                "--limit",
+                |name: &str, value: &Value| match (value, value.as_u64()) {
+                    (Value::Null, _) => (Vec::new(), Vec::new()),
+                    (_, Some(seconds)) => (vec![vec![seconds.to_string()]], Vec::new()),
+                    (_, None) => (
+                        Vec::new(),
+                        vec![format!(
+                            "the argument `{name}` is a count of seconds, a whole number"
+                        )],
+                    ),
+                },
+                r#"{"type": "integer", "minimum": 0}"#,
+            ),
+        ],
         &["--"],
         &[("query", texts, LIST)],
         WRITES,
@@ -260,7 +278,7 @@ const TOOLS: [(
         &[],
         &[STORE, VIEW, REMOVE],
         &["--"],
-        &[("key", texts, LIST)],
+        &[("key", texts, LIST), ("query", text, STRING)],
         WRITES,
     ),
     (
@@ -886,6 +904,10 @@ pub fn respond(
                                                                     &queries,
                                                                     &machines,
                                                                     &[],
+                                                                    match arguments["limit"].as_u64() {
+                                                                        Some(count) => std::time::Duration::from_secs(count),
+                                                                        None => crate::run::LIMIT,
+                                                                    },
                                                                     disk,
                                                                     lease,
                                                                     &|line, traced| match piped.0.send((

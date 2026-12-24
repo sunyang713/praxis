@@ -59,6 +59,18 @@ fn main() -> ExitCode {
         },
         Err(e) => (Vec::new(), e.to_string()),
     };
+    let limit: (Vec<std::time::Duration>, String) =
+        match pico_args::Arguments::from_env().opt_value_from_str::<_, u64>("--limit") {
+            Ok(Some(count)) => (vec![std::time::Duration::from_secs(count)], String::new()),
+            Ok(None) => (Vec::new(), String::new()),
+            Err(e) => (
+                Vec::new(),
+                format!(
+                    "--limit is no count of seconds: {e}. Give the time limit of each run as a \
+                     whole number of seconds, as in `praxis work --limit 60`"
+                ),
+            ),
+        };
     match args.iter().map(String::as_str).collect::<Vec<_>>().as_slice() {
         ["help" | "--help" | "-h"] | ["view" | "key" | "verify", "--help" | "-h", ..] => {
             print!("{}", manual::usage());
@@ -120,7 +132,7 @@ fn main() -> ExitCode {
         [
             verb @ ("init" | "claim" | "query" | "work" | "diff" | "context" | "sign"),
             ..,
-        ] => cli::main(verb, &rest, &disk, &lease),
+        ] => cli::main(verb, &rest, &disk, &lease, &limit),
         ["tui", ..] => {
             let start = std::env::current_dir().unwrap();
             let refused = |said: String| {
@@ -361,6 +373,7 @@ fn main() -> ExitCode {
             },
             &disk,
             &lease,
+            &limit,
         ),
         ["key", form @ .., name] => {
             let start = std::env::current_dir().unwrap();

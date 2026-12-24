@@ -288,8 +288,8 @@ fn each_command_has_a_tool_of_its_name_with_its_manual_text_and_its_answers() {
             ),
             (
                 "assign",
-                json!({"key": [machine]}),
-                vec!["view", "assign", &machine],
+                json!({"key": [machine], "query": "*"}),
+                vec!["view", "assign", &machine, "*"],
             ),
             (
                 "trust",

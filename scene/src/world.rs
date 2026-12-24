@@ -1,6 +1,6 @@
 use crate::state::{Order, State};
 use praxis_kit::Parsed;
-use praxis_log::{Action, Log, Reason, Term, VOCABULARY, View, owed, query, seen, worse};
+use praxis_log::{Action, Log, Reason, Term, VOCABULARY, View, query, seen, worse};
 use std::cell::{OnceCell, RefCell};
 use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
@@ -25,7 +25,7 @@ pub struct Choices {
     pub limits: BTreeSet<(String, String)>,
     pub aside: BTreeSet<String>,
     pub goals: BTreeSet<String>,
-    pub assigned: BTreeSet<String>,
+    pub assigned: BTreeMap<String, String>,
     pub machines: BTreeMap<String, String>,
     pub names: BTreeMap<String, String>,
 }
@@ -99,13 +99,24 @@ pub fn choices(file: &str) -> Result<Choices, String> {
                 goals: with(&choices.goals, id),
                 ..choices
             }),
-            Some(("assign", id)) => Ok(Choices {
-                assigned: with(&choices.assigned, id),
-                ..choices
-            }),
+            Some(("assign", rest)) => match naming(rest) {
+                (key, Some(text)) => Ok(Choices {
+                    assigned: choices
+                        .assigned
+                        .iter()
+                        .map(|(held, of)| (held.clone(), of.clone()))
+                        .chain([(key.to_owned(), text.to_owned())])
+                        .collect(),
+                    ..choices
+                }),
+                (_, None) => Err(format!(
+                    "the view's file: {line:?} gives a machine's key and no query: write \
+                     `assign <key> <query>`"
+                )),
+            },
             _ => Err(format!(
                 "the view's file: {line:?} is none of `trust <key> [<name>]`, `to <key> <id>`, \
-                 `aside <id>`, `goal <id>`, `assign <key>`, and `machine <key> <hash>`"
+                 `aside <id>`, `goal <id>`, `assign <key> <query>`, and `machine <key> <hash>`"
             )),
         }
     });
@@ -659,35 +670,40 @@ impl World {
             )
         };
         let term = text.parse::<Term>().map_err(|e| e.to_string())?;
+        let answered = |view: &View| match query(view, &term) {
+            Ok(found) => Ok(found),
+            Err(e) => Err(e.to_string()),
+        };
         if ["needed", "work-left"].iter().any(|name| text.contains(name)) {
             let wide = VOCABULARY
                 .iter()
                 .skip(3)
                 .try_fold(read.view.clone(), named)?;
-            let owing: BTreeSet<String> = owed(
-                &wide,
-                &wide.sets.get("needed").cloned().unwrap_or_default(),
-                &self.choices.assigned.iter().cloned().collect::<Vec<_>>(),
-            )
-            .into_iter()
-            .map(|(claim, _)| claim)
-            .collect();
-            query(
-                &View {
-                    sets: wide
-                        .sets
-                        .clone()
-                        .into_iter()
-                        .chain([("work-left".to_owned(), owing)])
-                        .collect(),
-                    ..wide
+            wide.left(
+                &self.choices.assigned,
+                &match wide.sets.get("needed") {
+                    Some(needed) => needed.clone(),
+                    None => BTreeSet::new(),
                 },
-                &term,
+                |runs| {
+                    answered(&View {
+                        sets: wide
+                            .sets
+                            .clone()
+                            .into_iter()
+                            .chain([(
+                                "work-left".to_owned(),
+                                runs.into_iter().map(|(claim, _)| claim).collect(),
+                            )])
+                            .collect(),
+                        ..wide.clone()
+                    })
+                },
+                Err,
             )
         } else {
-            query(&read.view, &term)
+            answered(&read.view)
         }
-        .map_err(|e| e.to_string())
     }
 
     pub fn hits(&self, basis: &Basis, q: &str) -> Result<Rc<Vec<bool>>, String> {

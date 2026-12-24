@@ -285,12 +285,12 @@ fn a_named_views_file_has_the_five_lines_and_any_other_line_is_refused() {
     let made = praxis(&["init"]);
     let [a, b, c, d, e] =
         ['a', 'b', 'c', 'd', 'e'].map(|digit| std::iter::repeat_n(digit, 64).collect::<String>());
-    let lines = format!("trust {a} the forecaster\naside {c}\ngoal {c}\nassign {b}\nmachine {b} {d}\n");
+    let lines = format!("trust {a} the forecaster\naside {c}\ngoal {c}\nassign {b} *\nmachine {b} {d}\n");
     std::fs::write(views.join("five"), &lines).unwrap();
     let read = praxis(&["query", "--view", "five", "aside"]);
     let trusted = praxis(&["view", "trust", "--view", "five", "--name", " the solver ", &e]);
     let after = format!(
-        "trust {a} the forecaster\ntrust {e} the solver\naside {c}\ngoal {c}\nassign {b}\nmachine {b} {d}\n"
+        "trust {a} the forecaster\ntrust {e} the solver\naside {c}\ngoal {c}\nassign {b} *\nmachine {b} {d}\n"
     );
     assert!(
         made.status.success()
@@ -305,7 +305,7 @@ fn a_named_views_file_has_the_five_lines_and_any_other_line_is_refused() {
     let removed = praxis(&["view", "trust", "--view", "five", "--remove", &e]);
     let two = praxis(&["view", "trust", "--view", "five", "--name", "both", &a, &e]);
     let prefixed = praxis(&["view", "trust", "--view", "five", &format!("key:{e}")]);
-    let unassignable = praxis(&["view", "assign", "--view", "five", &a]);
+    let unassignable = praxis(&["view", "assign", "--view", "five", &a, "*"]);
     assert!(
         removed.status.success()
             && removed.stdout == Vec::from(lines.clone())
@@ -322,7 +322,7 @@ fn a_named_views_file_has_the_five_lines_and_any_other_line_is_refused() {
     let refused = [
         format!("key {a}\n"),
         format!("machine {a}\n"),
-        format!("assign {a}\n"),
+        format!("assign {a} *\n"),
     ]
     .map(|line| {
         std::fs::write(views.join("other"), line).unwrap();
@@ -334,6 +334,17 @@ fn a_named_views_file_has_the_five_lines_and_any_other_line_is_refused() {
         }),
         "a key line, a machine line with no key, and an assign line with no machine line are \
          refused: {refused:?}"
+    );
+    std::fs::write(views.join("bare"), format!("machine {b} {d}\nassign {b}\n")).unwrap();
+    let bare = praxis(&["query", "--view", "bare", "*"]);
+    assert!(
+        bare.status.code().unwrap() == 1
+            && bare.stdout.is_empty()
+            && bare.stderr.ends_with(
+                b"gives a machine's key and no query: write `assign <key> <query>`, as `assign \
+                  <key> *` assigns the machine every claim\n"
+            ),
+        "a view file whose assign line gives a key and no query is refused: {bare:?}"
     );
     let pathed = ["./five", ".praxis/views/five"].map(|path| praxis(&["query", "--view", path, "*"]));
     assert!(
@@ -388,8 +399,8 @@ fn view_machine_copies_the_program_under_its_hash_and_makes_its_pair_once() {
             ));
             let key: Vec<u8> = line.iter().skip(8).take(64).copied().collect();
             let again = praxis(&["view", "machine", "--view", "second", "sum"]);
-            let assigned = praxis(&["view", "assign", &String::from_utf8(key).unwrap()]);
-            let pathed = praxis(&["view", "assign", "sum"]);
+            let assigned = praxis(&["view", "assign", &String::from_utf8(key).unwrap(), "*"]);
+            let pathed = praxis(&["view", "assign", "sum", "*"]);
             assert!(
                 made.status.success()
                     && added.status.success()

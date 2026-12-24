@@ -141,7 +141,7 @@ fn the_hook_writes_the_commit_at_a_branchs_new_tip_as_a_claim() {
         [
             added,
             view(folder, &["trust", &signer]),
-            view(folder, &["assign", &signer]),
+            view(folder, &["assign", &signer, "*"]),
         ]
     });
     praxis(&["work", &first], b"");

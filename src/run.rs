@@ -11,6 +11,8 @@ pub(crate) type Lease<'a> = &'a dyn Fn(&Path, &str) -> (Vec<File>, String);
 
 type Skipped = BTreeSet<(String, String)>;
 
+pub(crate) const LIMIT: Duration = Duration::from_secs(90 * 60);
+
 pub(crate) fn worked<R>(
     store: Store,
     choices: &dyn Fn() -> (Vec<Trusted>, String),
@@ -18,6 +20,7 @@ pub(crate) fn worked<R>(
     queries: &[Term],
     machines: &[Assigned],
     terminal: &[File],
+    limit: Duration,
     disk: Disk<'_>,
     lease: Lease<'_>,
     emit: &dyn Fn(&str, &str) -> Vec<String>,
@@ -65,21 +68,20 @@ pub(crate) fn worked<R>(
                                     .map(|term| query(&viewed, term))
                                     .collect::<Result<Vec<Vec<String>>, _>>()
                                 {
-                                    Ok(found) => match praxis_core::owed(
-                                        &viewed,
+                                    Ok(found) => match viewed.left(
+                                        &machines
+                                            .iter()
+                                            .map(|of| (of.key.clone(), of.query.clone()))
+                                            .collect(),
                                         &match (queries, viewed.sets.get("needed")) {
                                             ([], Some(needed)) => needed.clone(),
                                             ([], None) => BTreeSet::new(),
                                             ([_, ..], _) => found.into_iter().flatten().collect(),
                                         },
-                                        &machines
-                                            .iter()
-                                            .map(|of| of.key.clone())
-                                            .collect::<Vec<String>>(),
-                                    )
-                                    .into_iter()
-                                    .find(|run| !skipped.contains(run))
-                                    {
+                                        Ok,
+                                        Err,
+                                    ) {
+                                        Ok(runs) => match runs.into_iter().find(|run| !skipped.contains(run)) {
                                         Some((claim, key)) => match (
                                             machines
                                                 .iter()
@@ -119,7 +121,7 @@ pub(crate) fn worked<R>(
                                                                     true => match crate::work::run(
                                                                         &file,
                                                                         stated,
-                                                                        Duration::from_secs(90 * 60),
+                                                                        limit,
                                                                         terminal.first(),
                                                                         held,
                                                                     ) {
@@ -214,6 +216,8 @@ pub(crate) fn worked<R>(
                                             }
                                         },
                                         None => ControlFlow::Break(Ok(skipped.len())),
+                                        },
+                                        Err(why) => ControlFlow::Break(Err(why)),
                                     },
                                     Err(e) => ControlFlow::Break(Err(e.to_string())),
                                 }

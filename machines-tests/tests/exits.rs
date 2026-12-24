@@ -37,7 +37,8 @@ fn a_sign_records_exit_0_or_1_and_work_signs_exit_1_for_a_machine_that_exits_wit
     let (broken, odd) = (machine("broken", "2"), machine("odd", "77"));
     let chosen = [
         &["view", "trust", &broken, &odd][..],
-        &["view", "assign", &broken, &odd],
+        &["view", "assign", &broken, "*"],
+        &["view", "assign", &odd, "*"],
         &["view", "goal", "px-1"],
     ]
     .map(praxis);

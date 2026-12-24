@@ -126,13 +126,14 @@ fn work_signs_each_run_with_its_machines_key_and_refuses_what_the_stores_folder_
     };
     let ((yes, yes_hash), (no, _), (other, _)) =
         (machine("yes", 0), machine("no", 1), machine("other", 77));
-    let unassignable = praxis(&["view", "assign", &yes]);
+    let unassignable = praxis(&["view", "assign", &yes, "*"]);
     let chosen = [
         &["view", "machine", "yes"][..],
         &["view", "machine", "no"],
         &["view", "machine", "other"],
         &["view", "trust", &yes, &no, &other],
-        &["view", "assign", &yes, &no],
+        &["view", "assign", &yes, "*"],
+        &["view", "assign", &no, "*"],
         &["view", "goal", "px-1"],
     ]
     .map(praxis);
@@ -142,7 +143,7 @@ fn work_signs_each_run_with_its_machines_key_and_refuses_what_the_stores_folder_
     let accepts = praxis(&["query", "(image accept px-1)"]);
     let rejects = praxis(&["query", "(image reject px-1)"]);
     let done = praxis(&["work"]);
-    let assigned = praxis(&["view", "assign", &other]);
+    let assigned = praxis(&["view", "assign", &other, "*"]);
     let coded = praxis(&["work"]);
     let both = praxis(&["query", "(image reject px-1)"]);
     let needed = praxis(&["view", "goal", "px-2"]);
@@ -254,6 +255,7 @@ fn context_prints_the_bytes_that_a_machine_reads_on_standard_input_under_work() 
         "view",
         "assign",
         &String::from_utf8(added.iter().skip(8).take(64).copied().collect()).unwrap(),
+        "*",
     ]);
     let read_under_work = ["px-1", "px-3"].map(|claim| {
         let worked = praxis(&["work", claim]);

@@ -369,12 +369,6 @@ premises px-47 px-72 px-51 px-24 px-8
 run smt-decides px-77 px-78 px-79 px-80 px-81 px-82 px-83 px-84 px-85
 run machines/bench px-12
 goal px-38 px-39 px-40
-run machines/datasheets needed
-run machines/brief needed
-run machines/handbook needed
-run machines/designer needed
-run smt-decides needed
-run machines/bench needed
 name machines/datasheets the suppliers' datasheets
 name machines/brief the client's brief
 name machines/handbook the engineer's handbook

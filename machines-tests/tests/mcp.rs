@@ -146,7 +146,7 @@ fn work_runs_an_assigned_machine_and_signs_its_exit_with_the_machines_key() {
     let claimed = [
         did(&["key", "me"]),
         did(&["claim", "--key", "me", "2 + 2 = 4"]),
-        did(&["view", "assign", &signer]),
+        did(&["view", "assign", &signer, "*"]),
     ];
     let call: Value = serde_json::from_str(
         r#"{"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "work", "arguments": {"query": ["px-1"]}}}"#,

@@ -46,7 +46,7 @@ fn viewed(store: &Store, shell: &Shell, basis: Basis) -> Result<Read, Box<dyn Er
             .filter(|id| !view.claims.contains_key(*id))
             .chain(&view.keys)
             .chain(&person)
-            .chain(&basis.trusted.assigned)
+            .chain(basis.trusted.assigned.keys())
             .cloned()
             .collect(),
         &view.limits,

@@ -52,7 +52,9 @@ fn the_loop_of_work_signs_exits_0_and_1_and_works_the_needed_claims_or_its_queri
     let killed = machine(&dir, "killed", "kill -9 $$");
     let chosen = [
         &["view", "trust", &yes, &no, &killed][..],
-        &["view", "assign", &yes, &no, &killed],
+        &["view", "assign", &yes, "*"],
+        &["view", "assign", &no, "*"],
+        &["view", "assign", &killed, "*"],
         &["view", "goal", "px-1"],
     ]
     .map(|args| praxis(&dir, args));
@@ -95,7 +97,7 @@ fn the_loop_of_work_signs_exits_0_and_1_and_works_the_needed_claims_or_its_queri
     let broken = machine(&dir, "broken", "exit 2");
     let chosen = [
         &["view", "trust", &broken][..],
-        &["view", "assign", &broken],
+        &["view", "assign", &broken, "*"],
         &["view", "goal", "px-1"],
     ]
     .map(|args| praxis(&dir, args));
@@ -137,7 +139,7 @@ fn the_loop_of_work_signs_exits_0_and_1_and_works_the_needed_claims_or_its_queri
     .map(|args| praxis(&dir, args));
     let unassigned = praxis(&dir, &["work"]);
     let yes = machine(&dir, "yes", "exit 0");
-    let assigned = praxis(&dir, &["view", "assign", &yes]);
+    let assigned = praxis(&dir, &["view", "assign", &yes, "*"]);
     let aimless = praxis(&dir, &["work"]);
     let aimed = praxis(&dir, &["view", "goal", "px-3"]);
     let needed = praxis(&dir, &["work"]);
@@ -173,5 +175,107 @@ fn the_loop_of_work_signs_exits_0_and_1_and_works_the_needed_claims_or_its_queri
          claim set aside, and runs none again on a claim that the machine's key has signed: \
          {made:?} {unassigned:?} {assigned:?} {aimless:?} {aimed:?} {needed:?} {done:?} \
          {aside:?} {skipped:?} {asked:?} {unrun:?}"
+    );
+
+    let dir = store("praxis-boundary-query");
+    let made = [
+        &["init"][..],
+        &["key", "me"],
+        &["claim", "--key", "me", "2 + 2 = 4"],
+        &["claim", "--key", "me", "4 is even"],
+        &[
+            "claim",
+            "--key",
+            "me",
+            "--premise",
+            "px-1",
+            "--conclusion",
+            "px-2",
+        ],
+    ]
+    .map(|args| praxis(&dir, args));
+    let reader = machine(&dir, "reader", "exit 0");
+    let premised = "(image (converse premise) *)";
+    let chosen = [
+        &["view", "assign", &reader, premised][..],
+        &["view", "goal", "px-2"],
+    ]
+    .map(|args| praxis(&dir, args));
+    let left = praxis(&dir, &["query", "work-left"]);
+    let worked = praxis(&dir, &["work"]);
+    let asked = praxis(&dir, &["work", "px-1", "px-2"]);
+    let widened = praxis(&dir, &["view", "assign", &reader, "*"]);
+    let rest = praxis(&dir, &["work"]);
+    let removed = praxis(&dir, &["view", "assign", "--remove", &reader]);
+    let unqueried = praxis(&dir, &["view", "assign", &reader]);
+    assert!(
+        made.iter()
+            .chain(&chosen)
+            .chain([&widened, &removed])
+            .all(|ran| ran.status.success())
+            && within(
+                &chosen[0].stdout,
+                &Vec::from(format!("assign {reader} {premised}\n"))
+            ) == 1
+            && left.stdout == Vec::from("px-3 [not accepted] {px-1} ⇒ px-2\n")
+            && worked.stdout == Vec::from(format!("px-3 {reader:.8}: {uncounted}\n"))
+            && asked.stdout == b"nothing to work\n"
+            && within(&widened.stdout, &Vec::from(format!("assign {reader} *\n"))) == 1
+            && within(&widened.stdout, b"assign ") == 1
+            && rest.stdout
+                == Vec::from(
+                    ["px-1", "px-2"]
+                        .map(|claim| format!("{claim} {reader:.8}: {uncounted}\n"))
+                        .concat()
+                )
+            && within(&removed.stdout, b"assign ") == 0
+            && unqueried.status.code().unwrap() == 1
+            && unqueried.stdout.is_empty(),
+        "praxis view assign writes the key's line with its query; the work left and praxis \
+         work hold a machine to the needed claims that its query selects, so the machine is \
+         not run on a needed statement outside its query, and praxis work given queries works \
+         their answers within the machine's query; a second praxis view assign for the key \
+         replaces its query, --remove takes the key and no query, and a key with no query is \
+         refused: {made:?} {chosen:?} {left:?} {worked:?} {asked:?} {widened:?} {rest:?} \
+         {removed:?} {unqueried:?}"
+    );
+
+    let dir = store("praxis-boundary-limit");
+    let made = [
+        &["init"][..],
+        &["key", "me"],
+        &["claim", "--key", "me", "2 + 2 = 4"],
+        &["claim", "--key", "me", "3 + 3 = 6"],
+    ]
+    .map(|args| praxis(&dir, args));
+    let endless = machine(&dir, "endless", "while :; do sleep 1; done");
+    let chosen = [
+        &["view", "assign", &endless, "*"][..],
+        &["view", "goal", "px-1"],
+    ]
+    .map(|args| praxis(&dir, args));
+    let worked = praxis(&dir, &["work", "--limit", "1"]);
+    let signed = praxis(&dir, &["query", "(image (union accept reject) px-1)"]);
+    let left = praxis(&dir, &["query", "work-left"]);
+    let checked = praxis(&dir, &["verify"]);
+    let unread = praxis(&dir, &["work", "--limit", "soon"]);
+    assert!(
+        made.iter().chain(&chosen).all(|ran| ran.status.success())
+            && worked.status.success()
+            && worked.stdout
+                == Vec::from(format!("px-1 {endless:.8}: no sign, the time limit\n"))
+            && signed.status.success()
+            && signed.stdout.is_empty()
+            && left.stdout == b"px-1 [not accepted] 2 + 2 = 4\n"
+            && checked.stdout.starts_with(b"checked 2 claims and 2 actions: ")
+            && unread.status.code().unwrap() == 1
+            && unread.stdout.is_empty()
+            && unread
+                .stderr
+                .starts_with(b"praxis: --limit is no count of seconds: failed to parse 'soon': "),
+        "praxis work --limit 1 ends a machine that never exits after one second and writes \
+         nothing for the run, so the claim keeps that run in the work left; a limit that is \
+         no count of seconds is refused: {made:?} {chosen:?} {worked:?} {signed:?} {left:?} \
+         {checked:?} {unread:?}"
     );
 }

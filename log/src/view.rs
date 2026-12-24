@@ -273,33 +273,6 @@ pub fn seen(
     }
 }
 
-pub fn owed(
-    view: &View,
-    claims: &BTreeSet<String>,
-    machines: &[String],
-) -> Vec<(String, String)> {
-    let signs: BTreeSet<(&String, &String)> = view
-        .actions
-        .iter()
-        .map(|action| (&action.claim, &action.key))
-        .collect();
-    let signed = &signs;
-    view.order
-        .iter()
-        .filter(|claim| {
-            claims.contains(*claim)
-                && view.claims.contains_key(*claim)
-                && !view.aside.contains(*claim)
-        })
-        .flat_map(|claim| {
-            machines
-                .iter()
-                .filter(move |machine| !signed.contains(&(claim, *machine)))
-                .map(move |machine| (claim.clone(), machine.clone()))
-        })
-        .collect()
-}
-
 fn contradictions(
     claims: &BTreeMap<String, Claim>,
     accepted: &BTreeSet<String>,

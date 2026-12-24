@@ -149,6 +149,7 @@ statement ; Ice in the intake entails a fuel flow of 600 kg/h or more at the los
  (declare-fun observed (String) Int)
  (assert (= (entails 5 4) (>= (observed "fuel flow at the loss, kg/h") 600)))
 run machines/board px-11 px-12 px-13 px-14 px-15 px-16 px-17 px-18 px-19 px-20 px-21 px-22 px-23 px-24 px-25 px-26 px-27 px-28 px-29 px-30 px-31 px-32
+assign smt-decides (image (converse premise) *)
 strategy refute smt-decides
 statement ; One engine, the left, lost power.
  (declare-fun observed (String) Int)

@@ -14,7 +14,7 @@ pub use entry::{Action, Claim, Exit, encoded, stated, unhex};
 pub use limit::limited;
 pub use query::{Name, Order, Relation, Set, Term, Unknown, query};
 pub use view::{
-    Cause, Provenance, Reason, View, Worse, accepted, diff, owed, provenance, seen, view, worse,
+    Cause, Provenance, Reason, View, Worse, accepted, diff, provenance, seen, view, worse,
 };
 
 pub const VOCABULARY: [(&str, &str); 4] = [
