@@ -1,6 +1,6 @@
 # Machines
 
-A machine is a program together with a key of its own, which signs the exits of the program's runs. The program is any executable that reads a claim's context, the claim's statement or the statements of the claim's premises and conclusion, and exits 0 when it proves the claim, 1 when it does not, and 77 when the claim is not of a form that it checks; any other exit is a failed run and leaves nothing to sign. Praxis installs the programs of six machines, and an agent can write others. `praxis view machine` adds a program to a named view as a machine and makes the machine's key. A machine's `sign` actions count only in the view of an agent that trusts the machine's key, and the assigned machines of the agent's named view are the machines that the loop of work runs on each claim.
+A machine is a program together with a key of its own, which signs the exits of the program's runs. The program is any executable that reads a claim's context, the claim's statement or the statements of the claim's premises and conclusion, and exits 0 when it proves the claim and with any other code when it does not. Praxis installs the programs of six machines, and an agent can write others. `praxis view machine` adds a program to a named view as a machine and makes the machine's key. A machine's `sign` actions count only in the view of an agent that trusts the machine's key, and the assigned machines of the agent's named view are the machines that the loop of work runs, each on the claims that its query selects.
 
 ## The machines that Praxis installs
 
@@ -15,7 +15,7 @@ The program of each machine of an install is a file in `$PREFIX/libexec/praxis/`
 | `smt-decides` | A claim with premises, and a NOT, whose statements are SMT-LIB declarations and assertions | Computing: z3, which Praxis links into the machine, decides whether the premises and the denied conclusion can all be true; [SMT-LIB statements](35-smt-lib.md) gives the text that the machine reads |
 | `solver` | A claim with premises, and a NOT | Asking a model to translate the statements into SMT-LIB, then asking z3, which Praxis links into the machine, whether the statements can all be true, with the conclusion denied where the claim has one |
 
-Each machine exits 77 on a claim that is not of the form in its row, and decides so from the context before it asks a model. Two failures are exits of 2: `git-commit` exits 2 on every claim while its file ends with no key's id, and `git-entails` exits 2 when no folder that the claim names is a repository that contains the commit. `entails` and `oracle` send the model the statements alone. `oracle`'s model answers proved only when the model is sure, so `oracle` exits 1 on a claim that the model cannot tell. `solver`'s trace lists `z3`'s unsat core, the statements that cannot all be true together, and an error in the translation is a failed run, which leaves nothing to sign. `smt-decides` asks no model: z3 runs in it with a fixed seed and a limit of 30 seconds, so the machine gives every agent the same exit on a claim that z3 decides within the limit, and its trace lists z3's unsat core as `solver`'s does.
+Each machine exits 1 on a claim that is not of the form in its row, and decides so from the context before it asks a model, so assign each machine the claims of its form. A failure is an exit of 1 as well: `git-commit` exits 1 on every claim while its file ends with no key's id, and `git-entails` exits 1 when no folder that the claim names is a repository that contains the commit. `entails` and `oracle` send the model the statements alone. `oracle`'s model answers proved only when the model is sure, so `oracle` exits 1 on a claim that the model cannot tell. `solver`'s trace lists `z3`'s unsat core, the statements that cannot all be true together, and an error in the translation is an exit of 1. `smt-decides` asks no model: z3 runs in it with a fixed seed and a limit of 30 seconds, so the machine gives every agent the same exit on a claim that z3 decides within the limit, and its trace lists z3's unsat core as `solver`'s does.
 
 ## Trusting a machine
 
@@ -45,13 +45,14 @@ The diagram shows one claim with a `sign` from each of two machines, in the view
 
 ## The assigned machines
 
-The assigned machines of a named view are a set of machines. `praxis work` runs each assigned machine once on each claim that the goals need: a machine whose key has a `sign` on the claim does not run on it again. Assign machines with `praxis view assign`, naming each machine by the key that its `machine` line gives:
+The assigned machines of a named view are a set of machines, each with a query. `praxis work` runs each assigned machine once on each claim that the goals need and that the machine's query selects: a machine whose key has a `sign` on the claim does not run on it again. Assign a machine with `praxis view assign`, naming the machine by the key that its `machine` line gives and its claims by a query:
 
 ```sh
-praxis view assign <the key of git-entails> <the key of entails>
+praxis view assign <the key of entails> '(image (converse premise) *)'
+praxis view assign <the key of git-entails> '(image (converse premise) (match "committer "))'
 ```
 
-`praxis view assign` refuses a key with no `machine` line in the named view. `praxis work` runs the copy of the program in `.praxis/machines/`, after checking that its bytes have the hash of the machine's line, and the copy remains when you move or delete the file that you added. A machine exits 77 on a claim of a form that it does not check, and `praxis work` records that exit as a `sign` too, a decline, which accepts nothing and contests nothing. Two assigned machines whose keys you trust and that exit 0 and 1 on one claim leave it contested. A named view with no assigned machine has no work left, so `praxis work` runs nothing in it. Assigning a machine does not trust its key. To run the assigned machines on a claim that no goal needs, name the claim: `praxis work px-3`. [Doing the work](07-working.md) describes the loop.
+`praxis view assign` refuses a key with no `machine` line in the named view. `praxis work` runs the copy of the program in `.praxis/machines/`, after checking that its bytes have the hash of the machine's line, and the copy remains when you move or delete the file that you added. The first query selects the claims with premises, and the second the claims with a premise that is a commit, whose bytes contain the word `committer` and a space; the query `*` selects every claim. A machine exits 1 on a claim of a form that it does not check, and `praxis work` records that exit as a `sign` of exit 1, which contests the claim where another machine proves it, so assign each machine the claims of its form. Two assigned machines whose keys you trust and that exit 0 and 1 on one claim leave it contested. A named view with no assigned machine has no work left, so `praxis work` runs nothing in it. Assigning a machine does not trust its key. To run the assigned machines on a claim that no goal needs, name the claim: `praxis work px-3`. [Doing the work](07-working.md) describes the loop.
 
 ## A machine of your own
 
@@ -60,7 +61,7 @@ You write a machine of one line in [A first store](03-first-store.md), and [SPEC
 ```sh
 praxis view machine ./mine
 praxis view trust <the machine's key>
-praxis view assign <the machine's key>
+praxis view assign <the machine's key> '<a query of the claims that it checks>'
 praxis work px-1
 ```
 
@@ -71,7 +72,7 @@ Praxis names a program by the SHA-256 of the program's bytes, and a machine's ke
 ```sh
 praxis view machine ./mine
 praxis view trust <the new machine's key>
-praxis view assign <the new machine's key>
+praxis view assign <the new machine's key> '<the earlier machine's query>'
 praxis view assign --remove <the earlier machine's key>
 ```
 

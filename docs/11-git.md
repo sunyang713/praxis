@@ -58,9 +58,9 @@ chmod +x commit-machine
 |---|---|
 | A commit with an SSH signature of the key whose id the machine contains | 0: it proves the claim |
 | A commit with no signature, with another key's signature, or with a signature that is not SSH's | 1: it does not prove the claim |
-| Any other claim | 77: the claim is not of the form that the machine checks |
+| Any other claim | 1: the claim is not of the form that the machine checks, and the machine does not prove it |
 
-The installed file alone, with no key's id after its bytes, exits 2 on every claim, a failed run, which leaves nothing to sign. The checks that a repository runs before a commit exists, such as its tests and its lint, are the work of the agent that holds the key. Praxis records only their result, the signed commit.
+The installed file alone, with no key's id after its bytes, exits 1 on every claim, so it proves none. The checks that a repository runs before a commit exists, such as its tests and its lint, are the work of the agent that holds the key. Praxis records only their result, the signed commit.
 
 ## Claims about the code
 
@@ -80,27 +80,28 @@ Put the commit's hash, which `git rev-parse master` prints, in place of `<hash>`
 
 | The claim | `git-entails` exits |
 |---|---|
-| A statement, a claim with no commit premise or with more than one, or a claim that names no absolute path between backticks | 77: the claim is not of the form that the machine checks |
-| A claim whose paths name no repository that contains the commit | 2: a failed run, which leaves nothing to sign |
+| A statement, a claim with no commit premise or with more than one, or a claim that names no absolute path between backticks | 1: the claim is not of the form that the machine checks, and the machine does not prove it |
+| A claim whose paths name no repository that contains the commit | 1: it does not prove the claim |
 | Any other claim | 0 when the model proves the claim, and 1 when it does not |
 
 The machine runs Claude Code's `claude` from `PATH`, so install Claude Code and log in to `claude`.
 
 ## Setting up a repository
 
-Create `commit-machine` as the section on the commit's machine shows, then add it and `git-entails` to the store's named view `default`, trust and assign both, and copy the hook into the repository. Run these commands in the repository, with the store's directory in place of `<store>`, and with the key that each machine's line `machine KEY HASH` gives in place of `<the two machines' keys>`:
+Create `commit-machine` as the section on the commit's machine shows, then add it and `git-entails` to the store's named view `default`, trust and assign both, and copy the hook into the repository. Run these commands in the repository, with the store's directory in place of `<store>`, and with the key that each machine's line `machine KEY HASH` gives in place of `<the commit machine's key>` and `<the key of git-entails>`:
 
 ```sh
 praxis view machine --store <store> commit-machine
 praxis view machine --store <store> $PREFIX/libexec/praxis/git-entails
-praxis view trust --store <store> <the two machines' keys>
-praxis view assign --store <store> <the two machines' keys>
+praxis view trust --store <store> <the commit machine's key> <the key of git-entails>
+praxis view assign --store <store> <the commit machine's key> '(match "committer ")'
+praxis view assign --store <store> <the key of git-entails> '(image (converse premise) (match "committer "))'
 git config praxis.store <store>
 git config praxis.branch master
 cp $PREFIX/share/praxis/git/reference-transaction "$(git rev-parse --git-common-dir)/hooks/reference-transaction"
 ```
 
-`praxis view machine` copies a program into the store's folder, makes the machine's key there, and prints the named view's lines, among them the machine's line beside the hash of the program, which `shasum -a 256` prints. `praxis view trust` adds both keys to those that the named view `default` trusts. `praxis view assign` adds both machines to the named view's assigned machines, which `praxis work` runs on each claim that the goals need. Each exits 77 on a claim that is not of its form, a decline that accepts nothing, so the commit's machine proves the commits and `git-entails` the claims about the code. An install puts the hook file at `$PREFIX/share/praxis/git/reference-transaction`, a copy of [`machines/git/reference-transaction`](../machines/git/reference-transaction). Git runs the hook only when the file is executable. The installed file is executable, and `cp` copies the file with its mode.
+`praxis view machine` copies a program into the store's folder, makes the machine's key there, and prints the named view's lines, among them the machine's line beside the hash of the program, which `shasum -a 256` prints. `praxis view trust` adds both keys to those that the named view `default` trusts. `praxis view assign` gives each machine the claims of its form: the first query selects the statements that are commits, by the word `committer` and the space after it that every commit contains, and the second the claims with such a premise. `praxis work` runs each machine on the claims that the goals need and that its query selects, so the commit's machine proves the commits and `git-entails` the claims about the code. An install puts the hook file at `$PREFIX/share/praxis/git/reference-transaction`, a copy of [`machines/git/reference-transaction`](../machines/git/reference-transaction). Git runs the hook only when the file is executable. The installed file is executable, and `cp` copies the file with its mode.
 
 | Setting | Value | Without it |
 |---|---|---|
@@ -111,7 +112,7 @@ The hook runs only when the branch moves, so write the claim of the commit at th
 
 ## What the hook does
 
-Git runs the hook after each change to a branch. When the branch that `praxis.branch` names moves to a commit, the hook gives the statement of the commit at the new tip to `praxis work -`, which runs each assigned machine of the store's named view `default` on that statement's claim and signs each exit with the machine's key. The hook has no key of its own. The commit's claim enters the store with the first `sign` of a run's exit, so the commit's machine writes the claim that it proves, and a store whose named view assigns no machine receives no claim. The hook reads only the new tip, never a parent or the history. A change to any other branch, or the deletion of the branch, writes nothing. If `praxis work` fails, the hook exits 1.
+Git runs the hook after each change to a branch. When the branch that `praxis.branch` names moves to a commit, the hook gives the statement of the commit at the new tip to `praxis work -`, which runs each assigned machine of the store's named view `default` whose query selects that statement's claim on it, and signs each exit with the machine's key. The hook has no key of its own. The commit's claim enters the store with the first `sign` of a run's exit, so the commit's machine writes the claim that it proves, and a store whose named view assigns no machine receives no claim. The hook reads only the new tip, never a parent or the history. A change to any other branch, or the deletion of the branch, writes nothing. If `praxis work` fails, the hook exits 1.
 
 ## Proving a claim about the code
 
@@ -125,7 +126,7 @@ praxis view goal --store <store> <the claim about the code>
 praxis work --store <store>
 ```
 
-The first command prints the id of the commit's claim, the second and the third each print the id of the claim that they write, and each later command takes a claim by its number or its id. The goal needs the claim with premises and its premise, the commit's claim, so `praxis work` runs both machines on each of the three claims: the commit's machine proves the commit, `git-entails` the claim with premises, and both decline the claim about the code, a statement, which is accepted once it is derived.
+The first command prints the id of the commit's claim, the second and the third each print the id of the claim that they write, and each later command takes a claim by its number or its id. The goal needs the claim with premises and its premise, the commit's claim, so `praxis work` runs each machine on the claim of its form: the commit's machine proves the commit, and `git-entails` the claim with premises. Neither runs on the claim about the code, a statement, which is accepted once it is derived.
 
 After the branch moves to a later commit, the claim about the earlier commit stays true and accepted. To check the same property of the later commit, write the claim again with the later commit in its words and as its premise, make it a goal, and take the earlier claim out of the goals with `praxis view goal --remove`. [Corrections](08-revisions.md#what-stays) states why both claims stay in the store.
 
@@ -137,7 +138,8 @@ After the branch moves to a later commit, the claim about the earlier commit sta
 praxis view machine --store <store> commit-machine
 praxis view machine --store <store> $PREFIX/libexec/praxis/git-entails
 praxis view trust --store <store> <the two new machines' keys>
-praxis view assign --store <store> <the two new machines' keys>
+praxis view assign --store <store> <the new commit machine's key> '(match "committer ")'
+praxis view assign --store <store> <the new key of git-entails> '(image (converse premise) (match "committer "))'
 praxis view assign --store <store> --remove <the earlier two machines' keys>
 ```
 

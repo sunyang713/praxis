@@ -14,7 +14,7 @@ The actions are the entries of the store's log, and every agent reads the same l
 
 ## The log
 
-A store contains claims and a log of signed actions, and every claim in the store is named by an action of the log. Every action is signed with a key, a public key of SLH-DSA-SHA2-128s, and the store checks the signature before it adds the action. No action is edited once added. The log has one type of action, the `sign`: a key's signature that states an exit on a claim, `exit 0`, `exit 1`, or `exit 77`. Three kinds of key sign:
+A store contains claims and a log of signed actions, and every claim in the store is named by an action of the log. Every action is signed with a key, a public key of SLH-DSA-SHA2-128s, and the store checks the signature before it adds the action. No action is edited once added. The log has one type of action, the `sign`: a key's signature that states an exit on a claim, `exit 0` or `exit 1`. Three kinds of key sign:
 
 - A machine's key states the exit of the machine's run on the claim.
 - A person's key states the person's own judgement of the claim.
@@ -26,7 +26,7 @@ Praxis computes every query, every diff, and every screen of the terminal interf
 
 ## Machines
 
-A machine is a program together with a key that signs the exits of its runs, and the program is any executable. A machine reads a claim's context on stdin: the claim's statement, or the statements of the claim's premises and conclusion. The machine exits 0 when it proves the claim, 1 when it does not, and 77 when the claim is not of a form that it checks; any other exit is a failed run and leaves nothing to sign.
+A machine is a program together with a key that signs the exits of its runs, and the program is any executable. A machine reads a claim's context on stdin: the claim's statement, or the statements of the claim's premises and conclusion. The machine exits 0 when it proves the claim and with any other code when it does not; a run that a signal or the time limit ended is a failed run and leaves nothing to sign.
 
 Praxis names a program by the SHA-256 of the program's bytes, and `praxis view machine` makes one key for each hash, so an edited script is a different machine with another key, and its `sign` actions count only in a named view that trusts that key. [A changed machine](05-machines.md#a-changed-machine) shows which `sign` actions count after an edit.
 
@@ -37,13 +37,13 @@ The claims and the actions define relations in a view, and the named view adds s
 | Source | Relation or set |
 |---|---|
 | A claim with premises | The relations `premise` and `conclusion` |
-| A `sign` | The relations `accept`, `reject`, and `decline` |
+| A `sign` | The relations `accept` and `reject` |
 | The claims set aside | The set `aside` |
 | The goals | The set `goals` |
 
 A `sign` counts in an agent's view when the agent trusts the key that signed it. From the relations and the sets, `view` computes which claims are accepted:
 
-- A `sign` of exit 0 that counts is an `accept`, a member of the relation `accept`, a `sign` of exit 1 that counts is a `reject`, and a `sign` of exit 77 that counts is a `decline`, which accepts nothing, rejects nothing, and contests nothing. The code font tells the two relations apart from accepted, the state of a claim.
+- A `sign` of exit 0 that counts is an `accept`, a member of the relation `accept`, and a `sign` of exit 1 that counts is a `reject`. The code font tells the two relations apart from accepted, the state of a claim.
 - A claim that is not set aside is accepted when it has an `accept`, or when it is the conclusion of an accepted claim whose premises are all accepted.
 - A claim is contested when it has an `accept` and a `reject`.
 
@@ -92,7 +92,7 @@ The command line saves each named view in the store's folder, in a file of `.pra
 trust <a key>
 aside <a claim's id>
 goal <a claim's id>
-assign <a machine's key>
+assign <a machine's key> <a query>
 machine <a machine's key> <the SHA-256 of the machine's program>
 ```
 

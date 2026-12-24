@@ -1,10 +1,10 @@
 # Doing the work
 
-Work is one run of a machine on a claim. A machine, a program that proves a claim (exit 0), does not prove it (exit 1), or declines a claim of a form that it does not check (exit 77), runs only when an agent runs it. `praxis work` runs the loop of work: it runs each assigned machine of your named view on each claim that your goals need, and signs each exit with the key of the machine that ran. `praxis work <claim>` runs the assigned machines on one claim, and `praxis sign --key me <claim> 0` states your own judgement of a claim, with no machine. Your goals and your assigned machines are choices that your named view names, a file in the store's folder.
+Work is one run of a machine on a claim. A machine, a program that proves a claim (exit 0) or does not prove it (any other exit code), runs only when an agent runs it. `praxis work` runs the loop of work: it runs each assigned machine of your named view on each claim that your goals need and that the machine's query selects, and signs each exit with the key of the machine that ran. `praxis work <claim>` runs the assigned machines on one claim, and `praxis sign --key me <claim> 0` states your own judgement of a claim, with no machine. Your goals and your assigned machines are choices that your named view names, a file in the store's folder.
 
 ## The loop of work
 
-The goals are the claims that you want accepted. The goals need the least set of claims that contains each goal and, for each statement in the set, every claim that concludes the statement, together with that claim's premises. The work left is the runs that the goals still need: each pair of a claim that the goals need and that is not set aside, and an assigned machine whose key has no `sign` on the claim. `praxis query work-left` lists the claims that still have such a run.
+The goals are the claims that you want accepted. The goals need the least set of claims that contains each goal and, for each statement in the set, every claim that concludes the statement, together with that claim's premises. The work left is the runs that the goals still need: each pair of an assigned machine and a claim that the goals need, that the machine's query selects, and that is not set aside, where the machine's key has no `sign` on the claim. `praxis query work-left` lists the claims that still have such a run.
 
 ```sh
 praxis view goal px-3
@@ -13,7 +13,6 @@ praxis work
 ```
 
 ```text
-px-1 3c1b3f3d: declined, exit 77: the machine does not check a claim of this form
 px-2 3c1b3f3d: not proved
 px-3 3c1b3f3d: not proved
 px-4 3c1b3f3d: proved
@@ -32,9 +31,9 @@ sequenceDiagram
     S-->>A: a claim and an assigned machine
     A->>M: the claim's context, on standard input
     M-->>A: an exit code, and the trace on standard error
-    alt exit 0, exit 1, or exit 77
-      A->>S: a sign of the exit, signed with the machine's key
-    else a failed run
+    alt the machine exits
+      A->>S: a sign of exit 0 for the code 0 and of exit 1 for any other code
+    else a signal or the time limit ends the run
       Note over A,S: no sign, and no second run of it in this loop
     end
   end
@@ -43,12 +42,12 @@ sequenceDiagram
 The diagram shows the loop of work, drawn by hand as a sequence of messages between you, the store, and the machines. For each run of the work left, the loop proceeds as [SPEC](../SPEC.md#the-loop-of-work) states:
 
 1. It runs the machine on the claim.
-2. If the exit is 0, 1, or 77, it writes a `sign` with that exit under the machine's key.
-3. If the run failed, it writes nothing.
+2. If the machine exits, it writes a `sign` under the machine's key: of exit 0 when the exit code is 0, and of exit 1 when it is any other code.
+3. If a signal or the time limit ended the run, the run failed, and it writes nothing. The time limit of each run is 90 minutes, or the count of seconds that `praxis work --limit` gives.
 
-The loop then reads the view again and continues with the work left. It skips a run that has failed since the loop started, and ends when no other run is left. A claim that is accepted is still worked: a claim that one assigned machine proved still needs a run of each other assigned machine, and so does a derived statement, on which no machine has run. Two assigned machines whose keys you trust and that exit 0 and 1 on one claim leave the claim contested. A second `praxis work` directly after a first runs no machine.
+The loop then reads the view again and continues with the work left. It skips a run that has failed since the loop started, and ends when no other run is left. A claim that is accepted is still worked: a claim that one assigned machine proved still needs a run of each other assigned machine whose query selects it, and so does a derived statement, on which no machine has run. Two assigned machines whose keys you trust and that exit 0 and 1 on one claim leave the claim contested. A second `praxis work` directly after a first runs no machine.
 
-- `praxis work <query>...` runs the loop on the answers of the queries in place of the claims that the goals need, such as `praxis work px-3` for one claim.
+- `praxis work <query>...` runs the loop on the answers of the queries in place of the claims that the goals need, each machine within its own query, such as `praxis work px-3` for one claim.
 - `praxis query needed` lists the claims that the goals need, and `praxis query work-left` lists the claims with a run still owed.
 - `praxis view goal --remove px-3` takes a claim out of the goals.
 
@@ -56,14 +55,14 @@ A claim that no assigned machine proved needs a change that the loop of work can
 
 ## The assigned machines
 
-The assigned machines are a set of machines, and `praxis work` runs every one of them on every claim that the goals need. A machine exits 77 on a claim that is not of a form that it checks, and decides so from the claim's context alone, before it asks a model or a person, so a run that ends in 77 costs little. `praxis work` records that exit in a `sign`, a decline, which accepts nothing and contests nothing, so the machine does not run on that claim again.
+The assigned machines are a set of machines, each with a query, and `praxis work` runs each of them on every claim that the goals need and that its query selects. Assign a machine the claims of a form that it checks, such as the claims with premises. A machine that runs on a claim of another form does not prove the claim, and `praxis work` records its exit in a `sign` of exit 1, which contests the claim where another machine proves it.
 
 ```sh
 praxis view machine ./sum
-praxis view assign <the machine's key>
+praxis view assign <the machine's key> '(match " + ")'
 ```
 
-`praxis view machine` adds a machine to the named view by its program's file: it copies the file's bytes to the store's folder, in `.praxis/machines/`, in a read-only file named by the program's hash, makes the machine's key, and prints the named view's lines, among them the line `machine <key> <hash>` of the machine. `praxis view assign` adds machines to the assigned machines, each named by its key, and `praxis view assign --remove` takes them out. `praxis work` runs the copy of the program after checking its bytes. Assigning a machine does not trust its key: an exit counts only in a named view that trusts the machine's key, so trust the key of each assigned machine with `praxis view trust`. A machine only checks: it reads the claim and, where it examines the world, the world, and changes neither, so running every assigned machine on a claim adds `sign` actions to the store and changes nothing else.
+`praxis view machine` adds a machine to the named view by its program's file: it copies the file's bytes to the store's folder, in `.praxis/machines/`, in a read-only file named by the program's hash, makes the machine's key, and prints the named view's lines, among them the line `machine <key> <hash>` of the machine. `praxis view assign` takes a machine's key and a query and writes the line `assign <key> <query>`: the machine is assigned the claims that the query selects, here the claims whose text contains ` + `, and the query `*` selects every claim. A second `praxis view assign` for the key replaces its query, and `praxis view assign --remove` takes keys and no query, and takes those machines out. `praxis work` runs the copy of the program after checking its bytes. Assigning a machine does not trust its key: an exit counts only in a named view that trusts the machine's key, so trust the key of each assigned machine with `praxis view trust`. A machine only checks: it reads the claim and, where it examines the world, the world, and changes neither, so running every assigned machine on a claim adds `sign` actions to the store and changes nothing else.
 
 The log records one `sign` from a key on one claim and refuses a second, and a machine signs with one key, so a machine's first exit on a claim is final. The rule keeps an agent from repeating a run under one key until the machine proves the claim.
 

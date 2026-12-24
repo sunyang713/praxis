@@ -1,11 +1,11 @@
 # A first store
 
-A machine is a program with a key of its own. The program runs on a claim, a statement in a store, and proves the claim (exit 0) or does not (exit 1), and the machine's key signs the exit. A shell script of one line that checks sums is a complete program. In an empty directory, write the program, make a store and a key, write three claims, add the machine and trust its key, make the claims your goals and assign the machine, then run the work and read the result:
+A machine is a program with a key of its own. The program runs on a claim, a statement in a store, and proves the claim (exit 0) or does not (exit 1), and the machine's key signs the exit. A shell script of one line that checks sums is a complete program. In an empty directory, write the program, make a store and a key, write three claims, add the machine and trust its key, make the claims your goals and assign the machine the claims that are sums, then run the work and read the result:
 
 ```sh
 cat > sum <<'EOF'
 #!/usr/bin/env sh
-sed -n 2p | { read -r a plus b equals c; test "$plus$equals" = '+=' || exit 77; test "$(expr "$a" + "$b")" -eq "$c"; }
+sed -n 2p | { read -r a plus b equals c; test "$plus$equals" = '+=' || exit 1; test "$(expr "$a" + "$b")" -eq "$c"; }
 EOF
 chmod +x sum
 praxis init
@@ -16,7 +16,7 @@ praxis claim --key me "The sky is green"
 key=$(praxis view machine sum | awk '$1 == "machine" { print $2 }')
 praxis view trust "$key"
 praxis view goal px-1 px-2 px-3
-praxis view assign "$key"
+praxis view assign "$key" '(match " + ")'
 praxis work
 praxis query accepted
 ```
@@ -26,7 +26,6 @@ praxis query accepted
 ```text
 px-1 3199e834: proved
 px-2 3199e834: not proved
-px-3 3199e834: declined, exit 77: the machine does not check a claim of this form
 ```
 
 ```mermaid
@@ -38,12 +37,11 @@ flowchart LR
   sum[["sum"]]
   px1 ---|proved| sum
   px2 ---|not proved| sum
-  px3 ---|declined| sum
   classDef accepted fill:#d4edda,stroke:#2e7d32,color:#000
   classDef notaccepted fill:#e2e3e5,stroke:#6c757d,color:#000
 ```
 
-The diagram is the store after the work, drawn from the store that the commands of this page make. Green is accepted and gray is not accepted. Each line connects a claim to the machine `sum` and is labeled with the exit that a `sign` records: proved, not proved, or declined, the `sign` of exit 77 that `sum` gives a claim that is not a sum. [The diagrams](README.md#the-diagrams) states the legend of every diagram in these pages.
+The diagram is the store after the work, drawn from the store that the commands of this page make. Green is accepted and gray is not accepted. Each line connects a claim to the machine `sum` and is labeled with the exit that a `sign` records, proved or not proved. No line reaches px-3: the query of `sum` does not select it, so `sum` did not run on it. [The diagrams](README.md#the-diagrams) states the legend of every diagram in these pages.
 
 ## What each command did
 
@@ -59,8 +57,8 @@ Each `praxis` command writes actions to the store's log, changes your named view
 | `praxis view machine sum` | The named view `default`, in `.praxis/views/`, the program's bytes under `.praxis/machines/`, and the machine's private key under `.praxis/keys/` | The machine `sum`, whose key the line `machine KEY HASH` gives |
 | `praxis view trust "$key"` | The named view `default` | You trust the key of `sum` in `default`, and no other key |
 | `praxis view goal px-1 px-2 px-3` | The named view `default` | The three claims are your goals, the claims that you want accepted |
-| `praxis view assign "$key"` | The named view `default` | `sum` is your assigned machine: the one machine that `praxis work` runs |
-| `praxis work` | Three `sign` actions, and a lock file for each run in `.praxis/lease/` | `sum` proves px-1, does not prove px-2, and declines px-3 with exit 77 |
+| `praxis view assign "$key" '(match " + ")'` | The named view `default` | `sum` is your assigned machine, and `praxis work` runs it on the claims that its query selects: the claims whose text contains ` + ` |
+| `praxis work` | Two `sign` actions, and a lock file for each run in `.praxis/lease/` | `sum` proves px-1 and does not prove px-2, and does not run on px-3, which its query does not select |
 | `praxis query accepted` | Nothing | `px-1 [accepted] 2 + 2 = 4` |
 
 ## The machine
@@ -72,11 +70,11 @@ statement 9
 2 + 2 = 4
 ```
 
-`sum` reads the statement from the second line. It exits 0 when it proves the claim, 1 when it does not, and 77 when the statement is not a sum, the code of a machine that does not check a claim of that form. `praxis work` records each of the three exits in a `sign`, so px-3 has a `sign` of exit 77 from `sum`, a decline, which accepts nothing and contests nothing. [SPEC's section on machines](../SPEC.md#machines) states the whole contract.
+`sum` reads the statement from the second line. It exits 0 when it proves the claim and 1 when it does not, and it does not prove a statement that is not a sum. `praxis work` records the exit code 0 in a `sign` of exit 0 and any other exit code in a `sign` of exit 1. The query of the machine's `assign` line therefore keeps `sum` to the claims of the form that it checks: run on px-3, `sum` would sign exit 1 on it. [SPEC's section on machines](../SPEC.md#machines) states the whole contract.
 
 ## The work left
 
-`praxis work` runs each assigned machine once on each claim that your goals need and that you do not set aside. After the work, the key of `sum` has a `sign` on each of the three claims, so `praxis query work-left` lists nothing, and `praxis work` run again runs nothing. A claim that no machine proved needs a change that the work cannot make, such as a division into premises, or a different claim.
+`praxis work` runs each assigned machine once on each claim that your goals need, that the machine's query selects, and that you do not set aside. After the work, the key of `sum` has a `sign` on each of the two sums, so `praxis query work-left` lists nothing, and `praxis work` run again runs nothing. A claim that no machine proved needs a change that the work cannot make, such as a division into premises, or a different claim.
 
 Writing a claim signs exit 0 on it with your key, so the three claims are also accepted in a named view that trusts your key, which `praxis view trust "$(praxis key --public me)"` adds. To state your own judgement of a claim that another key wrote, run `praxis sign --key me <claim> 0` where you judge the claim true, or `praxis sign --key me <claim> 1` where you judge it not proved: the command signs that exit on the claim with your key and runs no machine.
 
