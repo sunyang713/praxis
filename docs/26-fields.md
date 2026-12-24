@@ -77,7 +77,7 @@ The lease's liveness, redoing the work of an agent that died, needs a failure de
 
 ## Standards
 
-A machine's exit codes 0 and 1 are those of `test`, for which [POSIX](https://pubs.opengroup.org/onlinepubs/9799919799/utilities/test.html) states "The following exit values shall be returned": 0, "expression evaluated to true"; 1, "expression evaluated to false or expression was missing"; and more than 1, "An error occurred". Praxis reads exit 77, the code that GNU Automake gives a skipped test, as a claim that is not of a form that the machine checks, and records it in a `sign` that accepts nothing and contests nothing. It reads every other exit above 1 as a failed run, which leaves nothing to sign.
+A machine's exit codes 0 and 1 are those of `test`, for which [POSIX](https://pubs.opengroup.org/onlinepubs/9799919799/utilities/test.html) states "The following exit values shall be returned": 0, "expression evaluated to true"; 1, "expression evaluated to false or expression was missing"; and more than 1, "An error occurred". Praxis records whether the code is 0 and nothing else of it: a `sign` of exit 0 for the code 0, and a `sign` of exit 1 for every other code.
 
 Every action carries a signature of SLH-DSA-SHA2-128s, a stateless hash-based signature scheme of [FIPS 205](https://doi.org/10.6028/NIST.FIPS.205). A key is 32 bytes and a signature is 7,856 bytes, and an agent signs with the standard's deterministic variant and an empty context string, so a key has one signature over given bytes.
 

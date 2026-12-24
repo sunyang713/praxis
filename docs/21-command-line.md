@@ -7,8 +7,8 @@ The `praxis` command writes claims to a store's log, runs machines and signs the
 | `praxis init` | Nothing: it makes the store, with an empty log | Nothing |
 | `praxis key` | Nothing | A private key's file in `.praxis/keys/`, in the store's folder |
 | `praxis claim` | A `sign` of exit 0 on the claim, with which the claim enters the store | Nothing |
-| `praxis work` | A `sign` for each exit of 0, 1, or 77 of the loop of work | A lock file in `.praxis/lease/`, beside the store's log, for each run |
-| `praxis sign` | A `sign` of the exit of 0, 1, or 77 that it names on one claim: your own judgement | Nothing |
+| `praxis work` | A `sign` of exit 0 or 1 for each run of the loop of work in which the machine exits | A lock file in `.praxis/lease/`, beside the store's log, for each run |
+| `praxis sign` | A `sign` of the exit, 0 or 1, that it names on one claim: your own judgement | Nothing |
 | `praxis view trust`, `praxis view aside`, `praxis view goal`, `praxis view assign` | Nothing | The named view's file in `.praxis/views/`, in the store's folder |
 | `praxis view machine` | Nothing | The named view's file, the program's bytes in `.praxis/machines/`, and the machine's private key in `.praxis/keys/`, in the store's folder |
 | `praxis context`, `praxis query`, `praxis diff`, `praxis verify`, `praxis wui` | Nothing | Nothing |
@@ -64,13 +64,13 @@ Writing a claim that the same key has written adds no action and prints that cla
 
 | Command | Does |
 |---|---|
-| `praxis work [--view NAME] [<query>... \| -]` | Runs the loop of work: each assigned machine of the named view on each claim worked that the named view does not set aside and on which the machine's key has no `sign`, and signs each exit of 0, 1, or 77 with the machine's key. The claims worked are the answers of the queries together, or with no query the claims that the goals need; `-` stands for a statement that the command reads from standard input |
+| `praxis work [--view NAME] [--limit SECONDS] [<query>... \| -]` | Runs the loop of work: each assigned machine of the named view on each claim worked that the machine's query selects, that the named view does not set aside, and on which the machine's key has no `sign`, and signs exit 0 for the exit code 0 and exit 1 for any other code with the machine's key. `--limit` sets the time limit of each run in seconds, which is 90 minutes without it. The claims worked are the answers of the queries together, or with no query the claims that the goals need; `-` stands for a statement that the command reads from standard input |
 | `praxis context [--view NAME] <claim>` | Prints the claim's context, the bytes that a machine reads on standard input, and nothing else |
-| `praxis sign --key NAME [--view NAME] <claim> <0\|1\|77>` | Signs with the private key `NAME` a `sign` of that exit on the claim, prints the action's id, and runs no machine. The `sign` states your own judgement of the claim; without `--key` the command writes nothing and exits 1 |
+| `praxis sign --key NAME [--view NAME] <claim> <0\|1>` | Signs with the private key `NAME` a `sign` of that exit on the claim, prints the action's id, and runs no machine. The `sign` states your own judgement of the claim; without `--key` the command writes nothing and exits 1 |
 
-`praxis work` prints one line for each run on standard output: `proved`, `not proved`, `declined`, or `no sign` with the reason, and `nothing to work` when no run is left; in a named view that assigns no machine, it runs nothing and prints nothing. The line of a run whose `sign` does not count in the named view says so. Each machine's trace goes to standard error, under a line `trace of` and the run, so `praxis work 2>traces` keeps the traces in a file. A machine that asks a person asks at the terminal that the command runs in.
+`praxis work` prints one line for each run on standard output: `proved`, `not proved`, or `no sign` with the reason, and `nothing to work` when no run is left; in a named view that assigns no machine, it runs nothing and prints nothing. The line of a run whose `sign` does not count in the named view says so. Each machine's trace goes to standard error, under a line `trace of` and the run, so `praxis work 2>traces` keeps the traces in a file. A machine that asks a person asks at the terminal that the command runs in.
 
-Each run executes the machine's program in `.praxis/machines/` in the store's folder, a read-only file named by the program's hash, after checking that its bytes have the hash that the machine's line gives, and signs with the private key in `.praxis/keys/` under that hash. `praxis work` refuses to run when the store's folder lacks an assigned machine's program or private key, and names what is missing. A run that fails, by an exit other than 0, 1, and 77, a signal, or the time limit of 90 minutes, writes nothing and does not run again in the same command. Each run locks the file `.praxis/lease/<claim>-<machine's key>` in the store's folder while the machine runs, so a second run of the same machine on the same claim in that store waits for the first. [Doing the work](07-working.md) describes the loop and the lease.
+Each run executes the machine's program in `.praxis/machines/` in the store's folder, a read-only file named by the program's hash, after checking that its bytes have the hash that the machine's line gives, and signs with the private key in `.praxis/keys/` under that hash. `praxis work` refuses to run when the store's folder lacks an assigned machine's program or private key, and names what is missing. A run that fails, by a signal or by the time limit, writes nothing and does not run again in the same command. Each run locks the file `.praxis/lease/<claim>-<machine's key>` in the store's folder while the machine runs, so a second run of the same machine on the same claim in that store waits for the first. [Doing the work](07-working.md) describes the loop and the lease.
 
 A run of `praxis work` gives the machine's program on standard input the bytes that `praxis context` prints. For a program `./sum`, this command runs the program by hand on the context of px-1, and signs nothing:
 
@@ -78,7 +78,7 @@ A run of `praxis work` gives the machine's program on standard input the bytes t
 praxis context px-1 | ./sum
 ```
 
-`praxis work` also holds the lease while the machine runs, ends the machine at the time limit, and signs the exit with the machine's key. The store refuses an exit other than 0, 1, and 77, and a second `sign` of one key on one claim.
+`praxis work` also holds the lease while the machine runs, ends the machine at the time limit, and signs the exit with the machine's key. The store refuses an exit other than 0 and 1, and a second `sign` of one key on one claim.
 
 ## A named view
 
@@ -89,7 +89,7 @@ Each of five commands of the group `praxis view` takes `--view NAME`, changes th
 | `praxis view trust [--name NOUN] [--to ACTION]... [--remove] <key>...` | Adds keys to those that the named view trusts, and with `--name` and one key, names it; with `--to`, limits each key to the actions named; with `--remove`, removes them with their limits |
 | `praxis view aside [--remove] <claim>...` | Sets claims aside, or with `--remove` restores them |
 | `praxis view goal [--remove] <claim>...` | Adds claims to the goals, or with `--remove` removes them |
-| `praxis view assign [--remove] <key>...` | Adds machines to the assigned machines, each named by the key that its `machine` line gives; with `--remove`, removes them |
+| `praxis view assign (<key> <query> \| --remove <key>...)` | Assigns the machine of that key, the key that its `machine` line gives, the claims that the query selects, in place of the key's earlier query; with `--remove`, takes keys and no query, and removes those machines from the assigned machines |
 | `praxis view machine <program>` | Adds a machine of your own: the line `machine KEY HASH`, with the hash of the program's bytes and the key that signs the exits of the program's runs |
 
 For `praxis view trust`, name a key by its 64 hexadecimal digits, as `praxis key` and `praxis key --public` print them. `praxis view trust --name NOUN` with one key also gives it a name, a noun phrase on one line, such as `praxis view trust --name 'the forecaster' <key>`. The `sign` actions of a key that a named view no longer trusts stay in the store and no longer count in that named view. `praxis view aside` and `praxis view goal` name a claim by its number in the store or by its id, and take `--store DIR` to find the store whose numbers they read.
@@ -107,11 +107,11 @@ trust <key> [<name>]
 to <key> <action id>
 aside <claim id>
 goal <claim id>
-assign <key>
+assign <key> <query>
 machine <key> <hash>
 ```
 
-The `assign` lines are the assigned machines, a set, and each `machine` line gives the key that a machine signs with and the hash of the machine's program. A `to` line names one action of the limit on a key, and a key has as many `to` lines as its limit has actions. A named action that the store lacks puts no `sign` within the limit, and a key with no `to` line counts in every `sign`. A command refuses a file in which a `to` line names a key with no `trust` line. A named view refers to claims and actions by id, to keys, and to programs by hash, so a copy of it applies to any store. The name at the end of a `trust` line is optional: a noun phrase on the rest of the line, your name for the key, such as `trust <key> the forecaster`. An interface shows the name in place of the key, and no view reads the name, so a name changes nothing that is accepted. A named view with no file there trusts no key.
+Each `assign` line assigns the machine of its key the claims that its query selects, a command refuses a file whose `assign` line states no query, and each `machine` line gives the key that a machine signs with and the hash of the machine's program. A `to` line names one action of the limit on a key, and a key has as many `to` lines as its limit has actions. A named action that the store lacks puts no `sign` within the limit, and a key with no `to` line counts in every `sign`. A command refuses a file in which a `to` line names a key with no `trust` line. A named view refers to claims and actions by id, to keys, and to programs by hash, so a copy of it applies to any store. The name at the end of a `trust` line is optional: a noun phrase on the rest of the line, your name for the key, such as `trust <key> the forecaster`. An interface shows the name in place of the key, and no view reads the name, so a name changes nothing that is accepted. A named view with no file there trusts no key.
 
 ## Reading
 
@@ -140,9 +140,9 @@ A query is a claim's number or id, such as `px-3`, an s-expression, such as `'(m
 | `aside` | The claims set aside |
 | `goals` | The goals |
 | `needed` | The claims that the goals need |
-| `work-left` | The needed claims that are not set aside and on which the key of an assigned machine has no `sign` |
+| `work-left` | The needed claims that are not set aside and on which the key of an assigned machine whose query selects the claim has no `sign` |
 
-The relations are `premise`, `conclusion`, `accept`, `reject`, and `decline`. [Queries](../SPEC.md#queries) in SPEC states the grammar.
+The relations are `premise`, `conclusion`, `accept`, and `reject`. [Queries](../SPEC.md#queries) in SPEC states the grammar.
 
 `praxis diff` exits 1 when it prints a claim that is worse, and prints `nothing made worse` and exits 0 when no claim is.
 

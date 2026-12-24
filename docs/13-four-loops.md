@@ -24,7 +24,7 @@ Each parallelogram is a loop or a file outside the store's log, and the box with
 | Loop | What the agent wants | What the loop writes | Command or program |
 |---|---|---|---|
 | The loop of claiming | The claims that a strategy calls for | A `sign` of exit 0 on each new claim | `praxis claim`, `level`, a skill |
-| The loop of work | A run of each assigned machine on each claim that the goals need | A `sign` of each run's exit | `praxis work`, the tool `work` of `praxis mcp` |
+| The loop of work | A run of each assigned machine on each claim that the goals need and that the machine's query selects | A `sign` of each run's exit | `praxis work`, the tool `work` of `praxis mcp` |
 
 Each loop has the form of a controller that "compares a desired state … against the observed state …, and takes actions to converge the observed and desired states", in the words that SPEC quotes from Burns and his coauthors. The loop of work proves what the loop of claiming wrote, and the loop of claiming reads what is accepted. A person who writes claims and a script that runs `praxis work` therefore each run one loop on one store, and neither waits for a message from the other.
 
@@ -122,15 +122,15 @@ SPEC states why a strategy needs no trust: "The claims that a strategy writes ar
 
 ## The loop of work
 
-The loop of work runs the agent's assigned machines on the claims that the agent's goals need. The goals are the claims that the agent wants accepted. They need the least set of claims that contains each goal and, for each statement in the set, every claim that concludes the statement, together with that claim's premises. The work left is the runs that the goals still need: each pair of a claim that the goals need and that is not set aside, and an assigned machine whose key has no `sign` on the claim. The goals, the assigned machines, and the claims set aside are choices in the agent's named view, a file in the store's folder.
+The loop of work runs each of the agent's assigned machines on the claims that the agent's goals need and that the machine's query selects. The goals are the claims that the agent wants accepted. They need the least set of claims that contains each goal and, for each statement in the set, every claim that concludes the statement, together with that claim's premises. The work left is the runs that the goals still need: each pair of an assigned machine and a claim that the goals need, that the machine's query selects, and that is not set aside, where the machine's key has no `sign` on the claim. The goals, the assigned machines, and the claims set aside are choices in the agent's named view, a file in the store's folder.
 
 For each run of the work left, the loop proceeds as SPEC states:
 
 1. Run the machine on the claim.
-2. If the exit is 0, 1, or 77, write a `sign` with that exit under the machine's key.
-3. If the run failed, write nothing.
+2. If the machine exits, write a `sign` under the machine's key: of exit 0 when the exit code is 0, and of exit 1 when it is any other code.
+3. If a signal or the time limit ended the run, the run failed: write nothing.
 
-A machine exits 77 on a claim that is not of a form that it checks, and decides so from the claim's context alone; that `sign` is a decline, which accepts nothing and contests nothing. The loop then reads the view again and continues with the work left. It skips a run that has failed since the loop started, and ends when no other run is left. A claim that is accepted can have work left: a claim that one assigned machine proved still needs a run of each other assigned machine, and so does a derived statement, on which no machine has run. Two assigned machines whose keys the agent trusts and that exit 0 and 1 on one claim leave the claim contested.
+An agent assigns a machine the claims of a form that the machine checks: a machine that runs on a claim of another form does not prove the claim, and its `sign` of exit 1 contests the claim where another machine proves it. The loop then reads the view again and continues with the work left. It skips a run that has failed since the loop started, and ends when no other run is left. A claim that is accepted can have work left: a claim that one assigned machine proved still needs a run of each other assigned machine whose query selects it, and so does a derived statement, on which no machine has run. Two assigned machines whose keys the agent trusts and that exit 0 and 1 on one claim leave the claim contested.
 
 `praxis work` runs the loop once, until no other run is left, and `praxis work <claim>` runs the loop on one claim. [Doing the work](07-working.md) lists the commands and their output.
 

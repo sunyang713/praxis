@@ -36,11 +36,11 @@ Each influence is a claim with one premise, the earlier composer, and one conclu
 Four machines prove them, each by a list, and none asks a model.
 
 - `chronicle` proves px-1 and px-2, the two composers whose place the store takes as given, and no other statement.
-- `historian` proves each of the 24 influences and no other pair; it exits 77 on a claim of another form.
+- `historian` proves each of the 24 influences and no other pair; it exits 1 on any other claim.
 - `catalogue` proves the 4 attributions.
 - `scholar` is run on the 4 attributions, proves px-19, and exits 1 on px-16, px-17, and px-18.
 
-The view file trusts the keys of the four machines, assigns the four machines, has no goal, and sets nothing aside. The log has 77 actions: a `sign` that writes each of the 43 claims, and 34 `sign` actions of the machines' exits. In the view file the 15 composers and the 4 attributions are accepted, px-16, px-17, and px-18 are contested, and no claim is in a contradiction.
+The view file trusts the keys of the four machines, assigns each machine the claims of its `run` lines, has no goal, and sets nothing aside. The log has 77 actions: a `sign` that writes each of the 43 claims, and 34 `sign` actions of the machines' exits. In the view file the 15 composers and the 4 attributions are accepted, px-16, px-17, and px-18 are contested, and no claim is in a contradiction.
 
 | Set aside | Accepted composers | Composers no longer accepted, besides the one set aside |
 |---|---|---|

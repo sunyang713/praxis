@@ -22,9 +22,9 @@ The hexagon is the NOT, and each line is a `sign` that counts, labeled proved or
 | `entails` | Asking a model whether the premises can all be true together | How the model reads the words, which can differ from one run to the next |
 | `solver` | Asking a model to translate each statement into SMT-LIB, then asking z3, which Praxis links into the machine, whether the translation can be satisfied | A translation that loses or adds a meaning |
 
-`solver`'s trace lists `z3`'s unsat core, the premises that cannot all be true together. Zhou et al. found that, where a model translates statements for a solver, "contradictory hypotheses are usually due to language model translation mistakes" [1]. For that reason, `solver` exits 2, which leaves nothing to sign, when `z3` reports an error before its result and when the translation contains a different number of assertions than the claim has statements. When `z3` answers `unknown` or reaches its limit of 30 seconds, `solver` reaches no certain answer and exits 1, and the trace's first line names `z3`'s answer.
+`solver`'s trace lists `z3`'s unsat core, the premises that cannot all be true together. Zhou et al. found that, where a model translates statements for a solver, "contradictory hypotheses are usually due to language model translation mistakes" [1]. For that reason, `solver` exits 1, and so proves nothing, when `z3` reports an error before its result and when the translation contains a different number of assertions than the claim has statements. When `z3` answers `unknown` or reaches its limit of 30 seconds, `solver` reaches no certain answer and exits 1, and the trace's first line names `z3`'s answer.
 
-A third machine, `smt-decides`, asks no model. It reads statements that are already SMT-LIB and gives z3 those statements as written, so its proof rests on no translation, and a claim in English gets exit 77 from it. [SMT-LIB statements](35-smt-lib.md) gives the text that it reads.
+A third machine, `smt-decides`, asks no model. It reads statements that are already SMT-LIB and gives z3 those statements as written, so its proof rests on no translation, and it does not prove a claim in English, on which it exits 1. [SMT-LIB statements](35-smt-lib.md) gives the text that it reads.
 
 ## Reading where they disagree
 
@@ -52,7 +52,7 @@ Compare two machines on the claims that the first ran on: add both to one named 
 praxis view machine --view compare <the first machine's program>
 praxis view machine --view compare <the second machine's program>
 praxis view trust --view compare <the first machine's key> <the second machine's key>
-praxis view assign --view compare <the second machine's key>
+praxis view assign --view compare <the second machine's key> '<a query of the claims that the first ran on>'
 praxis work --view compare <claim>
 praxis query --view compare contested
 ```

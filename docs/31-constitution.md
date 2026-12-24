@@ -22,9 +22,9 @@ The Constitution is an example store in which a law changes over time: 7 parts o
 Two machines prove them, and neither asks a model.
 
 - `ratified` proves each of the 17 statements, by a list, and proves no other statement.
-- `supersedes` proves a NOT of two parts that its list pairs, a part and the amendment that superseded or repealed it, and it exits 77 on any claim of another form.
+- `supersedes` proves a NOT of two parts that its list pairs, a part and the amendment that superseded or repealed it, and it exits 1 on any other claim.
 
-The view file trusts the keys of both machines, assigns both machines, has no goal, and sets aside the 6 superseded parts: px-2, px-3, px-4, px-5, px-6, and px-17. The log has 46 actions, two `sign` actions for each of the 23 claims: the one that writes the claim, and the one of a machine's exit on it.
+The view file trusts the keys of both machines, assigns each machine the claims of its `run` lines, has no goal, and sets aside the 6 superseded parts: px-2, px-3, px-4, px-5, px-6, and px-17. The log has 46 actions, two `sign` actions for each of the 23 claims: the one that writes the claim, and the one of a machine's exit on it.
 
 | The log up to the end of | Actions | Accepted statements in the view file | Accepted with nothing set aside | Statements in a contradiction with nothing set aside |
 |---|---|---|---|---|

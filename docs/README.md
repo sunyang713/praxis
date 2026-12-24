@@ -95,8 +95,8 @@ Each word has one meaning on every page, the meaning that [SPEC's terms](../SPEC
 - Key: a public key of SLH-DSA-SHA2-128s, which signs an action; `praxis key` makes a person's key, and `praxis view machine` makes a machine's.
 - Agent: a holder of a key, such as a person, a model's session, or a script.
 - Interface: the command line, the terminal interface, the web interface, or an MCP server.
-- Machine: a program together with a key of its own; run on a claim, the program exits 0 when it proves the claim, 1 when it does not, and 77 when the claim is not of a form that it checks, and the key signs the exit.
-- Exit: what a `sign` states on a claim, 0, proved, 1, not proved, or 77, declined, a claim of a form that the machine does not check.
+- Machine: a program together with a key of its own; run on a claim, the program exits 0 when it proves the claim and with any other code when it does not, and the key signs the exit.
+- Exit: what a `sign` states on a claim: 0, proved, or 1, not proved.
 - Work: one run of a machine on a claim.
 - What-if key: a key kept for a what-if, which signs exit 0 on a claim and which only the named view of the what-if trusts.
 - Trust: the keys that an agent chooses, whose `sign` actions count in its view.
@@ -104,13 +104,13 @@ Each word has one meaning on every page, the meaning that [SPEC's terms](../SPEC
 - Goals: the claims that an agent wants accepted.
 - Assigned machines: the set of machines that the loop of work runs on each claim that the goals need.
 - View: the log read with one agent's trust and claims set aside.
-- Named view: a file of `.praxis/views/`, in the store's folder, that names one agent's trust, claims set aside, goals, assigned machines, and machines.
+- Named view: a file of `.praxis/views/`, in the store's folder, that names one agent's trust, claims set aside, goals, assigned machines with the query of each, and machines.
 - Counts: a `sign` counts when the agent trusts its key.
-- `accept`, `reject`, `decline`: a `sign` of exit 0, of exit 1, and of exit 77, that counts; a `reject` is no proof that the claim is false, and a `decline` says nothing of the claim.
+- `accept`, `reject`: a `sign` of exit 0 and a `sign` of exit 1 that counts; a `reject` is no proof that the claim is false.
 - Accepted: not set aside, and with an `accept` or derived.
 - Contested: with an `accept` and a `reject`, and still accepted unless set aside.
 - Needed: each goal and, for each needed statement, every claim that concludes the statement, with that claim's premises.
-- Work left: the runs that the goals still need, each pair of a needed claim that is not set aside and an assigned machine whose key has no `sign` on it.
+- Work left: the runs that the goals still need, each pair of an assigned machine and a needed claim that the machine's query selects and that is not set aside, where the machine's key has no `sign` on the claim.
 - Correction: a new claim and the setting aside of the old one.
 - Diff: the claims that are worse in one view than in another.
 - Provenance: the accepted claims under a claim, down to the `accept` actions on them.
@@ -136,7 +136,7 @@ Every diagram in these pages uses one notation, so a shape, a line, or a color m
 
 - A solid arrow with no label points from a premise to the claim that names it, or from a claim with premises to its conclusion.
 - A solid arrow with a label is the relation that the label names, such as "runs" or "trusts".
-- A plain line with a label joins a claim to a machine or to a key, and is a `sign` on the claim: of a machine's exit, labeled proved, not proved, or declined, or of the exit that the key states.
+- A plain line with a label joins a claim to a machine or to a key, and is a `sign` on the claim: of a machine's exit, labeled proved or not proved, or of the exit that the key states.
 
 ### Colors
 

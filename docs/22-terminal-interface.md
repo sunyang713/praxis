@@ -61,7 +61,7 @@ The right pane shows the member under the cursor, from top to bottom:
 2. Its statement, or for a claim with premises, `p1 ∧ p2 → conclusion` in full.
 3. Its id.
 4. Its relations: `premise`, `premise of`, `conclusion`, `conclusion of`, `key`, and `key of`. A row of `key` ends with `accept`, `reject`, or both.
-5. Each `sign` on it: the key, `proved` in green, `not proved` in red, or `declined`, and `counts` when the named view trusts the key and the `sign` is within the key's limit, where the named view sets one.
+5. Each `sign` on it: the key, `proved` in green or `not proved` in red, and `counts` when the named view trusts the key and the `sign` is within the key's limit, where the named view sets one.
 6. For an accepted claim, `accepted by`, `longest chain`, `contested`, and `depends on`; for a key, its accepts and rejects.
 7. Its `history`: each action that names it.
 
@@ -121,7 +121,7 @@ The interface signs each claim that it writes and each `sign` of your judgement 
 | `I` | Adds the claims to the named view's goals. |
 | `O` | Removes the claims from the named view's goals. |
 | `A` | Runs `praxis sign <claim> 0` on the claim under the cursor, with the key that `--key` names: it signs exit 0 on the claim with your key, your own judgement that the claim is true. |
-| `W` | Runs `praxis work` on the claims on screen, in the named view: each assigned machine runs on each of those claims on which its key has no `sign`, and each exit 0, 1, or 77 is signed with the machine's key. The trace appears under the right pane. |
+| `W` | Runs `praxis work` on the claims on screen, in the named view: each assigned machine runs on each of those claims that its query selects and on which its key has no `sign`, and each exit is signed with the machine's key. The trace appears under the right pane. |
 | `T` | On the keys side, adds the key under the cursor to the named view's trust, or removes it. |
 | `P` | Adds a key that you type, as its 64 hexadecimal digits, to the named view's trust. |
 

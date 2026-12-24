@@ -58,10 +58,10 @@ The holiday rota proves px-39, December's wages of 5,400, and the view sets px-3
 
 Nine machines prove the store's claims, and none asks a model.
 
-- `bank`, `forecast`, `books`, `lease`, `payroll`, `rota`, `accountant` and `workbook` each prove a statement when the whole text of the statement, its line of English included, is one of the statements that the machine's source gives. Each exits 1 on any other statement, and 77 on a claim with premises.
+- `bank`, `forecast`, `books`, `lease`, `payroll`, `rota`, `accountant` and `workbook` each prove a statement when the whole text of the statement, its line of English included, is one of the statements that the machine's source gives. Each exits 1 on any other claim.
 - `smt-decides` decides each claim with premises by [the exit of SMT-LIB statements](35-smt-lib.md#the-exit). It proves each step that concludes a cell, each step that concludes a check, and the NOT, and it does not prove the claim that the bookkeeper's cash implies the bank's condition.
 
-The view file trusts the keys of the nine machines, names each, assigns the nine machines, sets px-38 aside, and has the goal px-58. It does not trust the key `writer`, with which the build and the strategy write each claim, so each claim is accepted only on a machine's `sign` or by derivation.
+The view file trusts the keys of the nine machines, names each, assigns `smt-decides` the claims with premises and each other machine the claims of its `run` lines, sets px-38 aside, and has the goal px-58. It does not trust the key `writer`, with which the build and the strategy write each claim, so each claim is accepted only on a machine's `sign` or by derivation.
 
 ## The relations that the river reads
 

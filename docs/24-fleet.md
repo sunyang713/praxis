@@ -24,11 +24,11 @@ The target makes the store and two keys in it with `praxis init` and `praxis key
 |---|---|
 | Trust | The calculator's key and your key |
 | Goals | px-8 |
-| Assigned machines | The calculator |
+| Assigned machines | The calculator, with the query `(image (converse premise) *)`, which selects the claims with premises |
 
 | Machine | Runs on | Does |
 |---|---|---|
-| The calculator, [`sample/calculator`](../sample/calculator) | Each claim that the goal needs, by `praxis work` | Multiplies the fleet's nodes by each node's capacity and compares the product with the capacity that px-5 concludes, or compares the peak load with the capacity for px-9; it exits 0 when the numbers agree, 1 when they differ, and 77 on any other claim |
+| The calculator, [`sample/calculator`](../sample/calculator) | Each claim with premises that the goal needs, by `praxis work` | Multiplies the fleet's nodes by each node's capacity and compares the product with the capacity that px-5 concludes, or compares the peak load with the capacity for px-9; it exits 0 when the numbers agree, and 1 when they differ and on any other claim |
 
 A `sign` of your judgement runs no machine, so px-1, px-2, px-3, px-6, and px-7 are accepted in `fleet` without any check of a fleet. The calculator computes from its claim's context alone, so every run of the sample returns the same exits.
 
@@ -44,10 +44,10 @@ praxis query --store /tmp/fleet --view fleet '(minus (minus needed accepted) asi
 ```
 
 1. `make store` writes the nine claims, signs exit 0 on the five facts with your key, and writes the named view.
-2. The first `praxis work` runs the calculator on each claim that the goal needs. The goal px-8 needs px-9, which concludes it, px-9's premises px-4, px-6, and px-7, px-5, which concludes px-4, and px-5's premises. The calculator proves px-5 and px-9 and declines the seven statements, px-4 and px-8 are derived, and the query lists all nine claims as accepted.
+2. The first `praxis work` runs the calculator on each claim with premises that the goal needs. The goal px-8 needs px-9, which concludes it, px-9's premises px-4, px-6, and px-7, px-5, which concludes px-4, and px-5's premises. The calculator proves px-5 and px-9, the two claims with premises among them, px-4 and px-8 are derived, and the query lists all nine claims as accepted.
 3. `make change` corrects the fleet's size. It writes the claim "The fleet has 10 nodes" as px-10 and signs exit 0 on it with your key, writes px-11, the claim that px-10, px-2, and px-3 imply px-4, and sets px-1 aside in `fleet`.
-4. The second `praxis work` runs the calculator on px-10 and px-11, which the goal now needs because px-11 concludes px-4. The calculator declines px-10 and does not prove px-11, since 10 × 1,000 is 10,000.
-5. The last query lists the claims that the goal needs, that are not set aside, and that are not accepted: px-4, px-8, and px-11. The calculator has run on each of them, so `praxis query work-left` lists none.
+4. The second `praxis work` runs the calculator on px-11, which the goal now needs because px-11 concludes px-4. The calculator does not prove px-11, since 10 × 1,000 is 10,000.
+5. The last query lists the claims that the goal needs, that are not set aside, and that are not accepted: px-4, px-8, and px-11. The calculator has run on px-11, the one claim with premises among them, so `praxis query work-left` lists none.
 
 ## The store before and after
 
@@ -125,7 +125,7 @@ flowchart LR
   classDef notaccepted fill:#e2e3e5,stroke:#6c757d,color:#000
 ```
 
-The two diagrams are the store in the named view `fleet` after the first `praxis work` and after the second, drawn from the store that the commands of this page make. Green is accepted, gray is not accepted, and gray with a dashed border is set aside. A rounded box is a claim with premises, a box with doubled sides is a machine, and each line from a claim to a machine is a `sign` of exit 0 or 1 that counts, labeled proved or not proved; the circle is your key, and each line from a claim to it is your `sign` of exit 0; the diagrams leave out the calculator's declines of the statements.
+The two diagrams are the store in the named view `fleet` after the first `praxis work` and after the second, drawn from the store that the commands of this page make. Green is accepted, gray is not accepted, and gray with a dashed border is set aside. A rounded box is a claim with premises, a box with doubled sides is a machine, and each line from a claim to a machine is a `sign` of exit 0 or 1 that counts, labeled proved or not proved; the circle is your key, and each line from a claim to it is your `sign` of exit 0.
 
 ## What the correction costs
 

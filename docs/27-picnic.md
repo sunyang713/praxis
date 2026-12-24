@@ -11,7 +11,7 @@ The picnic is the smallest example store: a plan for one Saturday whose statemen
 - Each claim with premises is proved by the machine `reader`. Two chains lead from the weather to the plan: a dry day implies the lawn, blankets, and the grill, and rain implies the pavilion, its tables, and cold food. Each chain implies the goal, px-16, "The picnic of Saturday, 19 June 2027, has a place, seats for its guests, and a way to serve its food", so the goal has two alternative proofs.
 - The NOT of px-2 and px-9 states that the day is not both dry and rainy.
 
-The view file trusts the three keys and the key of the machine `reader`, and names each in the store's words: the host, Thursday's forecast, Friday's forecast, and a reader of the plan. It assigns the machine `reader`, sets px-2 aside, and has px-16 as its goal. Friday's forecast corrected Thursday's: the correction is px-9 and the setting aside of px-2.
+The view file trusts the three keys and the key of the machine `reader`, and names each in the store's words: the host, Thursday's forecast, Friday's forecast, and a reader of the plan. It assigns the machine `reader` the nine claims with premises that the text's `run` line names, sets px-2 aside, and has px-16 as its goal. Friday's forecast corrected Thursday's: the correction is px-9 and the setting aside of px-2.
 
 | View | Accepted statements | Not accepted | In a contradiction |
 |---|---|---|---|

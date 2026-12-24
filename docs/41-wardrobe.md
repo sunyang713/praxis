@@ -66,12 +66,12 @@ Each turn of the strategy and each run of `praxis work` reads the store's view, 
 
 Eight machines prove the store's claims, and none asks a model.
 
-- `airport`, `harbour` and `airport-update` each prove a reading when the assertion of the statement is one of the readings that the forecaster's source gives, and exit 1 on any other reading of the temperature, the rain, the wind, or the sun. Each exits 77 on any other claim.
-- `calendar`, `labels` and `wishes` each prove a statement when its assertion is one of the dates and entries, the facts of a garment, or the wishes that the machine's source gives, exit 1 on any other statement of that kind, and exit 77 on any other claim.
-- `rules` proves a statement when its whole text, its line of English included, is one of the nine rules that its source gives, and exits 77 on any other claim.
+- `airport`, `harbour` and `airport-update` each prove a reading when the assertion of the statement is one of the readings that the forecaster's source gives, and exit 1 on any other reading of the temperature, the rain, the wind, or the sun. Each exits 1 on any other claim as well.
+- `calendar`, `labels` and `wishes` each prove a statement when its assertion is one of the dates and entries, the facts of a garment, or the wishes that the machine's source gives, and exit 1 on any other claim.
+- `rules` proves a statement when its whole text, its line of English included, is one of the nine rules that its source gives, and exits 1 on any other claim.
 - `smt-decides` decides each claim with premises by [the exit of SMT-LIB statements](35-smt-lib.md#the-exit). It proves each step that the strategy writes, and the NOT.
 
-The view file trusts the keys of the eight machines, names each, assigns the eight machines, sets the six replaced readings of Sunday aside, and has no goal. It does not trust the key `writer`, with which the build and the strategy write each claim, so each claim is accepted only on a machine's `sign` or by derivation.
+The view file trusts the keys of the eight machines, names each, assigns `smt-decides` the claims with premises and each other machine the claims of its `run` lines, sets the six replaced readings of Sunday aside, and has no goal. It does not trust the key `writer`, with which the build and the strategy write each claim, so each claim is accepted only on a machine's `sign` or by derivation.
 
 ## The relations of the logic kit
 

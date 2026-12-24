@@ -37,7 +37,7 @@ A relation's members are text, and a query's literal names a member as [SPEC's `
 A relation's name is a name by [SPEC's grammar](../SPEC.md#grammar), `[a-z] [a-z0-9-]*`, so the kit names the relations of a symbol F only where F is such a name, and F-k is then a name too.
 
 - A symbol that is no name, such as `Cell` or `|queue length|`, has no relation of its own, and the statements of its equations are reached through `uses` alone.
-- A name that the core or the kit gives, `premise`, `conclusion`, `accept`, `reject`, `decline`, `declares`, `uses`, or `reading`, keeps its own relation alone: a symbol `uses` has no relation of its own, as a symbol that is no name has none.
+- A name that the core or the kit gives, `premise`, `conclusion`, `accept`, `reject`, `declares`, `uses`, or `reading`, keeps its own relation alone: a symbol `uses` has no relation of its own, as a symbol that is no name has none.
 - A name that two relations of symbols would take is given to neither: in a view in which one statement asserts an equation of the function `f` of one argument and another asserts an equation of the constant `f-1`, both would take `f-1`, and the statements of both are reached through `uses`.
 
 ## Where a query names them

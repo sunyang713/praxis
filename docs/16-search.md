@@ -24,7 +24,7 @@ A NOT accepted with every premise accepted puts each of its premises in a contra
 ```sh
 praxis key search
 praxis view machine --view search $PREFIX/libexec/praxis/solver
-praxis view assign --view search <the key of solver>
+praxis view assign --view search <the key of solver> '(image (converse premise) *)'
 praxis view trust --view search <the key of solver>
 ```
 
