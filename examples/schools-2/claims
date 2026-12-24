@@ -1,0 +1,163 @@
+#!/usr/bin/env sh
+set -eu
+set -o pipefail
+praxis init
+praxis key student > student.key
+read -r student < student.key
+praxis key psychological > psychological.key
+read -r psychological < psychological.key
+praxis key animalist > animalist.key
+read -r animalist < animalist.key
+praxis key reductionist > reductionist.key
+read -r reductionist < reductionist.key
+praxis help --machines > installed.folder
+read -r installed < installed.folder
+praxis view machine "$installed/smt-decides"
+shasum -a 256 "$installed/smt-decides" | cut -c 1-64 | xargs -I HASH grep HASH .praxis/views/default | cut -d ' ' -f 2 > solver.key
+read -r solver < solver.key
+praxis claim --key student "; The psychological criterion: a later person is an earlier person exactly when the later is psychologically continuous with the earlier and the continuity does not branch.
+(declare-sort Case 0)
+(declare-fun same (Case) Bool)
+(declare-fun continuous (Case) Bool)
+(declare-fun branching (Case) Bool)
+(assert (forall ((c Case)) (= (same c) (and (continuous c) (not (branching c))))))"
+praxis claim --key student "; The biological criterion: a later person is an earlier person exactly when the two are one living human organism.
+(declare-sort Case 0)
+(declare-fun same (Case) Bool)
+(declare-fun organism (Case) Bool)
+(assert (forall ((c Case)) (= (same c) (organism c))))"
+praxis claim --key student "; In every actual case, a later person is psychologically continuous with an earlier one, without branching, exactly when the two are one organism, so the two criteria part only in imagined cases.
+(declare-sort Case 0)
+(declare-fun actual (Case) Bool)
+(declare-fun continuous (Case) Bool)
+(declare-fun branching (Case) Bool)
+(declare-fun organism (Case) Bool)
+(assert (forall ((c Case)) (=> (actual c) (= (and (continuous c) (not (branching c))) (organism c)))))"
+praxis claim --key student "; In the transplant case, the cerebrum that carries a person's psychology moves into another body: the later person is psychologically continuous with the earlier, without branching, and is not the same organism.
+(declare-sort Case 0)
+(declare-fun continuous (Case) Bool)
+(declare-fun branching (Case) Bool)
+(declare-fun organism (Case) Bool)
+(declare-const transplant-case Case)
+(assert (and (continuous transplant-case) (not (branching transplant-case)) (not (organism transplant-case))))"
+praxis claim --key student "; In the transplant case, the later person is the earlier person.
+(declare-sort Case 0)
+(declare-fun same (Case) Bool)
+(declare-const transplant-case Case)
+(assert (same transplant-case))"
+praxis claim --key student "; A person can survive without the person's organism: in some possible case, a later person is an earlier one and not the same organism.
+(declare-sort Case 0)
+(declare-fun same (Case) Bool)
+(declare-fun organism (Case) Bool)
+(assert (exists ((c Case)) (and (same c) (not (organism c)))))"
+praxis claim --key student "; In the fetus case, a later person is the same organism as an earlier fetus that had no mental life, and is not psychologically continuous with it.
+(declare-sort Case 0)
+(declare-fun continuous (Case) Bool)
+(declare-fun organism (Case) Bool)
+(declare-const fetus-case Case)
+(assert (and (organism fetus-case) (not (continuous fetus-case))))"
+praxis claim --key student "; In the fetus case, the later person is the earlier fetus: each of us was once a fetus.
+(declare-sort Case 0)
+(declare-fun same (Case) Bool)
+(declare-const fetus-case Case)
+(assert (same fetus-case))"
+praxis claim --key student "; A person can persist without psychological continuity: in some possible case, a later person is an earlier one and not psychologically continuous with it.
+(declare-sort Case 0)
+(declare-fun same (Case) Bool)
+(declare-fun continuous (Case) Bool)
+(assert (exists ((c Case)) (and (same c) (not (continuous c)))))"
+praxis claim --key student "; In the fission case, each half of a person's brain carries the person's psychology into a body of its own: each of the two later persons is psychologically continuous with the earlier, and the continuity branches.
+(declare-sort Case 0)
+(declare-fun continuous (Case) Bool)
+(declare-fun branching (Case) Bool)
+(declare-const fission-left Case)
+(declare-const fission-right Case)
+(assert (and (continuous fission-left) (branching fission-left) (continuous fission-right) (branching fission-right)))"
+praxis claim --key student "; In the fission case, the earlier person is the left person exactly when the earlier person is the right person, for nothing favours either.
+(declare-sort Case 0)
+(declare-fun same (Case) Bool)
+(declare-const fission-left Case)
+(declare-const fission-right Case)
+(assert (= (same fission-left) (same fission-right)))"
+praxis claim --key student "; In the fission case, the earlier person is not both later persons, for the two later persons are two.
+(declare-sort Case 0)
+(declare-fun same (Case) Bool)
+(declare-const fission-left Case)
+(declare-const fission-right Case)
+(assert (not (and (same fission-left) (same fission-right))))"
+praxis claim --key student "; In the fission case, the earlier person is neither later person.
+(declare-sort Case 0)
+(declare-fun same (Case) Bool)
+(declare-const fission-left Case)
+(declare-const fission-right Case)
+(assert (and (not (same fission-left)) (not (same fission-right))))"
+praxis claim --key student "; In the fission case, what matters in survival is preserved for the left person.
+(declare-sort Case 0)
+(declare-fun matters (Case) Bool)
+(declare-const fission-left Case)
+(assert (matters fission-left))"
+praxis claim --key student "; Identity is not what matters in survival: in some possible case, what matters is preserved and the later person is not the earlier.
+(declare-sort Case 0)
+(declare-fun same (Case) Bool)
+(declare-fun matters (Case) Bool)
+(assert (exists ((c Case)) (and (matters c) (not (same c)))))"
+praxis claim --key student "; Identity is what matters in survival: what matters is preserved only where the later person is the earlier.
+(declare-sort Case 0)
+(declare-fun same (Case) Bool)
+(declare-fun matters (Case) Bool)
+(assert (forall ((c Case)) (=> (matters c) (same c))))"
+praxis claim --key student "; What matters in survival is psychological continuity, whether or not it branches.
+(declare-sort Case 0)
+(declare-fun matters (Case) Bool)
+(declare-fun continuous (Case) Bool)
+(assert (forall ((c Case)) (= (matters c) (continuous c))))"
+praxis claim --key student --premise px-4 --premise px-5 --conclusion px-6
+praxis claim --key student --premise px-7 --premise px-8 --conclusion px-9
+praxis claim --key student --premise px-11 --premise px-12 --conclusion px-13
+praxis claim --key student --premise px-13 --premise px-14 --conclusion px-15
+praxis claim --key student --premise px-10 --premise px-17 --conclusion px-14
+praxis claim --key student --premise px-1 --premise px-10 --conclusion px-13
+praxis claim --key student --premise px-2 --premise px-6
+praxis claim --key student --premise px-1 --premise px-9
+praxis claim --key student --premise px-15 --premise px-16
+praxis view trust --name "the z3 solver" "$solver"
+praxis view assign "$solver" '(image (converse premise) *)'
+praxis work px-18 px-19 px-20 px-21 px-22 px-23 px-24 px-25 px-26
+praxis sign --key psychological px-1 0
+praxis sign --key psychological px-3 0
+praxis sign --key psychological px-4 0
+praxis sign --key psychological px-5 0
+praxis sign --key psychological px-7 0
+praxis sign --key psychological px-10 0
+praxis sign --key psychological px-11 0
+praxis sign --key psychological px-12 0
+praxis sign --key psychological px-16 0
+praxis sign --key psychological px-8 1
+praxis sign --key animalist px-2 0
+praxis sign --key animalist px-3 0
+praxis sign --key animalist px-4 0
+praxis sign --key animalist px-7 0
+praxis sign --key animalist px-8 0
+praxis sign --key animalist px-10 0
+praxis sign --key animalist px-5 1
+praxis sign --key reductionist px-1 0
+praxis sign --key reductionist px-3 0
+praxis sign --key reductionist px-4 0
+praxis sign --key reductionist px-5 0
+praxis sign --key reductionist px-7 0
+praxis sign --key reductionist px-10 0
+praxis sign --key reductionist px-11 0
+praxis sign --key reductionist px-12 0
+praxis sign --key reductionist px-17 0
+praxis sign --key reductionist px-8 1
+praxis sign --key reductionist px-16 1
+praxis view goal px-16 px-6
+praxis view trust --name "a student of philosophy" "$student"
+praxis view trust --name "the psychological school" "$psychological"
+praxis view trust --name "the animalist school" "$animalist"
+praxis view trust --name "the school that identity is not what matters" "$reductionist"
+praxis view trust --view schools --name "the z3 solver" "$solver"
+praxis view trust --view schools --name "the psychological school" "$psychological"
+praxis view trust --view schools --name "the animalist school" "$animalist"
+praxis view trust --view schools --name "the school that identity is not what matters" "$reductionist"
+praxis view goal --view schools px-16 px-6

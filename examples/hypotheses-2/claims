@@ -1,0 +1,216 @@
+#!/usr/bin/env sh
+set -eu
+set -o pipefail
+praxis init
+praxis key investigator > investigator.key
+read -r investigator < investigator.key
+praxis view machine machines/review
+shasum -a 256 machines/review | cut -c 1-64 | xargs -I HASH grep HASH .praxis/views/default | cut -d ' ' -f 2 > review.key
+read -r review < review.key
+praxis view machine machines/metrics
+shasum -a 256 machines/metrics | cut -c 1-64 | xargs -I HASH grep HASH .praxis/views/default | cut -d ' ' -f 2 > metrics.key
+read -r metrics < metrics.key
+praxis view machine machines/deploy-log
+shasum -a 256 machines/deploy-log | cut -c 1-64 | xargs -I HASH grep HASH .praxis/views/default | cut -d ' ' -f 2 > deploys.key
+read -r deploys < deploys.key
+praxis view machine machines/on-call
+shasum -a 256 machines/on-call | cut -c 1-64 | xargs -I HASH grep HASH .praxis/views/default | cut -d ' ' -f 2 > oncall.key
+read -r oncall < oncall.key
+praxis view machine machines/payment-provider
+shasum -a 256 machines/payment-provider | cut -c 1-64 | xargs -I HASH grep HASH .praxis/views/default | cut -d ' ' -f 2 > provider.key
+read -r provider < provider.key
+praxis view machine machines/load-balancer
+shasum -a 256 machines/load-balancer | cut -c 1-64 | xargs -I HASH grep HASH .praxis/views/default | cut -d ' ' -f 2 > balancer.key
+read -r balancer < balancer.key
+praxis help --machines > installed.folder
+read -r installed < installed.folder
+praxis view machine "$installed/smt-decides"
+shasum -a 256 "$installed/smt-decides" | cut -c 1-64 | xargs -I HASH grep HASH .praxis/views/default | cut -d ' ' -f 2 > z3.key
+read -r z3 < z3.key
+praxis claim --key investigator "; A deploy broke the checkout service.
+(declare-fun cause (Int) Bool)
+(assert (= (cause 1) true))"
+praxis claim --key investigator "; The checkout database ran out of connections.
+(declare-fun cause (Int) Bool)
+(assert (= (cause 2) true))"
+praxis claim --key investigator "; The payment provider's service failed.
+(declare-fun cause (Int) Bool)
+(assert (= (cause 3) true))"
+praxis claim --key investigator "; The checkout service's certificate expired.
+(declare-fun cause (Int) Bool)
+(assert (= (cause 4) true))"
+praxis claim --key investigator "; No deploy broke the checkout service.
+(declare-fun cause (Int) Bool)
+(assert (= (cause 1) false))"
+praxis claim --key investigator "; The checkout database did not run out of connections.
+(declare-fun cause (Int) Bool)
+(assert (= (cause 2) false))"
+praxis claim --key investigator "; The payment provider's service did not fail.
+(declare-fun cause (Int) Bool)
+(assert (= (cause 3) false))"
+praxis claim --key investigator "; The checkout service's certificate did not expire.
+(declare-fun cause (Int) Bool)
+(assert (= (cause 4) false))"
+praxis claim --key investigator "; The checkout service failed for exactly one of four causes: 1, a deploy; 2, the database's connections; 3, the payment provider; 4, its certificate.
+(declare-fun cause (Int) Bool)
+(assert (and
+ (or (cause 1) (cause 2) (cause 3) (cause 4))
+ (not (and (cause 1) (cause 2)))
+ (not (and (cause 1) (cause 3)))
+ (not (and (cause 1) (cause 4)))
+ (not (and (cause 2) (cause 3)))
+ (not (and (cause 2) (cause 4)))
+ (not (and (cause 3) (cause 4)))
+))"
+praxis claim --key investigator "; Whichever of the four causes made the checkout service fail, each fact that the cause entails holds.
+(declare-fun cause (Int) Bool)
+(declare-fun entails (Int Int) Bool)
+(assert (and
+ (=> (cause 1) (entails 1 1))
+ (=> (cause 1) (entails 1 2))
+ (=> (cause 1) (entails 1 3))
+ (=> (cause 2) (entails 2 1))
+ (=> (cause 2) (entails 2 2))
+ (=> (cause 2) (entails 2 3))
+ (=> (cause 3) (entails 3 1))
+ (=> (cause 3) (entails 3 2))
+ (=> (cause 3) (entails 3 3))
+ (=> (cause 4) (entails 4 1))
+ (=> (cause 4) (entails 4 2))
+ (=> (cause 4) (entails 4 3))
+))"
+praxis claim --key investigator "; A broken deploy entails a first error within 10 minutes of the last deploy.
+(declare-fun entails (Int Int) Bool)
+(declare-fun observed (String) Int)
+(assert (= (entails 1 1) (<= (observed \"minutes from the last deploy to the first error\") 10)))"
+praxis claim --key investigator "; A broken deploy entails that a rollback ended the errors.
+(declare-fun entails (Int Int) Bool)
+(declare-fun observed (String) Int)
+(assert (= (entails 1 2) (>= (observed \"rollbacks that ended the errors\") 1)))"
+praxis claim --key investigator "; A broken deploy entails no error on the servers that still ran the previous version.
+(declare-fun entails (Int Int) Bool)
+(declare-fun observed (String) Int)
+(assert (= (entails 1 3) (= (observed \"errors on servers that ran the previous version\") 0)))"
+praxis claim --key investigator "; Running out of connections entails a pool of database connections in full use at the peak.
+(declare-fun entails (Int Int) Bool)
+(declare-fun observed (String) Int)
+(assert (= (entails 2 1) (>= (observed \"database connections in use at the peak, percent of the pool\") 100)))"
+praxis claim --key investigator "; Running out of connections entails timeouts waiting for a database connection.
+(declare-fun entails (Int Int) Bool)
+(declare-fun observed (String) Int)
+(assert (= (entails 2 2) (>= (observed \"timeouts waiting for a database connection\") 1)))"
+praxis claim --key investigator "; Running out of connections entails no error on the pages that read no database.
+(declare-fun entails (Int Int) Bool)
+(declare-fun observed (String) Int)
+(assert (= (entails 2 3) (= (observed \"errors on pages that read no database\") 0)))"
+praxis claim --key investigator "; A failed payment provider entails an incident on its status page that day.
+(declare-fun entails (Int Int) Bool)
+(declare-fun observed (String) Int)
+(assert (= (entails 3 1) (>= (observed \"incidents on the payment provider's status page that day\") 1)))"
+praxis claim --key investigator "; A failed payment provider entails no error on the checkouts that took no payment.
+(declare-fun entails (Int Int) Bool)
+(declare-fun observed (String) Int)
+(assert (= (entails 3 2) (= (observed \"errors on checkouts that took no payment\") 0)))"
+praxis claim --key investigator "; A failed payment provider entails calls to it that timed out.
+(declare-fun entails (Int Int) Bool)
+(declare-fun observed (String) Int)
+(assert (= (entails 3 3) (>= (observed \"calls to the payment provider that timed out\") 1)))"
+praxis claim --key investigator "; An expired certificate entails no day left on the certificate at the first error.
+(declare-fun entails (Int Int) Bool)
+(declare-fun observed (String) Int)
+(assert (= (entails 4 1) (<= (observed \"days left on the certificate at the first error\") 0)))"
+praxis claim --key investigator "; An expired certificate entails failed TLS handshakes at the load balancer.
+(declare-fun entails (Int Int) Bool)
+(declare-fun observed (String) Int)
+(assert (= (entails 4 2) (>= (observed \"failed TLS handshakes at the load balancer\") 1)))"
+praxis claim --key investigator "; An expired certificate entails that every checkout request failed.
+(declare-fun entails (Int Int) Bool)
+(declare-fun observed (String) Int)
+(assert (= (entails 4 3) (= (observed \"checkout requests that failed, percent\") 100)))"
+praxis view trust --name "the incident review" "$review"
+praxis view assign "$review" '(union (union (union (union (union (union (union (union (union (union (union (union (union px-9 px-10) px-11) px-12) px-13) px-14) px-15) px-16) px-17) px-18) px-19) px-20) px-21) px-22)'
+praxis work px-9 px-10 px-11 px-12 px-13 px-14 px-15 px-16 px-17 px-18 px-19 px-20 px-21 px-22
+praxis view trust --name "the service's metrics" "$metrics"
+praxis view assign "$metrics" '(union (union (union (union px-28 px-33) px-37) px-41) px-44)'
+praxis view trust --name "the deploy log" "$deploys"
+praxis view assign "$deploys" px-30
+praxis view trust --name "the on-call engineer" "$oncall"
+praxis view assign "$oncall" '(union px-31 px-42)'
+praxis view trust --name "the payment provider" "$provider"
+praxis view assign "$provider" px-35
+praxis view trust --name "the load balancer's log" "$balancer"
+praxis view assign "$balancer" px-39
+praxis view trust --name "the z3 solver" "$z3"
+praxis view assign "$z3" '(image (converse premise) *)'
+"$installed/refute" --key investigator
+praxis work '(image (converse premise) *)'
+praxis claim --key investigator "; 31 percent of checkout requests failed.
+(declare-fun observed (String) Int)
+(assert (= (observed \"checkout requests that failed, percent\") 31))"
+praxis work px-28
+"$installed/refute" --key investigator
+praxis work '(image (converse premise) *)'
+praxis claim --key investigator "; The first error came 3 minutes after the last deploy.
+(declare-fun observed (String) Int)
+(assert (= (observed \"minutes from the last deploy to the first error\") 3))"
+praxis work px-30
+"$installed/refute" --key investigator
+praxis work '(image (converse premise) *)'
+praxis claim --key investigator "; No rollback ended the errors.
+(declare-fun observed (String) Int)
+(assert (= (observed \"rollbacks that ended the errors\") 0))"
+praxis work px-31
+"$installed/refute" --key investigator
+praxis work '(image (converse premise) *)'
+praxis claim --key investigator "; The servers that ran the previous version returned 412 errors.
+(declare-fun observed (String) Int)
+(assert (= (observed \"errors on servers that ran the previous version\") 412))"
+praxis work px-33
+"$installed/refute" --key investigator
+praxis work '(image (converse premise) *)'
+praxis claim --key investigator "; The payment provider's status page showed no incident that day.
+(declare-fun observed (String) Int)
+(assert (= (observed \"incidents on the payment provider's status page that day\") 0))"
+praxis work px-35
+"$installed/refute" --key investigator
+praxis work '(image (converse premise) *)'
+praxis claim --key investigator "; The checkouts that took no payment returned 57 errors.
+(declare-fun observed (String) Int)
+(assert (= (observed \"errors on checkouts that took no payment\") 57))"
+praxis work px-37
+"$installed/refute" --key investigator
+praxis work '(image (converse premise) *)'
+praxis claim --key investigator "; The load balancer logged no failed TLS handshake.
+(declare-fun observed (String) Int)
+(assert (= (observed \"failed TLS handshakes at the load balancer\") 0))"
+praxis work px-39
+"$installed/refute" --key investigator
+praxis work '(image (converse premise) *)'
+praxis claim --key investigator "; The database connections were in full use at the peak.
+(declare-fun observed (String) Int)
+(assert (= (observed \"database connections in use at the peak, percent of the pool\") 100))"
+praxis work px-41
+"$installed/refute" --key investigator
+praxis work '(image (converse premise) *)'
+praxis claim --key investigator "; The certificate had 64 days left at the first error.
+(declare-fun observed (String) Int)
+(assert (= (observed \"days left on the certificate at the first error\") 64))"
+praxis work px-42
+"$installed/refute" --key investigator
+praxis work '(image (converse premise) *)'
+praxis claim --key investigator "; No call to the payment provider timed out.
+(declare-fun observed (String) Int)
+(assert (= (observed \"calls to the payment provider that timed out\") 0))"
+praxis work px-44
+"$installed/refute" --key investigator
+praxis work '(image (converse premise) *)'
+"$installed/refute" --key investigator
+praxis work '(image (converse premise) *)'
+praxis view trust --name "the incident's investigator" "$investigator"
+praxis view trust --view sources --name "the incident review" "$review"
+praxis view trust --view sources --name "the service's metrics" "$metrics"
+praxis view trust --view sources --name "the deploy log" "$deploys"
+praxis view trust --view sources --name "the on-call engineer" "$oncall"
+praxis view trust --view sources --name "the payment provider" "$provider"
+praxis view trust --view sources --name "the load balancer's log" "$balancer"
+praxis view trust --view sources --name "the z3 solver" "$z3"
