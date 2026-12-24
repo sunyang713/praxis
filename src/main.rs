@@ -59,18 +59,28 @@ fn main() -> ExitCode {
         },
         Err(e) => (Vec::new(), e.to_string()),
     };
-    let limit: (Vec<std::time::Duration>, String) =
-        match pico_args::Arguments::from_env().opt_value_from_str::<_, u64>("--limit") {
-            Ok(Some(count)) => (vec![std::time::Duration::from_secs(count)], String::new()),
-            Ok(None) => (Vec::new(), String::new()),
-            Err(e) => (
-                Vec::new(),
-                format!(
-                    "--limit is no count of seconds: {e}. Give the time limit of each run as a \
-                     whole number of seconds, as in `praxis work --limit 60`"
-                ),
+    let unread = |e: String| {
+        (
+            Vec::new(),
+            format!(
+                "--limit is no count of seconds: {e}. Give the time limit of each run as a \
+                 whole number of seconds, as in `praxis work --limit 60`"
             ),
-        };
+        )
+    };
+    let limit: (Vec<std::time::Duration>, String) = match args
+        .iter()
+        .position(|arg| matches!(arg.as_str(), "--limit"))
+    {
+        Some(at) => match args.get(at + 1) {
+            Some(value) => match args[at + 1].parse::<u64>() {
+                Ok(count) => (vec![std::time::Duration::from_secs(count)], String::new()),
+                Err(e) => unread(format!("failed to parse '{value}': {e}")),
+            },
+            None => unread("the '--limit' option doesn't have an associated value".to_owned()),
+        },
+        None => (Vec::new(), String::new()),
+    };
     match args.iter().map(String::as_str).collect::<Vec<_>>().as_slice() {
         ["help" | "--help" | "-h"] | ["view" | "key" | "verify", "--help" | "-h", ..] => {
             print!("{}", manual::usage());
