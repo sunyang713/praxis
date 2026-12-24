@@ -2,31 +2,16 @@
 set -eu
 set -o pipefail
 praxis init
-praxis key investigator > investigator.key
-read -r investigator < investigator.key
+praxis key investigator
 praxis view machine machines/review
-shasum -a 256 machines/review | cut -c 1-64 | xargs -I HASH grep HASH .praxis/views/default | cut -d ' ' -f 2 > review.key
-read -r review < review.key
 praxis view machine machines/metrics
-shasum -a 256 machines/metrics | cut -c 1-64 | xargs -I HASH grep HASH .praxis/views/default | cut -d ' ' -f 2 > metrics.key
-read -r metrics < metrics.key
 praxis view machine machines/deploy-log
-shasum -a 256 machines/deploy-log | cut -c 1-64 | xargs -I HASH grep HASH .praxis/views/default | cut -d ' ' -f 2 > deploys.key
-read -r deploys < deploys.key
 praxis view machine machines/on-call
-shasum -a 256 machines/on-call | cut -c 1-64 | xargs -I HASH grep HASH .praxis/views/default | cut -d ' ' -f 2 > oncall.key
-read -r oncall < oncall.key
 praxis view machine machines/payment-provider
-shasum -a 256 machines/payment-provider | cut -c 1-64 | xargs -I HASH grep HASH .praxis/views/default | cut -d ' ' -f 2 > provider.key
-read -r provider < provider.key
 praxis view machine machines/load-balancer
-shasum -a 256 machines/load-balancer | cut -c 1-64 | xargs -I HASH grep HASH .praxis/views/default | cut -d ' ' -f 2 > balancer.key
-read -r balancer < balancer.key
 praxis help --machines > installed.folder
 read -r installed < installed.folder
 praxis view machine "$installed/smt-decides"
-shasum -a 256 "$installed/smt-decides" | cut -c 1-64 | xargs -I HASH grep HASH .praxis/views/default | cut -d ' ' -f 2 > z3.key
-read -r z3 < z3.key
 praxis claim --key investigator "; A deploy broke the checkout service.
 (declare-fun cause (Int) Bool)
 (assert (= (cause 1) true))"
@@ -127,21 +112,21 @@ praxis claim --key investigator "; An expired certificate entails that every che
 (declare-fun entails (Int Int) Bool)
 (declare-fun observed (String) Int)
 (assert (= (entails 4 3) (= (observed \"checkout requests that failed, percent\") 100)))"
-praxis view trust --name "the incident review" "$review"
-praxis view assign "$review" '(union (union (union (union (union (union (union (union (union (union (union (union (union px-9 px-10) px-11) px-12) px-13) px-14) px-15) px-16) px-17) px-18) px-19) px-20) px-21) px-22)'
+praxis view trust --name "the incident review" machines/review
+praxis view assign machines/review '(union (union (union (union (union (union (union (union (union (union (union (union (union px-9 px-10) px-11) px-12) px-13) px-14) px-15) px-16) px-17) px-18) px-19) px-20) px-21) px-22)'
 praxis work px-9 px-10 px-11 px-12 px-13 px-14 px-15 px-16 px-17 px-18 px-19 px-20 px-21 px-22
-praxis view trust --name "the service's metrics" "$metrics"
-praxis view assign "$metrics" '(union (union (union (union px-28 px-33) px-37) px-41) px-44)'
-praxis view trust --name "the deploy log" "$deploys"
-praxis view assign "$deploys" px-30
-praxis view trust --name "the on-call engineer" "$oncall"
-praxis view assign "$oncall" '(union px-31 px-42)'
-praxis view trust --name "the payment provider" "$provider"
-praxis view assign "$provider" px-35
-praxis view trust --name "the load balancer's log" "$balancer"
-praxis view assign "$balancer" px-39
-praxis view trust --name "the z3 solver" "$z3"
-praxis view assign "$z3" '(image (converse premise) *)'
+praxis view trust --name "the service's metrics" machines/metrics
+praxis view assign machines/metrics '(union (union (union (union px-28 px-33) px-37) px-41) px-44)'
+praxis view trust --name "the deploy log" machines/deploy-log
+praxis view assign machines/deploy-log px-30
+praxis view trust --name "the on-call engineer" machines/on-call
+praxis view assign machines/on-call '(union px-31 px-42)'
+praxis view trust --name "the payment provider" machines/payment-provider
+praxis view assign machines/payment-provider px-35
+praxis view trust --name "the load balancer's log" machines/load-balancer
+praxis view assign machines/load-balancer px-39
+praxis view trust --name "the z3 solver" "$installed/smt-decides"
+praxis view assign "$installed/smt-decides" '(image (converse premise) *)'
 "$installed/refute" --key investigator
 praxis work '(image (converse premise) *)'
 praxis claim --key investigator "; 31 percent of checkout requests failed.
@@ -206,11 +191,11 @@ praxis work px-44
 praxis work '(image (converse premise) *)'
 "$installed/refute" --key investigator
 praxis work '(image (converse premise) *)'
-praxis view trust --name "the incident's investigator" "$investigator"
-praxis view trust --view sources --name "the incident review" "$review"
-praxis view trust --view sources --name "the service's metrics" "$metrics"
-praxis view trust --view sources --name "the deploy log" "$deploys"
-praxis view trust --view sources --name "the on-call engineer" "$oncall"
-praxis view trust --view sources --name "the payment provider" "$provider"
-praxis view trust --view sources --name "the load balancer's log" "$balancer"
-praxis view trust --view sources --name "the z3 solver" "$z3"
+praxis view trust --name "the incident's investigator" investigator
+praxis view trust --view sources --name "the incident review" machines/review
+praxis view trust --view sources --name "the service's metrics" machines/metrics
+praxis view trust --view sources --name "the deploy log" machines/deploy-log
+praxis view trust --view sources --name "the on-call engineer" machines/on-call
+praxis view trust --view sources --name "the payment provider" machines/payment-provider
+praxis view trust --view sources --name "the load balancer's log" machines/load-balancer
+praxis view trust --view sources --name "the z3 solver" "$installed/smt-decides"

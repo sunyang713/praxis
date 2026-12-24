@@ -2,19 +2,13 @@
 set -eu
 set -o pipefail
 praxis init
-praxis key student > student.key
-read -r student < student.key
-praxis key psychological > psychological.key
-read -r psychological < psychological.key
-praxis key animalist > animalist.key
-read -r animalist < animalist.key
-praxis key reductionist > reductionist.key
-read -r reductionist < reductionist.key
+praxis key student
+praxis key psychological
+praxis key animalist
+praxis key reductionist
 praxis help --machines > installed.folder
 read -r installed < installed.folder
 praxis view machine "$installed/smt-decides"
-shasum -a 256 "$installed/smt-decides" | cut -c 1-64 | xargs -I HASH grep HASH .praxis/views/default | cut -d ' ' -f 2 > solver.key
-read -r solver < solver.key
 praxis claim --key student "; The psychological criterion: a later person is an earlier person exactly when the later is psychologically continuous with the earlier and the continuity does not branch.
 (declare-sort Case 0)
 (declare-fun same (Case) Bool)
@@ -120,8 +114,8 @@ praxis claim --key student --premise px-1 --premise px-10 --conclusion px-13
 praxis claim --key student --premise px-2 --premise px-6
 praxis claim --key student --premise px-1 --premise px-9
 praxis claim --key student --premise px-15 --premise px-16
-praxis view trust --name "the z3 solver" "$solver"
-praxis view assign "$solver" '(image (converse premise) *)'
+praxis view trust --name "the z3 solver" "$installed/smt-decides"
+praxis view assign "$installed/smt-decides" '(image (converse premise) *)'
 praxis work px-18 px-19 px-20 px-21 px-22 px-23 px-24 px-25 px-26
 praxis sign --key psychological px-1 0
 praxis sign --key psychological px-3 0
@@ -152,12 +146,12 @@ praxis sign --key reductionist px-17 0
 praxis sign --key reductionist px-8 1
 praxis sign --key reductionist px-16 1
 praxis view goal px-16 px-6
-praxis view trust --name "a student of philosophy" "$student"
-praxis view trust --name "the psychological school" "$psychological"
-praxis view trust --name "the animalist school" "$animalist"
-praxis view trust --name "the school that identity is not what matters" "$reductionist"
-praxis view trust --view schools --name "the z3 solver" "$solver"
-praxis view trust --view schools --name "the psychological school" "$psychological"
-praxis view trust --view schools --name "the animalist school" "$animalist"
-praxis view trust --view schools --name "the school that identity is not what matters" "$reductionist"
+praxis view trust --name "a student of philosophy" student
+praxis view trust --name "the psychological school" psychological
+praxis view trust --name "the animalist school" animalist
+praxis view trust --name "the school that identity is not what matters" reductionist
+praxis view trust --view schools --name "the z3 solver" "$installed/smt-decides"
+praxis view trust --view schools --name "the psychological school" psychological
+praxis view trust --view schools --name "the animalist school" animalist
+praxis view trust --view schools --name "the school that identity is not what matters" reductionist
 praxis view goal --view schools px-16 px-6

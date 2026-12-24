@@ -2,15 +2,10 @@
 set -eu
 set -o pipefail
 praxis init
-praxis key host > host.key
-read -r host < host.key
-praxis key thursday-forecast > thursday.key
-read -r thursday < thursday.key
-praxis key friday-forecast > friday.key
-read -r friday < friday.key
+praxis key host
+praxis key thursday-forecast
+praxis key friday-forecast
 praxis view machine machines/reader
-shasum -a 256 machines/reader | cut -c 1-64 | xargs -I HASH grep HASH .praxis/views/default | cut -d ' ' -f 2 > reader.key
-read -r reader < reader.key
 praxis claim --key host "The picnic is on Saturday, 19 June 2027, in Riverside Park."
 praxis claim --key host "Saturday, 19 June 2027, is dry in Riverside Park."
 praxis claim --key host "If Saturday, 19 June 2027, is dry in Riverside Park, the picnic of that day is on the park's lawn."
@@ -39,16 +34,16 @@ praxis claim --key host --premise px-11 --premise px-13 --premise px-15 --conclu
 praxis claim --key host --premise px-2 --premise px-9
 praxis sign --key thursday-forecast px-2 0
 praxis sign --key friday-forecast px-9 0
-praxis view trust --name "a reader of the plan" "$reader"
-praxis view assign "$reader" '(image (converse premise) *)'
+praxis view trust --name "a reader of the plan" machines/reader
+praxis view assign machines/reader '(image (converse premise) *)'
 praxis work px-18 px-19 px-20 px-21 px-22 px-23 px-24 px-25 px-26
 praxis view goal px-16
-praxis view trust --name "the host" "$host"
-praxis view trust --name "Thursday's forecast" "$thursday"
-praxis view trust --name "Friday's forecast" "$friday"
-praxis view trust --view friday --name "the host" "$host"
-praxis view trust --view friday --name "Thursday's forecast" "$thursday"
-praxis view trust --view friday --name "Friday's forecast" "$friday"
-praxis view trust --view friday --name "a reader of the plan" "$reader"
+praxis view trust --name "the host" host
+praxis view trust --name "Thursday's forecast" thursday-forecast
+praxis view trust --name "Friday's forecast" friday-forecast
+praxis view trust --view friday --name "the host" host
+praxis view trust --view friday --name "Thursday's forecast" thursday-forecast
+praxis view trust --view friday --name "Friday's forecast" friday-forecast
+praxis view trust --view friday --name "a reader of the plan" machines/reader
 praxis view aside --view friday px-2 px-4 px-6 px-8
 praxis view goal --view friday px-16

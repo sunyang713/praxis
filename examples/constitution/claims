@@ -2,18 +2,13 @@
 set -eu
 set -o pipefail
 praxis init
-praxis key student > student.key
-read -r student < student.key
+praxis key student
 praxis view machine machines/ratified
-shasum -a 256 machines/ratified | cut -c 1-64 | xargs -I HASH grep HASH .praxis/views/default | cut -d ' ' -f 2 > ratified.key
-read -r ratified < ratified.key
 praxis view machine machines/supersedes
-shasum -a 256 machines/supersedes | cut -c 1-64 | xargs -I HASH grep HASH .praxis/views/default | cut -d ' ' -f 2 > supersedes.key
-read -r supersedes < supersedes.key
-praxis view trust --name "the record of ratification" "$ratified"
-praxis view assign "$ratified" '(minus * (image (converse premise) *))'
-praxis view trust --name "the later law" "$supersedes"
-praxis view assign "$supersedes" '(image (converse premise) *)'
+praxis view trust --name "the record of ratification" machines/ratified
+praxis view assign machines/ratified '(minus * (image (converse premise) *))'
+praxis view trust --name "the later law" machines/supersedes
+praxis view assign machines/supersedes '(image (converse premise) *)'
 praxis claim --key student "Article I, section 1 (1788): all legislative powers that the Constitution grants are vested in a Congress, which consists of a Senate and a House of Representatives."
 praxis work px-1
 praxis claim --key student "Article I, section 2, clause 3 (1788): representatives are apportioned among the states by a count of the free persons and three fifths of all other persons in each state."
@@ -61,7 +56,7 @@ praxis work px-22
 praxis claim --key student "Amendment XXVI, section 1 (1971): the right of citizens of the United States who are eighteen years of age or older to vote is not denied or abridged on account of age."
 praxis work px-23
 praxis view aside px-2 px-3 px-4 px-5 px-6 px-17
-praxis view trust --name "a student of the Constitution" "$student"
-praxis view trust --view every-text --name "a student of the Constitution" "$student"
-praxis view trust --view every-text --name "the record of ratification" "$ratified"
-praxis view trust --view every-text --name "the later law" "$supersedes"
+praxis view trust --name "a student of the Constitution" student
+praxis view trust --view every-text --name "a student of the Constitution" student
+praxis view trust --view every-text --name "the record of ratification" machines/ratified
+praxis view trust --view every-text --name "the later law" machines/supersedes

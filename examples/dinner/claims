@@ -2,14 +2,9 @@
 set -eu
 set -o pipefail
 praxis init
-praxis key host > host.key
-read -r host < host.key
+praxis key host
 praxis view machine machines/reader
-shasum -a 256 machines/reader | cut -c 1-64 | xargs -I HASH grep HASH .praxis/views/default | cut -d ' ' -f 2 > reader.key
-read -r reader < reader.key
 praxis view machine machines/counter
-shasum -a 256 machines/counter | cut -c 1-64 | xargs -I HASH grep HASH .praxis/views/default | cut -d ' ' -f 2 > counter.key
-read -r counter < counter.key
 praxis claim --key host "The dinner party is on Saturday, 19 December 2026, at 7 pm."
 praxis claim --key host "Eight guests come to the dinner party."
 praxis claim --key host "The dining table seats six people."
@@ -26,14 +21,14 @@ praxis claim --key host --premise px-6 --premise px-7 --premise px-9 --premise p
 praxis claim --key host --premise px-8 --premise px-1
 praxis claim --key host "The dinner party's main courses are roast lamb and a mushroom pie."
 praxis claim --key host --premise px-15 --premise px-7 --premise px-9 --premise px-5
-praxis view trust --name "a reader of the statements" "$reader"
-praxis view assign "$reader" '(image (converse premise) *)'
+praxis view trust --name "a reader of the statements" machines/reader
+praxis view assign machines/reader '(image (converse premise) *)'
 praxis work px-11 px-12 px-13 px-14 px-16
-praxis view trust --name "a second reader" "$counter"
-praxis view assign "$counter" '(minus (image (converse premise) *) (image (converse conclusion) *))'
+praxis view trust --name "a second reader" machines/counter
+praxis view assign machines/counter '(minus (image (converse premise) *) (image (converse conclusion) *))'
 praxis work px-12 px-13 px-14 px-16
 praxis view aside px-6
-praxis view trust --name "the host" "$host"
-praxis view trust --view one-course --name "the host" "$host"
-praxis view trust --view one-course --name "a reader of the statements" "$reader"
-praxis view trust --view one-course --name "a second reader" "$counter"
+praxis view trust --name "the host" host
+praxis view trust --view one-course --name "the host" host
+praxis view trust --view one-course --name "a reader of the statements" machines/reader
+praxis view trust --view one-course --name "a second reader" machines/counter

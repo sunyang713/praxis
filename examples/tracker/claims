@@ -2,24 +2,13 @@
 set -eu
 set -o pipefail
 praxis init
-praxis key planner > planner.key
-read -r planner < planner.key
-praxis key ana > ana.key
-read -r ana < ana.key
-praxis key ben > ben.key
-read -r ben < ben.key
+praxis key planner
+praxis key ana
+praxis key ben
 praxis view machine machines/reader
-shasum -a 256 machines/reader | cut -c 1-64 | xargs -I HASH grep HASH .praxis/views/default | cut -d ' ' -f 2 > reader.key
-read -r reader < reader.key
 praxis view machine machines/feed-check
-shasum -a 256 machines/feed-check | cut -c 1-64 | xargs -I HASH grep HASH .praxis/views/default | cut -d ' ' -f 2 > feed.key
-read -r feed < feed.key
 praxis view machine machines/site-check
-shasum -a 256 machines/site-check | cut -c 1-64 | xargs -I HASH grep HASH .praxis/views/default | cut -d ' ' -f 2 > site.key
-read -r site < site.key
 praxis view machine machines/publish
-shasum -a 256 machines/publish | cut -c 1-64 | xargs -I HASH grep HASH .praxis/views/default | cut -d ' ' -f 2 > publish.key
-read -r publish < publish.key
 praxis claim --key planner "; The team blog is live at blog.example.org with its first three posts.
 (declare-fun done (String) Bool)
 (assert (= (done \"blog launch\") true))"
@@ -57,8 +46,8 @@ praxis claim --key planner "; The blog's home page has a title.
 (assert (= (done \"home page title\") true))"
 praxis claim --key planner --premise px-11 --premise px-12 --premise px-13 --conclusion px-5
 praxis view goal px-1
-praxis view trust --name "the plan's reader" "$reader"
-praxis view assign "$reader" '(union (union (union px-10 px-14) px-38) px-47)'
+praxis view trust --name "the plan's reader" machines/reader
+praxis view assign machines/reader '(union (union (union px-10 px-14) px-38) px-47)'
 praxis work px-10 px-14
 praxis sign --key ana px-2 0
 praxis sign --key ana px-3 0
@@ -87,11 +76,11 @@ praxis claim --key planner --premise px-18 --conclusion px-7
 praxis claim --key planner --premise px-19 --conclusion px-8
 praxis claim --key planner --premise px-20 --conclusion px-9
 praxis sign --key ana px-15 0
-praxis view trust --name "the feed validator" "$feed"
-praxis view assign "$feed" px-11
+praxis view trust --name "the feed validator" machines/feed-check
+praxis view assign machines/feed-check px-11
 praxis work px-11
-praxis view trust --name "the site's check" "$site"
-praxis view assign "$site" '(union px-12 px-13)'
+praxis view trust --name "the site's check" machines/site-check
+praxis view assign machines/site-check '(union px-12 px-13)'
 praxis work px-12 px-13
 praxis claim --key planner "; The deploy docs live on docs.example.org, and the wiki's deploy page points there.
 (declare-fun done (String) Bool)
@@ -126,8 +115,8 @@ praxis work px-38
 praxis sign --key ben px-28 0
 praxis sign --key ben px-29 0
 praxis sign --key ben px-21 0
-praxis view trust --name "the publish job" "$publish"
-praxis view assign "$publish" px-24
+praxis view trust --name "the publish job" machines/publish
+praxis view assign machines/publish px-24
 praxis work px-24
 praxis sign --key ben px-16 0
 praxis claim --key planner "; The blog uses the company's own theme, in its colours.
@@ -178,14 +167,14 @@ praxis sign --key ben px-40 0
 praxis sign --key ana px-41 0
 praxis sign --key ben px-31 0
 praxis sign --key ana px-22 0
-praxis view trust --name "the planner of the projects" "$planner"
-praxis view trust --name "Ana" "$ana"
-praxis view trust --name "Ben" "$ben"
-praxis view trust --view sources --name "Ana" "$ana"
-praxis view trust --view sources --name "Ben" "$ben"
-praxis view trust --view sources --name "the plan's reader" "$reader"
-praxis view trust --view sources --name "the feed validator" "$feed"
-praxis view trust --view sources --name "the site's check" "$site"
-praxis view trust --view sources --name "the publish job" "$publish"
+praxis view trust --name "the planner of the projects" planner
+praxis view trust --name "Ana" ana
+praxis view trust --name "Ben" ben
+praxis view trust --view sources --name "Ana" ana
+praxis view trust --view sources --name "Ben" ben
+praxis view trust --view sources --name "the plan's reader" machines/reader
+praxis view trust --view sources --name "the feed validator" machines/feed-check
+praxis view trust --view sources --name "the site's check" machines/site-check
+praxis view trust --view sources --name "the publish job" machines/publish
 praxis view goal --view sources px-1 px-27 px-48
 praxis view aside --view sources px-3 px-6
