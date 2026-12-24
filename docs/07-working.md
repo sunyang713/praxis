@@ -79,7 +79,7 @@ praxis sign --key me px-1 0
 | `praxis sign --key me px-1 0` | `exit 0` | The claim is true |
 | `praxis sign --key me px-1 1` | `exit 1` | The claim is not proved |
 
-`--key me` names your private key, the file `.praxis/keys/me` that `praxis key me` made in the store's folder, and without `--key` the command writes nothing and exits 1. Your judgement counts in a named view that trusts your key, and `praxis view trust "$(praxis key --public me)"` adds your key to a named view. Writing a claim signs exit 0 on it, so a claim that you wrote has your `sign` already, and the store refuses a second `sign` of your key on it.
+`--key me` names your private key, the file `.praxis/keys/me` that `praxis key me` made in the store's folder, and without `--key` the command writes nothing and exits 1. Your judgement counts in a named view that trusts your key, and `praxis view trust me` adds your key to a named view. Writing a claim signs exit 0 on it, so a claim that you wrote has your `sign` already, and the store refuses a second `sign` of your key on it.
 
 Your `sign` is final. To say later that a claim is untrue, set the claim aside, as [Corrections](08-revisions.md) describes. To say that a statement c is false, write the statement "not c" and prove it, and write the NOT of c and "not c", which holds by what the two statements say. Each premise of a NOT is a statement, so `praxis claim` refuses a NOT of a claim with premises.
 

@@ -38,11 +38,12 @@ claude plugin install praxis@praxis
 
 ## An example
 
-In an empty folder, make a store and a private key named `me`, trust the key that `praxis key` prints, and write the picnic's three claims and the claim that the first two imply the third:
+In an empty folder, make a store and a private key named `me`, trust that key by its name, and write the picnic's three claims and the claim that the first two imply the third:
 
 ```sh
 praxis init
-praxis view trust "$(praxis key me)"
+praxis key me
+praxis view trust me
 praxis claim --key me "The forecast for Saturday is sun"
 praxis claim --key me "The park permit is approved"
 praxis claim --key me "The picnic is on Saturday"

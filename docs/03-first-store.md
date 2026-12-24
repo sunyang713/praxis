@@ -13,10 +13,10 @@ praxis key me
 praxis claim --key me "2 + 2 = 4"
 praxis claim --key me "2 + 2 = 5"
 praxis claim --key me "The sky is green"
-key=$(praxis view machine sum | awk '$1 == "machine" { print $2 }')
-praxis view trust "$key"
+praxis view machine sum
+praxis view trust sum
 praxis view goal px-1 px-2 px-3
-praxis view assign "$key" '(match " + ")'
+praxis view assign sum '(match " + ")'
 praxis work
 praxis query accepted
 ```
@@ -55,9 +55,9 @@ Each `praxis` command writes actions to the store's log, changes your named view
 | `praxis claim --key me "2 + 2 = 4"` | A `sign` action of exit 0, signed with your key | The claim px-1, the store's number for the claim |
 | `praxis claim`, twice more | Two `sign` actions | px-2 and px-3 |
 | `praxis view machine sum` | The named view `default`, in `.praxis/views/`, the program's bytes under `.praxis/machines/`, and the machine's private key under `.praxis/keys/` | The machine `sum`, whose key the line `machine KEY HASH` gives |
-| `praxis view trust "$key"` | The named view `default` | You trust the key of `sum` in `default`, and no other key |
+| `praxis view trust sum` | The named view `default` | You trust the key of `sum` in `default`, and no other key: the command takes the program's path in the place of the machine's key |
 | `praxis view goal px-1 px-2 px-3` | The named view `default` | The three claims are your goals, the claims that you want accepted |
-| `praxis view assign "$key" '(match " + ")'` | The named view `default` | `sum` is your assigned machine, and `praxis work` runs it on the claims that its query selects: the claims whose text contains ` + ` |
+| `praxis view assign sum '(match " + ")'` | The named view `default` | `sum` is your assigned machine, and `praxis work` runs it on the claims that its query selects: the claims whose text contains ` + ` |
 | `praxis work` | Two `sign` actions, and a lock file for each run in `.praxis/lease/` | `sum` proves px-1 and does not prove px-2, and does not run on px-3, which its query does not select |
 | `praxis query accepted` | Nothing | `px-1 [accepted] 2 + 2 = 4` |
 
@@ -76,7 +76,7 @@ statement 9
 
 `praxis work` runs each assigned machine once on each claim that your goals need, that the machine's query selects, and that you do not set aside. After the work, the key of `sum` has a `sign` on each of the two sums, so `praxis query work-left` lists nothing, and `praxis work` run again runs nothing. A claim that no machine proved needs a change that the work cannot make, such as a division into premises, or a different claim.
 
-Writing a claim signs exit 0 on it with your key, so the three claims are also accepted in a named view that trusts your key, which `praxis view trust "$(praxis key --public me)"` adds. To state your own judgement of a claim that another key wrote, run `praxis sign --key me <claim> 0` where you judge the claim true, or `praxis sign --key me <claim> 1` where you judge it not proved: the command signs that exit on the claim with your key and runs no machine.
+Writing a claim signs exit 0 on it with your key, so the three claims are also accepted in a named view that trusts your key, which `praxis view trust me` adds, since the command takes a key by the name that `praxis key` gave it. To state your own judgement of a claim that another key wrote, run `praxis sign --key me <claim> 0` where you judge the claim true, or `praxis sign --key me <claim> 1` where you judge it not proved: the command signs that exit on the claim with your key and runs no machine.
 
 ## The store in the terminal
 

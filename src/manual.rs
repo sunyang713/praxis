@@ -315,11 +315,17 @@ pub const COMMANDS: [(&str, &str, &str); 20] = [
     (
         "view trust",
         "[--store DIR] [--view NAME] [--name NOUN] [--to ACTION]... [--remove] <key>...",
-        "Adds keys to those that a named view trusts, and prints the named view's lines. A \
-         key is the 64 hexadecimal digits that praxis key prints. With --remove it removes \
-         them with their limits, and the signs of a key removed from a named view stay in the \
+        "Adds keys to those that a named view trusts, and prints the named view's lines. Name \
+         a key in one of three forms: the 64 hexadecimal digits that praxis key prints, the \
+         name of a key that praxis key made in the store's folder, or the path of a machine's \
+         program, for which the command takes the machine's key as praxis view machine makes \
+         it. The command writes the 64 digits to the named view's file. It refuses a word \
+         that is none of the three forms, and a word that is both the name of a key and the \
+         path of a file. With --remove it removes the keys \
+         with their limits, and the signs of a key removed from a named view stay in the \
          store but no longer count in that named view.\n\n  \
-         praxis view trust \"$(praxis key --public me)\"\n  \
+         praxis view trust me\n  \
+         praxis view trust ./sum\n  \
          praxis view trust --name 'the forecaster' KEY\n  \
          praxis view trust --to 4a8b30a4 KEY\n  \
          praxis view trust --remove KEY\n\n\
@@ -387,9 +393,12 @@ pub const COMMANDS: [(&str, &str, &str); 20] = [
          query, and removes each machine from the assigned machines.\n\n  \
          praxis view assign KEY '(image (converse premise) *)'\n  \
          praxis view assign KEY '*'\n  \
+         praxis view assign ./sum '*'\n  \
          praxis view assign --remove KEY\n\n\
-         Name a machine by the key that its machine line gives, the line that praxis view \
-         machine writes. The command refuses a key with no machine line in the named view. \
+         Name a machine by the path of its program, or by the key that its machine line \
+         gives, the line that praxis view machine writes: the command takes a key in each \
+         form that praxis view trust takes, and --remove takes the same forms. The command \
+         refuses a key with no machine line in the named view. \
          It writes the line assign KEY QUERY in the named view's file, and a second run for \
          the same key replaces the key's query. The first query above selects the claims \
          with premises, and the query * selects every claim. SPEC.md states the grammar of a \
@@ -415,7 +424,8 @@ pub const COMMANDS: [(&str, &str, &str); 20] = [
          makes a pair there, and it writes the line machine KEY HASH with the pair's key. The \
          command takes no key: the private key is random, and a program with a changed byte \
          has another hash, so it is another machine with another key. Assign the machine with \
-         praxis view assign KEY QUERY, and trust its key with praxis view trust KEY. The command \
+         praxis view assign ./sum QUERY, and trust its key with praxis view trust ./sum: each \
+         takes the program's path in the place of the machine's key. The command \
          refuses a program that it cannot read, names the file, and changes nothing.",
     ),
     (

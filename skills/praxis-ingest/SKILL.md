@@ -111,7 +111,7 @@ The search is the fast check of the propositions against the store: one NOT over
    ```text
    machine {view: "search", program: "<solver>"}
    ```
-   The tool answers with the named view's lines, and the line `machine KEY HASH` gives the key of `solver`. Assign the machine the claims with premises with `assign {view: "search", key: ["<the key of solver>"], query: "(image (converse premise) *)"}`, and ask the person with the tool `trust` of `praxis view mcp` to trust that key there: `trust {view: "search", key: ["<the key of solver>"]}`. The named view `search` trusts no other key, so it accepts a NOT exactly when `solver` proved the NOT.
+   The tool answers with the named view's lines, and the line `machine KEY HASH` gives the key of `solver`. Assign the machine the claims with premises, naming the machine by its program, with `assign {view: "search", key: ["<solver>"], query: "(image (converse premise) *)"}`, and ask the person with the tool `trust` of `praxis view mcp` to trust that key there: `trust {view: "search", key: ["<solver>"]}`. The named view `search` trusts no other key, so it accepts a NOT exactly when `solver` proved the NOT.
 2. To check a set of claims X, write the NOT of X with the key `search` in a shell, which prints the NOT's id, then run `solver` on the NOT, and read whether the NOT is accepted in the named view `search`:
    ```text
    praxis claim --key search --premise <x1> --premise <x2> ...

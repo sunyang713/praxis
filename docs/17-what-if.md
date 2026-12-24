@@ -9,7 +9,7 @@ To see what would be derived if a new claim were accepted, make the what-if key 
 ```sh
 praxis key what-if
 praxis claim --key what-if "Each node serves 8,000 requests a second"
-praxis view trust --view what-if "$(praxis key --public what-if)" <each key that your own named view trusts>
+praxis view trust --view what-if what-if <each key that your own named view trusts>
 praxis view machine --view what-if <the program of a machine of your own named view>
 praxis view assign --view what-if <the key of an assigned machine of your own named view> '<the machine's query there>'
 praxis view goal --view what-if <each claim to read under the what-if>
@@ -19,7 +19,7 @@ praxis diff --with what-if
 
 - `praxis key what-if` makes the what-if key in the store's folder, the file `.praxis/keys/what-if`, and prints the key. Run it once for the store: every later what-if signs with the same key.
 - `praxis claim --key what-if` writes the claim by signing exit 0 on it with the what-if key. For a claim that is already in the store, `praxis sign --key what-if <the claim> 0` signs the same exit. Your own named view does not trust the what-if key, so the `sign` does not count there.
-- `praxis view trust --view what-if` creates the named view `what-if`, which trusts the what-if key, the 64 digits that `praxis key --public what-if` prints, and the keys named. A new named view trusts no key, so name each key of a `trust` line of your own named view, your key and your machines' keys among them.
+- `praxis view trust --view what-if` creates the named view `what-if`, which trusts the what-if key, named after `--view what-if` by the name `what-if` of its private key, and the keys named. A new named view trusts no key, so name each key of a `trust` line of your own named view, your key and your machines' keys among them.
 - `praxis view machine --view what-if` adds a machine to `what-if` by its program's file; run it once for each machine of your own named view. The store's folder has one private key for each program's hash, so a machine has in `what-if` the key that it has in your own named view.
 - `praxis view assign --view what-if` assigns to `what-if` a machine that `praxis work --view what-if` runs, named by its key, with the query that selects the machine's claims; run it once for each assigned machine of your own named view, with the query of the machine's `assign` line there. A named view that assigns no machine has no work left.
 - `praxis view goal --view what-if` makes goals of the claims whose acceptance you want to read, such as the claims with premises that name the claim.

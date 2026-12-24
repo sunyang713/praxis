@@ -21,24 +21,24 @@ Call the Praxis tools for each step of this section: `trust`, `machine`, and `as
 
 1. Make the store where none is found: call `query {query: "accepted"}`. If the tool answers with a line that says `no store in` and names `praxis init`, call `init {}`, which makes the store, the folder `.praxis`, in the folder where the session started. The store's folder contains the store's claims and log, its private keys, its named views, and the programs of its machines.
 2. Make the person's key where it is absent: call `key {public: true, name: "me"}`, which answers with the key of the private key named `me` as 64 hexadecimal digits. If the tool answers with an error because the store's folder has no file `.praxis/keys/me`, call `key {name: "me"}`, which makes the private key and answers with its key. In the calls, `<me>` stands for those 64 digits. The plugin starts the two MCP servers as `praxis mcp --key me` and `praxis view mcp`, so `me` is the key that signs each write of a session. Praxis has no default key.
-3. Trust that key in the person's own named view, `default`, where the named view lacks it. Each MCP server looks for the store at each call of a tool, and `praxis mcp` reads the private key named `me` at each call, so the next call of a tool of `praxis mcp` after steps 1 and 2 finds the store and the key that this session made, and where the store's folder has no file `.praxis/views/default`, that call makes the file with the key of `me` trusted. Where the file exists and has no line `trust <me>`, call `trust {key: ["<me>"]}`, which asks the person and answers with the named view's lines.
+3. Trust that key in the person's own named view, `default`, where the named view lacks it. Each MCP server looks for the store at each call of a tool, and `praxis mcp` reads the private key named `me` at each call, so the next call of a tool of `praxis mcp` after steps 1 and 2 finds the store and the key that this session made, and where the store's folder has no file `.praxis/views/default`, that call makes the file with the key of `me` trusted. Where the file exists and has no line `trust <me>`, call `trust {key: ["me"]}`, which takes the key by the name of its private key, asks the person and answers with the named view's lines.
 4. Add the starter machines to the person's own named view and to the named view `what-if`:
    - `machine {program: "<entails>"}`
    - `machine {program: "<git-entails>"}`
    - `machine {view: "what-if", program: "<entails>"}`
    - `machine {view: "what-if", program: "<git-entails>"}`
 
-   Each call copies the program into the store's folder, makes the machine's key there when the folder has none, and answers with the named view's lines. A line `machine KEY HASH` gives a machine's key beside the hash of the machine's program, which `shasum -a 256 <file>` prints. In the calls, `<entails key>` and `<git-entails key>` stand for the two keys.
+   Each call copies the program into the store's folder, makes the machine's key there when the folder has none, and answers with the named view's lines. A line `machine KEY HASH` gives a machine's key beside the hash of the machine's program, which `shasum -a 256 <file>` prints. The tools `trust` and `assign` take the path of a machine's program in the place of the machine's key, so the calls below name each machine by `<entails>` or `<git-entails>`.
 5. Trust the machines' keys in both named views with the Praxis tool `trust` of `praxis view mcp`. The tool asks the person in a dialog, and changes a named view only when the person accepts:
-   - `trust {key: ["<entails key>", "<git-entails key>"]}`
-   - `trust {view: "what-if", key: ["<me>", "<entails key>", "<git-entails key>"]}`
+   - `trust {key: ["<entails>", "<git-entails>"]}`
+   - `trust {view: "what-if", key: ["me", "<entails>", "<git-entails>"]}`
 
    Each answer says that the person did not accept, or lists the named view's lines after the change. If the answer says that the client cannot ask the person, show the person the command that the answer names, to run in a terminal.
-6. Assign each machine the claims of the form that it checks, in both named views, which a session may do on its own. A call takes one key and one query:
-   - `assign {key: ["<entails key>"], query: "(image (converse premise) *)"}`
-   - `assign {key: ["<git-entails key>"], query: "(image (converse premise) (match \"committer \"))"}`
-   - `assign {view: "what-if", key: ["<entails key>"], query: "(image (converse premise) *)"}`
-   - `assign {view: "what-if", key: ["<git-entails key>"], query: "(image (converse premise) (match \"committer \"))"}`
+6. Assign each machine the claims of the form that it checks, in both named views, which a session may do on its own. A call takes one machine and one query:
+   - `assign {key: ["<entails>"], query: "(image (converse premise) *)"}`
+   - `assign {key: ["<git-entails>"], query: "(image (converse premise) (match \"committer \"))"}`
+   - `assign {view: "what-if", key: ["<entails>"], query: "(image (converse premise) *)"}`
+   - `assign {view: "what-if", key: ["<git-entails>"], query: "(image (converse premise) (match \"committer \"))"}`
 
    The first query selects the claims with premises, and the second the claims with a premise that is a commit, whose bytes contain the word `committer` and a space. The tool `work` runs each machine on the needed claims that its query selects. A machine that runs on a claim of another form does not prove the claim and signs exit 1 on it, which contests the claim where another machine proves it. Where both machines check a claim and one proves it and the other does not, the claim is contested.
 7. Run the work: `work {}`, then `work {view: "what-if"}`.
