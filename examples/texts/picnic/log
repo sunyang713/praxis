@@ -1,0 +1,65 @@
+claims
+px-1 The picnic is on Saturday, 19 June 2027, in Riverside Park.
+px-2 Saturday, 19 June 2027, is dry in Riverside Park.
+px-3 If Saturday, 19 June 2027, is dry in Riverside Park, the picnic of that day is on the park's lawn.
+px-4 The picnic of Saturday, 19 June 2027, is on Riverside Park's lawn.
+px-5 If the picnic of Saturday, 19 June 2027, is on Riverside Park's lawn, its guests sit on blankets.
+px-6 The guests of the picnic of Saturday, 19 June 2027, sit on blankets.
+px-7 If the picnic of Saturday, 19 June 2027, is on Riverside Park's lawn, its food is cooked on the lawn's grill.
+px-8 The food of the picnic of Saturday, 19 June 2027, is cooked on the lawn's grill.
+px-9 Rain falls in Riverside Park on Saturday, 19 June 2027, from noon.
+px-10 If rain falls in Riverside Park on Saturday, 19 June 2027, the picnic of that day is under the park's pavilion.
+px-11 The picnic of Saturday, 19 June 2027, is under Riverside Park's pavilion.
+px-12 If the picnic of Saturday, 19 June 2027, is under Riverside Park's pavilion, its guests sit at the pavilion's tables.
+px-13 The guests of the picnic of Saturday, 19 June 2027, sit at the pavilion's tables.
+px-14 If the picnic of Saturday, 19 June 2027, is under Riverside Park's pavilion, its food is served cold.
+px-15 The food of the picnic of Saturday, 19 June 2027, is served cold.
+px-16 The picnic of Saturday, 19 June 2027, has a place, seats for its guests, and a way to serve its food.
+px-17 The cake for the picnic of Saturday, 19 June 2027, is ordered from the bakery on Mill Street.
+px-18 {px-2, px-3} ⇒ px-4
+px-19 {px-4, px-5} ⇒ px-6
+px-20 {px-4, px-7} ⇒ px-8
+px-21 {px-9, px-10} ⇒ px-11
+px-22 {px-11, px-12} ⇒ px-13
+px-23 {px-11, px-14} ⇒ px-15
+px-24 {px-4, px-6, px-8} ⇒ px-16
+px-25 {px-11, px-13, px-15} ⇒ px-16
+px-26 {px-2, px-9}, no conclusion
+log
+4feb1769 1e72237e 0 px-1
+6b7dd44f 1e72237e 0 px-2 4feb1769
+d6014834 1e72237e 0 px-3 6b7dd44f
+c2660493 1e72237e 0 px-4 d6014834
+0a09aafe 1e72237e 0 px-5 c2660493
+5308b297 1e72237e 0 px-6 0a09aafe
+07ea805a 1e72237e 0 px-7 5308b297
+73e77ec1 1e72237e 0 px-8 07ea805a
+45f3a67e 1e72237e 0 px-9 73e77ec1
+fecaa895 1e72237e 0 px-10 45f3a67e
+d555a79e 1e72237e 0 px-11 fecaa895
+bf109ce0 1e72237e 0 px-12 d555a79e
+60e4d245 1e72237e 0 px-13 bf109ce0
+775010fd 1e72237e 0 px-14 60e4d245
+9ad01443 1e72237e 0 px-15 775010fd
+aa69df3f 1e72237e 0 px-16 9ad01443
+4dd32684 1e72237e 0 px-17 aa69df3f
+20def62a 1e72237e 0 px-18 4dd32684
+f2f4536d 1e72237e 0 px-19 20def62a
+490d4beb 1e72237e 0 px-20 f2f4536d
+9fb451ea 1e72237e 0 px-21 490d4beb
+e8dd3a6f 1e72237e 0 px-22 9fb451ea
+dc25b001 1e72237e 0 px-23 e8dd3a6f
+96764d47 1e72237e 0 px-24 dc25b001
+422d2f98 1e72237e 0 px-25 96764d47
+b0848b5e 1e72237e 0 px-26 422d2f98
+956f71e9 64b8bc71 0 px-2 b0848b5e
+db9f8ae1 898716c7 0 px-9 956f71e9
+f9eb40a2 fe36f411 0 px-18 db9f8ae1
+5b218eec fe36f411 0 px-19 f9eb40a2
+3f5421b0 fe36f411 0 px-20 5b218eec
+099e2f17 fe36f411 0 px-21 3f5421b0
+4ed1e49a fe36f411 0 px-22 099e2f17
+effb024a fe36f411 0 px-23 4ed1e49a
+b1335b8c fe36f411 0 px-24 effb024a
+5a08a1da fe36f411 0 px-25 b1335b8c
+5a0efc9a fe36f411 0 px-26 5a08a1da

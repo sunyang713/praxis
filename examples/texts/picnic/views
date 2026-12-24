@@ -1,0 +1,54 @@
+view default
+px-1 [accepted] The picnic is on Saturday, 19 June 2027, in Riverside Park.
+px-2 [accepted, in a contradiction] Saturday, 19 June 2027, is dry in Riverside Park.
+px-3 [accepted] If Saturday, 19 June 2027, is dry in Riverside Park, the picnic of that day is on the park's lawn.
+px-4 [accepted] The picnic of Saturday, 19 June 2027, is on Riverside Park's lawn.
+px-5 [accepted] If the picnic of Saturday, 19 June 2027, is on Riverside Park's lawn, its guests sit on blankets.
+px-6 [accepted] The guests of the picnic of Saturday, 19 June 2027, sit on blankets.
+px-7 [accepted] If the picnic of Saturday, 19 June 2027, is on Riverside Park's lawn, its food is cooked on the lawn's grill.
+px-8 [accepted] The food of the picnic of Saturday, 19 June 2027, is cooked on the lawn's grill.
+px-9 [accepted, in a contradiction] Rain falls in Riverside Park on Saturday, 19 June 2027, from noon.
+px-10 [accepted] If rain falls in Riverside Park on Saturday, 19 June 2027, the picnic of that day is under the park's pavilion.
+px-11 [accepted] The picnic of Saturday, 19 June 2027, is under Riverside Park's pavilion.
+px-12 [accepted] If the picnic of Saturday, 19 June 2027, is under Riverside Park's pavilion, its guests sit at the pavilion's tables.
+px-13 [accepted] The guests of the picnic of Saturday, 19 June 2027, sit at the pavilion's tables.
+px-14 [accepted] If the picnic of Saturday, 19 June 2027, is under Riverside Park's pavilion, its food is served cold.
+px-15 [accepted] The food of the picnic of Saturday, 19 June 2027, is served cold.
+px-16 [accepted] The picnic of Saturday, 19 June 2027, has a place, seats for its guests, and a way to serve its food.
+px-17 [accepted] The cake for the picnic of Saturday, 19 June 2027, is ordered from the bakery on Mill Street.
+px-18 [accepted] {px-2, px-3} ⇒ px-4
+px-19 [accepted] {px-4, px-5} ⇒ px-6
+px-20 [accepted] {px-4, px-7} ⇒ px-8
+px-21 [accepted] {px-9, px-10} ⇒ px-11
+px-22 [accepted] {px-11, px-12} ⇒ px-13
+px-23 [accepted] {px-11, px-14} ⇒ px-15
+px-24 [accepted] {px-4, px-6, px-8} ⇒ px-16
+px-25 [accepted] {px-11, px-13, px-15} ⇒ px-16
+px-26 [accepted] {px-2, px-9}, no conclusion
+view friday
+px-1 [accepted] The picnic is on Saturday, 19 June 2027, in Riverside Park.
+px-2 [not accepted, set aside] Saturday, 19 June 2027, is dry in Riverside Park.
+px-3 [accepted] If Saturday, 19 June 2027, is dry in Riverside Park, the picnic of that day is on the park's lawn.
+px-4 [not accepted, set aside] The picnic of Saturday, 19 June 2027, is on Riverside Park's lawn.
+px-5 [accepted] If the picnic of Saturday, 19 June 2027, is on Riverside Park's lawn, its guests sit on blankets.
+px-6 [not accepted, set aside] The guests of the picnic of Saturday, 19 June 2027, sit on blankets.
+px-7 [accepted] If the picnic of Saturday, 19 June 2027, is on Riverside Park's lawn, its food is cooked on the lawn's grill.
+px-8 [not accepted, set aside] The food of the picnic of Saturday, 19 June 2027, is cooked on the lawn's grill.
+px-9 [accepted] Rain falls in Riverside Park on Saturday, 19 June 2027, from noon.
+px-10 [accepted] If rain falls in Riverside Park on Saturday, 19 June 2027, the picnic of that day is under the park's pavilion.
+px-11 [accepted] The picnic of Saturday, 19 June 2027, is under Riverside Park's pavilion.
+px-12 [accepted] If the picnic of Saturday, 19 June 2027, is under Riverside Park's pavilion, its guests sit at the pavilion's tables.
+px-13 [accepted] The guests of the picnic of Saturday, 19 June 2027, sit at the pavilion's tables.
+px-14 [accepted] If the picnic of Saturday, 19 June 2027, is under Riverside Park's pavilion, its food is served cold.
+px-15 [accepted] The food of the picnic of Saturday, 19 June 2027, is served cold.
+px-16 [accepted] The picnic of Saturday, 19 June 2027, has a place, seats for its guests, and a way to serve its food.
+px-17 [accepted] The cake for the picnic of Saturday, 19 June 2027, is ordered from the bakery on Mill Street.
+px-18 [accepted] {px-2, px-3} ⇒ px-4
+px-19 [accepted] {px-4, px-5} ⇒ px-6
+px-20 [accepted] {px-4, px-7} ⇒ px-8
+px-21 [accepted] {px-9, px-10} ⇒ px-11
+px-22 [accepted] {px-11, px-12} ⇒ px-13
+px-23 [accepted] {px-11, px-14} ⇒ px-15
+px-24 [accepted] {px-4, px-6, px-8} ⇒ px-16
+px-25 [accepted] {px-11, px-13, px-15} ⇒ px-16
+px-26 [accepted] {px-2, px-9}, no conclusion

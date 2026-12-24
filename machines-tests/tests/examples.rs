@@ -21,10 +21,11 @@ fn examples_make_builds_a_store_whose_folder_has_its_keys_its_view_and_its_machi
         .output()
         .unwrap();
     let store = tree.join("stores").join("picnic");
-    let query = |term: &str| {
+    let query = |view: &str, term: &str| {
         Command::new(&praxis)
             .args(["query", "--store"])
             .arg(&store)
+            .args(["--view", view])
             .arg(term)
             .env_clear()
             .env("HOME", &home)
@@ -56,30 +57,36 @@ fn examples_make_builds_a_store_whose_folder_has_its_keys_its_view_and_its_machi
     };
     assert!(made.status.success(), "examples/make: {made:?}");
     let view = std::fs::read(store.join(".praxis/views/default")).unwrap();
-    let (host, read) = (query("(image accept px-1)"), query("(image accept px-18)"));
-    let (goal, moved) = (query("(intersect goals accepted)"), query("px-4"));
-    let reader: Vec<u8> = read.iter().skip(4).take(64).copied().collect();
+    let (host, read) = (
+        query("default", "(image accept px-1)"),
+        query("default", "(image accept px-18)"),
+    );
+    let (goal, moved) = (
+        query("default", "(intersect goals accepted)"),
+        query("friday", "px-4"),
+    );
     assert!(
         std::fs::read_dir(&home).unwrap().count() == 0
-            && count("keys") == 5
+            && count("keys") == 4
             && count("machines") == 1
-            && count("views") == 1
-            && within(&view, &key("writer")) == 0
+            && count("views") == 2
             && within(
                 &view,
                 &[b"trust ".to_vec(), key("host"), b" the host\n".to_vec()].concat()
             ) == 1
             && within(&view, b"\nmachine ") == 1
             && host == [b"key ".to_vec(), key("host"), b"\n".to_vec()].concat()
-            && read.len() == 69
-            && within(&view, &reader) == 3
+            && read.len() == 138
+            && within(&read, &key("host")) == 1
             && goal.starts_with(b"px-16 [accepted")
             && moved.starts_with(b"px-4 [not accepted"),
-        "the store's folder contains the key that wrote the claims, a key for each person and \
-         source, and the program and the key of its one machine, and the home folder stays \
-         empty; the view trusts no writer, so a statement is accepted on the sign of the \
-         host's own key and a claim with premises on the run that praxis work signed with \
-         the machine's key: {made:?} {view:?} {host:?} {read:?} {goal:?} {moved:?}"
+        "the store's folder contains a key for each person and source, the program and the \
+         key of its one machine, and its two named views, and the home folder stays empty; \
+         the named view default trusts the host's key, which wrote each claim, so a \
+         statement has the accept of the host's key and a claim with premises that accept \
+         and the accept of the run that praxis work signed with the machine's key, and the \
+         named view friday sets aside a statement that the host wrote: {made:?} {view:?} \
+         {host:?} {read:?} {goal:?} {moved:?}"
     );
 }
 

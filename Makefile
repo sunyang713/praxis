@@ -23,10 +23,14 @@ wui:
 check: all
 	cargo nextest run $(CONFIG) --release --workspace $(if $(sccache),--config 'build.rustc-wrapper="$(sccache)"')
 	$(CARGO) deny --workspace check licenses
+	rm -rf target/examples
+	$(MAKE) $(stores)
+	examples/check target/release/praxis examples/texts target/examples $(names)
 
 SOURCE = https://github.com/sunyang713/praxis/blob/master
 
-stores = $(sort $(patsubst examples/%/claims,target/examples/%,$(wildcard examples/*/claims)))
+names = $(sort $(patsubst examples/texts/%/log,%,$(wildcard examples/texts/*/log)))
+stores = $(addprefix target/examples/,$(names))
 
 demo: all
 	rm -rf target/site

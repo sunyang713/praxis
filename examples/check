@@ -1,0 +1,49 @@
+#!/usr/bin/env sh
+set -eu
+set -o pipefail
+if [ "$#" -lt 4 ]; then
+  cat >&2 <<'EOF'
+usage: examples/check PRAXIS TEXTS FOLDER NAME...
+
+examples/check checks each store FOLDER/NAME, such as target/examples/picnic,
+that examples/make wrote from the folder examples/NAME. TEXTS is the folder
+examples/texts of this repository. It runs the program PRAXIS, such as
+target/release/praxis. make check builds each store from nothing and runs
+examples/check on the stores.
+
+For each store, examples/check runs PRAXIS verify and writes two texts of the
+store to the folder FOLDER.texts/NAME, which it makes anew:
+
+  log    the text that PRAXIS log prints for the store
+  views  for each named view VIEW of the store, in the order of the names,
+         the line "view VIEW" and then the text that PRAXIS query --view
+         VIEW '*' prints: each claim's number, how it reads in the named
+         view, and its statement
+
+It then compares the folder TEXTS with the folder FOLDER.texts. It prints
+each difference as diff -u prints it, the file's lines under - and the
+store's lines under +, and exits 1 when a store breaks a rule or a text
+differs. When a change of examples/NAME/claims is meant to change a text,
+copy the file of FOLDER.texts/NAME to TEXTS/NAME.
+EOF
+  exit 2
+fi
+praxis="$1"
+texts="$2"
+folder="$3"
+shift 3
+rm -rf "$folder.texts"
+for name in "$@"; do
+  "$praxis" verify --store "$folder/$name"
+  mkdir -p "$folder.texts/$name"
+  "$praxis" log --store "$folder/$name" >"$folder.texts/$name/log"
+  find "$folder/$name/.praxis/views" -type f -exec basename '{}' ';' | sort >"$folder/$name.views"
+  while read -r view; do
+    echo "view $view" >>"$folder.texts/$name/views"
+    "$praxis" query --store "$folder/$name" --view "$view" '*' >>"$folder.texts/$name/views"
+  done <"$folder/$name.views"
+done
+if ! diff -ru "$texts" "$folder.texts"; then
+  echo "$folder.texts differs from $texts; copy each file that differs to $texts, or change the claims of its example until the texts are equal" >&2
+  exit 1
+fi

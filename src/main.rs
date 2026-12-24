@@ -184,10 +184,8 @@ fn main() -> ExitCode {
                         1,
                         "You are an agent here, working for a person, and each claim you write \
                          is signed with the private key that `praxis mcp --key` named. A claim \
-                         you write is accepted in an agent's view only when the agent trusts a \
-                         key that signed exit 0 on it, or when it is derived from accepted \
-                         claims. A wrong proposal is a claim that stays not accepted for every \
-                         agent that does not trust the session's key.\n\nThis server, `praxis \
+                         you write is signed with the person's key, so it is accepted in every \
+                         view that trusts the person.\n\nThis server, `praxis \
                          mcp`, has one tool for each command of the top level of `praxis`: \
                          `init`, `key`, `claim`, `sign`, `query`, `log`, `context`, `diff`, \
                          `work`, and \

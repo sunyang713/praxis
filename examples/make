@@ -6,7 +6,7 @@ usage: examples/make PRAXIS FOLDER NAME
 
 examples/make writes the store FOLDER/NAME from the folder examples/NAME. The
 store's folder FOLDER/NAME/.praxis contains everything of the store: its
-private keys, its named view default, and the programs of its machines. It
+private keys, its named views, and the programs of its machines. It
 runs the program PRAXIS, such as target/release/praxis. make demo writes a
 store in target/examples for each folder examples/NAME.
 
@@ -19,8 +19,12 @@ names its step, and the rest of the line gives the step's arguments:
   premises N... conclusion C  writes the claim that the claims N imply C
   key KEY                     makes the private key KEY of a person or a
                               source with praxis key: KEY is a lowercase
-                              letter, then lowercase letters, digits, and -,
-                              other than writer
+                              letter, then lowercase letters, digits, and -
+  write KEY                   signs with KEY each claim that a statement
+                              line, a premises line, or a strategy line
+                              below it writes: KEY is the key of the person
+                              whose claims they are, which a key line above
+                              made
   sign KEY EXIT N...          signs with KEY the exit EXIT, 0 or 1, on
                               each claim N with praxis sign: the judgement of
                               the person or the source whose key KEY is
@@ -45,16 +49,28 @@ names its step, and the rest of the line gives the step's arguments:
   name WHO NOUN               trusts WHO in the view under the name NOUN, a
                               noun phrase: WHO is a KEY that a key line
                               made, or a MACHINE
+  view NAME                   makes the aside, goal, and name lines below it
+                              change the named view NAME, a second view of
+                              the store, in place of the named view default:
+                              NAME is lowercase letters, digits, and -
 
 A line that begins with a space continues the statement of the line above
 it: the statement contains a newline and then the line without that space,
 as an SMT-LIB statement contains its comment of English and then its
 commands.
 
-examples/make makes the key writer in each store. That key signs each claim
-that a statement line, a premises line, or a strategy writes, and the view
-trusts no writer. A claim is therefore accepted in the view only when a key
-that the view trusts signs exit 0 on it, or when it is derived.
+The key of the write line above it signs each claim that a statement line, a
+premises line, or a strategy line writes. The named view default is the view
+of the person whose key that is, and a name line trusts the key there, so the
+person's claims are accepted in it. A run line, an assign line, and a strategy
+line change the named view default, and each stands above the first view line.
+
+examples/make takes the private key of the first key that a store makes, of
+a key line or of a MACHINE, from the file examples/keys/1, that of the second
+from examples/keys/2, and so on. Each file contains the 128 hexadecimal
+digits of a private key. Every build of a store therefore signs with the
+same keys, and praxis log prints the same text for it. For a key past the
+last file of examples/keys, praxis makes a random private key.
 
 A line names a claim by its number, such as px-3: the store numbers its
 claims in the order in which they are written, the lines' claims first.
@@ -115,14 +131,46 @@ premises() {
     0:* | *:conclusion | *:over) failed "\"premises $rest\" is no claim with premises" ;;
   esac
   shift "$count"
-  "$praxis" claim --store "$store" --key writer "$@" >/dev/null
+  owned
+  "$praxis" claim --store "$store" --key "$author" "$@" >/dev/null
+}
+
+owned() {
+  [ -n "$author" ] || failed "no write line above names the KEY that writes this claim: write a line \"write KEY\" above it"
+}
+
+first() {
+  [ "$view" = default ] || failed "\"$step\" follows a view line: write it above the first view line, because a machine runs in the named view default"
+}
+
+pooled() {
+  made=$((made + 1))
+  [ ! -f "$here/keys/$made" ] || {
+    mkdir -p "$store/.praxis/keys"
+    xxd -r -p "$here/keys/$made" >"$store/.praxis/keys/$1"
+    chmod 600 "$store/.praxis/keys/$1"
+  }
 }
 
 minted() {
   case $1 in
-    writer) failed "\"key writer\" names the key that signs each claim written: name another KEY" ;;
+    "" | [!a-z]* | *[!a-z0-9-]*) failed "\"key $1\" names no KEY: KEY is a lowercase letter, then lowercase letters, digits, and -" ;;
   esac
-  (cd "$store" && "$praxis" key "$1" >/dev/null) || failed "\"key $1\" made no key"
+  [ ! -e "$store/.praxis/keys/$1" ] || failed "\"key $1\" names a KEY that a key line above made: name another KEY"
+  pooled "$1"
+  [ -f "$store/.praxis/keys/$1" ] || (cd "$store" && "$praxis" key "$1" >/dev/null) || failed "\"key $1\" made no key"
+}
+
+penned() {
+  [ -n "$1" ] && [ -f "$store/.praxis/keys/$1" ] || failed "\"write $1\" names no KEY that a key line above made"
+  author=$1
+}
+
+turned() {
+  case $1 in
+    "" | *[!a-z0-9-]*) failed "\"view $1\" names no named view: NAME is lowercase letters, digits, and -" ;;
+  esac
+  view=$1
 }
 
 signed() {
@@ -147,8 +195,10 @@ machine() {
   file=$(program "$1")
   [ -f "$file" ] || failed "\"$1\" is no MACHINE: $file is no file"
   hash=$(shasum -a 256 <"$file")
+  hash=${hash%% *}
+  [ -f "$store/.praxis/keys/$hash" ] || pooled "$hash"
   lines=$("$praxis" view machine --store "$store" "$file")
-  key=$(printf '%s\n' "$lines" | awk -v hash="${hash%% *}" '$1 == "machine" && $3 == hash { print $2 }')
+  key=$(printf '%s\n' "$lines" | awk -v hash="$hash" '$1 == "machine" && $3 == hash { print $2 }')
 }
 
 chosen() {
@@ -167,6 +217,7 @@ assigns() {
 $1
 EOF
   [ -n "$query" ] || failed "\"assign $1\" names no MACHINE and QUERY"
+  first
   machine "$who"
   "$praxis" view trust --store "$store" "$key" >/dev/null
   eval "query_$key=\$query"
@@ -176,6 +227,7 @@ EOF
 
 ran() {
   [ "$#" -ge 2 ] || failed "\"run $rest\" names no MACHINE and claim"
+  first
   machine "$1"
   shift
   query=$(chosen "$key")
@@ -200,6 +252,8 @@ ran() {
 
 solved() {
   [ "$#" -eq 2 ] || failed "\"strategy $rest\" names no PROGRAM and MACHINE"
+  first
+  owned
   strategy=$(program "$1")
   machine "$2"
   case " $fixed " in
@@ -209,7 +263,7 @@ solved() {
   query=$(chosen "$key")
   "$praxis" view trust --store "$store" "$key" >/dev/null
   "$praxis" view assign --store "$store" "$key" "$query" >/dev/null
-  while claims=$("$strategy" --store "$store" --key writer) ||
+  while claims=$("$strategy" --store "$store" --key "$author") ||
     failed "the strategy $1 ended without its goal"
     [ -n "$claims" ]; do
     # shellcheck disable=SC2086
@@ -229,7 +283,7 @@ EOF
   else
     machine "$who"
   fi
-  "$praxis" view trust --store "$store" --name "$noun" "$key" >/dev/null
+  "$praxis" view trust --store "$store" --view "$view" --name "$noun" "$key" >/dev/null
 }
 
 listed() {
@@ -246,21 +300,26 @@ listed() {
     sign) signed "$@" ;;
     run) ran "$@" ;;
     strategy) solved "$@" ;;
-    aside | goal) "$praxis" view "$step" --store "$store" "$@" >/dev/null ;;
+    aside | goal) "$praxis" view "$step" --store "$store" --view "$view" "$@" >/dev/null ;;
     *) failed "\"$step\" is no step" ;;
   esac
 }
 
 written() {
   case $held in
-    yes) printf '%s' "$text" | "$praxis" claim --store "$store" --key writer >/dev/null ;;
+    yes)
+      owned
+      printf '%s' "$text" | "$praxis" claim --store "$store" --key "$author" >/dev/null
+      ;;
   esac
   held=no
 }
 
 mkdir "$store"
 "$praxis" init --store "$store" >/dev/null
-(cd "$store" && "$praxis" key writer >/dev/null)
+author=
+view=default
+made=0
 assigned=
 fixed=
 line=0
@@ -286,6 +345,8 @@ EOF
         name) called "$rest" ;;
         assign) assigns "$rest" ;;
         key) minted "$rest" ;;
+        write) penned "$rest" ;;
+        view) turned "$rest" ;;
         *) listed "$step" "$rest" ;;
       esac
       ;;
