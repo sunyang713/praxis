@@ -29,7 +29,7 @@ check: all
 
 SOURCE = https://github.com/sunyang713/praxis/blob/master
 
-names = $(sort $(patsubst examples/texts/%/log,%,$(wildcard examples/texts/*/log)))
+names = $(sort $(patsubst examples/%/claims,%,$(shell grep -l '^write ' examples/*/claims)))
 stores = $(addprefix target/examples/,$(names))
 
 demo: all

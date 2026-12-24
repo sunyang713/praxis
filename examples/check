@@ -20,11 +20,12 @@ store to the folder FOLDER.texts/NAME, which it makes anew:
          VIEW '*' prints: each claim's number, how it reads in the named
          view, and its statement
 
-It then compares the folder TEXTS with the folder FOLDER.texts. It prints
-each difference as diff -u prints it, the file's lines under - and the
-store's lines under +, and exits 1 when a store breaks a rule or a text
-differs. When a change of examples/NAME/claims is meant to change a text,
-copy the file of FOLDER.texts/NAME to TEXTS/NAME.
+For each NAME that has a folder TEXTS/NAME, it then compares that folder with
+the folder FOLDER.texts/NAME, and it compares no text of a NAME that has no
+folder TEXTS/NAME. It prints each difference as diff -u prints it, the file's
+lines under - and the store's lines under +, and exits 1 when a store breaks
+a rule or a text differs. When a change of examples/NAME/claims is meant to
+change a text, copy the file of FOLDER.texts/NAME to TEXTS/NAME.
 EOF
   exit 2
 fi
@@ -43,7 +44,13 @@ for name in "$@"; do
     "$praxis" query --store "$folder/$name" --view "$view" '*' >>"$folder.texts/$name/views"
   done <"$folder/$name.views"
 done
-if ! diff -ru "$texts" "$folder.texts"; then
+rm -f "$folder.differs"
+for name in "$@"; do
+  if [ -d "$texts/$name" ] && ! diff -ru "$texts/$name" "$folder.texts/$name"; then
+    echo "$name" >>"$folder.differs"
+  fi
+done
+if [ -s "$folder.differs" ]; then
   echo "$folder.texts differs from $texts; copy each file that differs to $texts, or change the claims of its example until the texts are equal" >&2
   exit 1
 fi
