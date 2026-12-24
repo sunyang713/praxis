@@ -59,6 +59,54 @@ fn main() -> ExitCode {
         },
         Err(e) => (Vec::new(), e.to_string()),
     };
+    let pair = |folder: &std::path::Path, bytes: &[u8]| -> (String, String) {
+        let hash = praxis_core::hash(bytes);
+        let kept = folder.join("machines").join(&hash);
+        let private = folder.join("keys").join(&hash);
+        match kept.is_file() {
+            true => {}
+            false => {
+                std::fs::create_dir_all(folder.join("machines")).unwrap();
+                (&std::fs::OpenOptions::new()
+                    .write(true)
+                    .create_new(true)
+                    .mode(0o555)
+                    .open(&kept)
+                    .unwrap())
+                    .write_all(bytes)
+                    .unwrap();
+            }
+        }
+        match private.is_file() {
+            true => {}
+            false => {
+                std::fs::create_dir_all(folder.join("keys")).unwrap();
+                (&std::fs::OpenOptions::new()
+                    .write(true)
+                    .create_new(true)
+                    .mode(0o600)
+                    .open(&private)
+                    .unwrap())
+                    .write_all(
+                        &fips205::slh_dsa_sha2_128s::try_keygen()
+                            .unwrap()
+                            .1
+                            .into_bytes(),
+                    )
+                    .unwrap();
+            }
+        }
+        (
+            praxis_core::hex(
+                &std::fs::read(&private)
+                    .unwrap()
+                    .into_iter()
+                    .skip(32)
+                    .collect::<Vec<u8>>(),
+            ),
+            hash,
+        )
+    };
     let unread = |e: String| {
         (
             Vec::new(),
@@ -142,7 +190,7 @@ fn main() -> ExitCode {
         [
             verb @ ("init" | "claim" | "query" | "log" | "work" | "diff" | "context" | "sign"),
             ..,
-        ] => cli::main(verb, &rest, &disk, &lease, &limit),
+        ] => cli::main(verb, &rest, &disk, &lease, &pair, &limit),
         ["tui", ..] => {
             let start = std::env::current_dir().unwrap();
             let refused = |said: String| {
@@ -225,6 +273,7 @@ fn main() -> ExitCode {
                             &program,
                             &disk,
                             &lease,
+                            &pair,
                             &|dir, args| match std::process::Command::new(&praxis)
                                 .args(args)
                                 .current_dir(dir)
@@ -327,61 +376,17 @@ fn main() -> ExitCode {
                             return ExitCode::FAILURE;
                         }
                     };
-                    let hash = praxis_core::hash(&bytes);
-                    let kept = folder.join("machines").join(&hash);
-                    let private = folder.join("keys").join(&hash);
-                    match kept.is_file() {
-                        true => {}
-                        false => {
-                            std::fs::create_dir_all(folder.join("machines")).unwrap();
-                            (&std::fs::OpenOptions::new()
-                                .write(true)
-                                .create_new(true)
-                                .mode(0o555)
-                                .open(&kept)
-                                .unwrap())
-                                .write_all(&bytes)
-                                .unwrap();
-                        }
-                    }
-                    match private.is_file() {
-                        true => {}
-                        false => {
-                            std::fs::create_dir_all(folder.join("keys")).unwrap();
-                            (&std::fs::OpenOptions::new()
-                                .write(true)
-                                .create_new(true)
-                                .mode(0o600)
-                                .open(&private)
-                                .unwrap())
-                                .write_all(
-                                    &fips205::slh_dsa_sha2_128s::try_keygen()
-                                        .unwrap()
-                                        .1
-                                        .into_bytes(),
-                                )
-                                .unwrap();
-                        }
-                    }
                     options
                         .iter()
                         .map(|option| (*option).to_owned())
-                        .chain([
-                            praxis_core::hex(
-                                &std::fs::read(&private)
-                                    .unwrap()
-                                    .into_iter()
-                                    .skip(32)
-                                    .collect::<Vec<u8>>(),
-                            ),
-                            hash,
-                        ])
+                        .chain(<[String; 2]>::from(pair(&folder, &bytes)))
                         .collect::<Vec<String>>()
                 }
                 _ => rest.iter().skip(1).cloned().collect::<Vec<_>>(),
             },
             &disk,
             &lease,
+            &pair,
             &limit,
         ),
         ["key", form @ .., name] => {

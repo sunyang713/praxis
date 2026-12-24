@@ -351,6 +351,7 @@ pub fn main<R>(
     program: &[u8],
     disk: Disk<'_>,
     lease: crate::run::Lease<'_>,
+    pair: &dyn Fn(&Path, &[u8]) -> (String, String),
     run: Runs<'_>,
     ended: impl FnOnce() -> R,
     failed: impl FnOnce(String) -> R,
@@ -379,6 +380,7 @@ pub fn main<R>(
                 &line,
                 disk,
                 lease,
+                pair,
                 key,
                 run,
                 level,
@@ -453,12 +455,26 @@ fn changing(
     asked: Change,
     base: &Path,
     spawned: &dyn Fn(&[String]) -> Value,
+    disk: Disk<'_>,
+    pair: &dyn Fn(&Path, &[u8]) -> (String, String),
 ) -> (Session, Sent) {
     let view = asked.view.unwrap_or_else(|| session.view.clone());
+    let place: &Path = &session.dir;
     let named = |texts: &[String]| {
-        texts.iter().try_fold(Trusted::default(), |named, text| {
-            crate::trusting(text, |member| Ok(crate::joined(&named, &member)), Err)
-        })
+        crate::keys_of(
+            place,
+            base,
+            texts,
+            disk,
+            pair,
+            |keys| {
+                Ok(Trusted {
+                    keys: keys.into_iter().collect(),
+                    ..Trusted::default()
+                })
+            },
+            Err,
+        )
     };
     let claims = |names: &[String]| -> Result<Trusted, String> {
         match names {
@@ -498,7 +514,15 @@ fn changing(
             texts.iter().map(move |text| {
                 format!(
                     "{verb} {text}: {}",
-                    crate::trusting(text, |member| crate::lines(&member).join(", "), |e| e)
+                    crate::key_of(
+                        place,
+                        base,
+                        text,
+                        disk,
+                        pair,
+                        |key| format!("trust {key}"),
+                        |e| e
+                    )
                 )
             })
         })
@@ -621,6 +645,7 @@ pub fn respond(
     line: &str,
     disk: Disk<'_>,
     lease: crate::run::Lease<'_>,
+    pair: &dyn Fn(&Path, &[u8]) -> (String, String),
     key: &str,
     run: Runs<'_>,
     level: usize,
@@ -978,6 +1003,8 @@ pub fn respond(
                                                 },
                                                 base,
                                                 &spawned,
+                                                disk,
+                                                pair,
                                             ),
                                             "aside" => changing(
                                                 &opened,
@@ -995,6 +1022,8 @@ pub fn respond(
                                                 },
                                                 base,
                                                 &spawned,
+                                                disk,
+                                                pair,
                                             ),
                                             "claim" => match (
                                                 &arguments["statement"],

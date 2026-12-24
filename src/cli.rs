@@ -162,6 +162,7 @@ pub fn main(
     args: &[String],
     disk: crate::choices::Disk<'_>,
     lease: crate::run::Lease<'_>,
+    pair: &dyn Fn(&std::path::Path, &[u8]) -> (String, String),
     limit: &(Vec<Duration>, String),
 ) -> ExitCode {
     let ran = (|| -> Ran {
@@ -314,11 +315,15 @@ pub fn main(
                         ..crate::Trusted::default()
                     }),
                     ("view machine", _, _) => Err(usage.clone()),
-                    (_, [key, text], false) => crate::trusting(
+                    (_, [key, text], false) => crate::key_of(
+                        place,
+                        &start,
                         key,
-                        |_| match <Term as std::str::FromStr>::from_str(text) {
+                        disk,
+                        pair,
+                        |key| match <Term as std::str::FromStr>::from_str(text) {
                             Ok(term) => Ok(crate::Trusted {
-                                assigned: BTreeMap::from([(key.clone(), term.to_string())]),
+                                assigned: BTreeMap::from([(key, term.to_string())]),
                                 ..crate::Trusted::default()
                             }),
                             Err(e) => Err(format!(
@@ -333,27 +338,23 @@ pub fn main(
                          assign KEY '*'`, and with --remove it takes keys and no query"
                             .to_owned(),
                     ),
-                    (_, keys, true) => {
-                        keys.iter()
-                            .try_fold(crate::Trusted::default(), |named, key| {
-                                crate::trusting(
-                                    key,
-                                    |_| {
-                                        Ok(crate::joined(
-                                            &named,
-                                            &crate::Trusted {
-                                                assigned: BTreeMap::from([(
-                                                    key.clone(),
-                                                    "*".to_owned(),
-                                                )]),
-                                                ..crate::Trusted::default()
-                                            },
-                                        ))
-                                    },
-                                    Err,
-                                )
+                    (_, keys, true) => crate::keys_of(
+                        place,
+                        &start,
+                        keys,
+                        disk,
+                        pair,
+                        |keys| {
+                            Ok(crate::Trusted {
+                                assigned: keys
+                                    .into_iter()
+                                    .map(|key| (key, "*".to_owned()))
+                                    .collect(),
+                                ..crate::Trusted::default()
                             })
-                    }
+                        },
+                        Err,
+                    ),
                 };
                 match (named, crate::trusted(place, view)) {
                     (Ok(named), Ok(before)) => {
@@ -644,11 +645,13 @@ pub fn main(
                 })
             }
             ("view trust", texts @ [_, ..]) => {
-                let members = texts
-                    .iter()
-                    .try_fold(crate::Trusted::default(), |named, text| {
-                        crate::trusting(text, |member| Ok(crate::joined(&named, &member)), Err)
-                    })?;
+                let members = match crate::keys_of(place, &start, texts, disk, pair, Ok, Err) {
+                    Ok(keys) => crate::Trusted {
+                        keys: keys.into_iter().collect(),
+                        ..crate::Trusted::default()
+                    },
+                    Err(why) => return Err(Box::<dyn Error>::from(why)),
+                };
                 let named = match (options.name.as_deref().map(str::trim), options.remove, texts) {
                     (None, ..) => Ok(members),
                     (Some(noun), false, [_]) if !noun.is_empty() && !noun.contains('\n') => {

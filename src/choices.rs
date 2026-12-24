@@ -234,6 +234,73 @@ pub(crate) fn trusting<R>(
     }
 }
 
+pub(crate) fn key_of<R>(
+    dir: &Path,
+    start: &Path,
+    word: &str,
+    disk: Disk<'_>,
+    pair: &dyn Fn(&Path, &[u8]) -> (String, String),
+    key: impl FnOnce(String) -> R,
+    other: impl FnOnce(String) -> R,
+) -> R {
+    let named = dir.join(KEYS).join(word);
+    let program = start.join(word);
+    match (
+        trusting(word, |_| vec![word.to_owned()], |_| Vec::new()).as_slice(),
+        signer(dir, word, disk, |me| vec![me.key], |_| Vec::new()).as_slice(),
+        disk(&program).0.as_slice(),
+    ) {
+        ([digits, ..], _, _) => key(digits.clone()),
+        ([], [_, ..], [_, ..]) => other(format!(
+            "{word:?} is both the name of a key of the store, in {}, and the path of a file, \
+             {}. Name the key by its 64 hexadecimal digits, which `praxis key --public {word}` \
+             prints, or name the machine's program by a path with a slash, as in ./{word}",
+            named.display(),
+            program.display()
+        )),
+        ([], [held, ..], []) => key(held.clone()),
+        ([], [], [bytes, ..]) => key(pair(&dir.join(".praxis"), bytes).0),
+        ([], [], []) => other(format!(
+            "{word:?} is no key: it is not 64 lowercase hexadecimal digits, the store has no \
+             key of that name in {}, and {} is no file. Name a key by its 64 hexadecimal \
+             digits, by the name that `praxis key NAME` gave it, or by the path of a machine's \
+             program, as in ./sum",
+            named.display(),
+            program.display()
+        )),
+    }
+}
+
+pub(crate) fn keys_of<R>(
+    dir: &Path,
+    start: &Path,
+    words: &[String],
+    disk: Disk<'_>,
+    pair: &dyn Fn(&Path, &[u8]) -> (String, String),
+    keys: impl FnOnce(Vec<String>) -> R,
+    other: impl FnOnce(String) -> R,
+) -> R {
+    let read = words.iter().fold(
+        (Vec::new(), Vec::new()),
+        |(found, whys): (Vec<String>, Vec<String>), word| match whys.as_slice() {
+            [] => key_of(
+                dir,
+                start,
+                word,
+                disk,
+                pair,
+                |key| ([found.clone(), vec![key]].concat(), Vec::new()),
+                |why| (found.clone(), vec![why]),
+            ),
+            _ => (found, whys),
+        },
+    );
+    match read.1.as_slice() {
+        [] => keys(read.0),
+        [why, ..] => other(why.clone()),
+    }
+}
+
 pub fn joined(trusted: &Trusted, other: &Trusted) -> Trusted {
     let free = |side: &Trusted| -> BTreeSet<String> {
         &side.keys

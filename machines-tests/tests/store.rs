@@ -416,12 +416,12 @@ fn view_machine_copies_the_program_under_its_hash_and_makes_its_pair_once() {
                     && files("keys").len() == 1
                     && assigned.status.success()
                     && assigned.stdout.ends_with(&line)
-                    && pathed.status.code().unwrap() == 1
-                    && pathed.stdout.is_empty(),
+                    && pathed.status.success()
+                    && pathed.stdout == assigned.stdout,
                 "the command copies the program into the store's folder under its hash, makes \
                  a pair under that hash once, and writes the machine line with the pair's \
-                 key; view assign takes that key and refuses a program's path: {added:?} \
-                 {again:?} {assigned:?} {pathed:?}"
+                 key; view assign takes that key, and the program's path in its place: \
+                 {added:?} {again:?} {assigned:?} {pathed:?}"
             );
         }
         _ => panic!("one program and one private key: {added:?} {programs:?} {privates:?}"),
