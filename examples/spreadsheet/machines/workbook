@@ -3,7 +3,7 @@ echo "The workbook's formulas, which prove the four formulas of the budget, each
 claim=$(cat)
 case $claim in
   "statement "*) ;;
-  *) exit 77 ;;
+  *) exit 1 ;;
 esac
 ingredients='; In each month, the budget spends on ingredients 30 percent of what it earns from sales, rounded down.
 (declare-sort Line 0)

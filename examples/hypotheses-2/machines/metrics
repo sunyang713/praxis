@@ -3,7 +3,7 @@ echo "The checkout service's metrics, which prove each statement that the metric
 claim=$(cat)
 case $claim in
   "statement "*) ;;
-  *) exit 77 ;;
+  *) exit 1 ;;
 esac
 reported() {
   text=$(cat)

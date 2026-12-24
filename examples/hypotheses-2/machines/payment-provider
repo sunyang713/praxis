@@ -3,7 +3,7 @@ echo "The payment provider, by its status page and its support, which proves eac
 claim=$(cat)
 case $claim in
   "statement "*) ;;
-  *) exit 77 ;;
+  *) exit 1 ;;
 esac
 reported() {
   text=$(cat)

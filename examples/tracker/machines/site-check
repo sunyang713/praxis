@@ -3,6 +3,6 @@ echo "The site's check fetches blog.example.org and finds no link to the feed on
 read -r kind _
 case "$kind" in
   statement) ;;
-  *) exit 77 ;;
+  *) exit 1 ;;
 esac
-awk '/home page/ { page = 1 } /"feed link"/ { link = 1 } END { exit (page ? link : 77) }'
+awk '/home page/ { page = 1 } /"feed link"/ { link = 1 } END { exit (page ? link : 1) }'

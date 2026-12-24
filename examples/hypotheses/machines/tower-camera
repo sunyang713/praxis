@@ -3,7 +3,7 @@ echo "The airport tower's camera, whose footage shows the climb and no flame fro
 claim=$(cat)
 case $claim in
   "statement "*) ;;
-  *) exit 77 ;;
+  *) exit 1 ;;
 esac
 reported() {
   text=$(cat)

@@ -3,7 +3,7 @@ echo "The ledger of the Fenmore depot, which proves its four vans, the capacity 
 claim=$(cat)
 case $claim in
   "statement "*) ;;
-  *) exit 77 ;;
+  *) exit 1 ;;
 esac
 roster='; The vans Kestrel, Heron, Wren, and Plover are four different vans.
 (declare-sort Vehicle 0)

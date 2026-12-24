@@ -3,7 +3,7 @@ echo "The owner's forecast of the budget's sales, which proves the sales of each
 claim=$(cat)
 case $claim in
   "statement "*) ;;
-  *) exit 77 ;;
+  *) exit 1 ;;
 esac
 while read -r month name value written; do
   cell="; In $name, the budget earns $written from sales.

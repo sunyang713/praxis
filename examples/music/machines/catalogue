@@ -1,9 +1,12 @@
 #!/usr/bin/env sh
 echo "The catalogue of works, which proves each attribution that the composer's traditional catalogue lists." >&2
 read -r kind _
-[ "$kind" = statement ] || exit 77
+case "$kind" in
+  statement) ;;
+  *) exit 1 ;;
+esac
 read -r line
-case $line in
+case "$line" in
   "The Toccata and Fugue in D minor, BWV 565, is by Johann Sebastian Bach.") exit 0 ;;
   "The set of six string quartets, Opus 3, is by Joseph Haydn.") exit 0 ;;
   "The Symphony No. 37 in G major, K. 444, is by Wolfgang Amadeus Mozart.") exit 0 ;;

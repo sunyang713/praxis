@@ -3,6 +3,6 @@ echo "The designer's choice, which makes a part the drone's by choosing it." >&2
 read -r kind _
 case "$kind" in
   statement) ;;
-  *) exit 77 ;;
+  *) exit 1 ;;
 esac
-awk '/^\(assert \(= [a-z-]+ \|/ { found = 1 } END { exit (found ? 0 : 77) }'
+awk '/^\(assert \(= [a-z-]+ \|/ { found = 1 } END { exit (found ? 0 : 1) }'

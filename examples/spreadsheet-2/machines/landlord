@@ -3,7 +3,7 @@ echo "The tenancy, which proves the rent of each month, by the whole text of the
 claim=$(cat)
 case $claim in
   "statement "*) ;;
-  *) exit 77 ;;
+  *) exit 1 ;;
 esac
 while read -r month name; do
   cell="; In $name, the budget spends 1,350 on rent.

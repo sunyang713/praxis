@@ -3,7 +3,7 @@ echo "The employer's payslips, which prove the salary of each month, by the whol
 claim=$(cat)
 case $claim in
   "statement "*) ;;
-  *) exit 77 ;;
+  *) exit 1 ;;
 esac
 while read -r month name value written; do
   cell="; In $name, the budget earns $written from salary.

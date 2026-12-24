@@ -3,7 +3,7 @@ echo "The weather office, from its soundings and its reports of the day, which p
 claim=$(cat)
 case $claim in
   "statement "*) ;;
-  *) exit 77 ;;
+  *) exit 1 ;;
 esac
 reported() {
   text=$(cat)

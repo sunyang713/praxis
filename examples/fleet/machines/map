@@ -3,7 +3,7 @@ echo "The map of the Fenmore district, which proves where each place of the dist
 claim=$(cat)
 case $claim in
   "statement "*) ;;
-  *) exit 77 ;;
+  *) exit 1 ;;
 esac
 while read -r site axis km; do
   text="; On the map of the Fenmore district, the $site is $km km $axis of the south-west corner.

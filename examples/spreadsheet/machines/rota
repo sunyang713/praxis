@@ -3,7 +3,7 @@ echo "The holiday rota, which adds staff in December and proves the wages of tha
 claim=$(cat)
 case $claim in
   "statement "*) ;;
-  *) exit 77 ;;
+  *) exit 1 ;;
 esac
 cell='; In December, the budget spends 5,400 on wages.
 (declare-sort Line 0)

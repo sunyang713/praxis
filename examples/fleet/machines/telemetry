@@ -3,7 +3,7 @@ echo "The telemetry of the vans, which proves each position, range, load aboard,
 claim=$(cat)
 case $claim in
   "statement "*) ;;
-  *) exit 77 ;;
+  *) exit 1 ;;
 esac
 while read -r kind van name minute clock value words; do
   case $kind in

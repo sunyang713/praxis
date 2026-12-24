@@ -3,7 +3,7 @@ echo "The coast radar, which proves each position of a drone that it tracked on 
 claim=$(cat)
 case $claim in
   "statement "*) ;;
-  *) exit 77 ;;
+  *) exit 1 ;;
 esac
 tracked='; At 10:20 on 9 June 2027, the drone Skua is at the base.
 (declare-sort Vehicle 0)

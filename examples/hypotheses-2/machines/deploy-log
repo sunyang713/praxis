@@ -3,7 +3,7 @@ echo "The deploy log of the checkout service, which proves each statement that t
 claim=$(cat)
 case $claim in
   "statement "*) ;;
-  *) exit 77 ;;
+  *) exit 1 ;;
 esac
 reported() {
   text=$(cat)

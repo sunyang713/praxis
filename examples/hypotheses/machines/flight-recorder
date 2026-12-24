@@ -3,7 +3,7 @@ echo "The flight data recorder, read out at the investigation's laboratory with 
 claim=$(cat)
 case $claim in
   "statement "*) ;;
-  *) exit 77 ;;
+  *) exit 1 ;;
 esac
 reported() {
   text=$(cat)

@@ -3,7 +3,7 @@ echo "The airline's quick-access recorder, read out on the day of the loss with 
 claim=$(cat)
 case $claim in
   "statement "*) ;;
-  *) exit 77 ;;
+  *) exit 1 ;;
 esac
 reported() {
   text=$(cat)

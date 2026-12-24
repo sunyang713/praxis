@@ -24,7 +24,7 @@ store: counted
 	$(SIGNED) px-7 0
 	$(PRAXIS) view trust $(VIEWED) $(ME) $(MACHINE)
 	$(PRAXIS) view goal $(VIEWED) px-8
-	$(PRAXIS) view assign $(VIEWED) $(MACHINE)
+	$(PRAXIS) view assign $(VIEWED) $(MACHINE) '(image (converse premise) *)'
 
 change: given
 	$(STATED) "The fleet has 10 nodes"
@@ -124,7 +124,7 @@ solved: assigned
 	$(PRAXIS) view machine $(VIEWED) $(MACHINES)/solver
 
 assigned: entailed
-	$(PRAXIS) view assign $(VIEWED) $(MACHINE)
+	$(PRAXIS) view assign $(VIEWED) $(MACHINE) '(image (converse premise) *)'
 
 entailed: made
 	$(PRAXIS) view machine $(VIEWED) $(MACHINES)/entails

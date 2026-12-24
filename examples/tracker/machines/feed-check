@@ -3,6 +3,6 @@ echo "The feed validator reads blog.example.org/feed.xml as XML." >&2
 read -r kind _
 case "$kind" in
   statement) ;;
-  *) exit 77 ;;
+  *) exit 1 ;;
 esac
-awk '/feed\.xml/ { found = 1 } END { exit (found ? 0 : 77) }'
+awk '/feed\.xml/ { found = 1 } END { exit (found ? 0 : 1) }'

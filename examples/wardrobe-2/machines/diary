@@ -3,12 +3,12 @@ echo "The cellist's diary for the festival week, which proves each date, appoint
 claim=$(cat)
 case $claim in
   "statement "*) ;;
-  *) exit 77 ;;
+  *) exit 1 ;;
 esac
 said=$(printf '%s\n' "$claim" | sed -n 's/^(assert \(.*\))$/\1/p')
 case $said in
   "(= (date "* | "(= (formal "* | "(= (sport "* | "(= (outdoor "* | "(= laundry "*) ;;
-  *) exit 77 ;;
+  *) exit 1 ;;
 esac
 while IFS= read -r entry; do
   [ "$said" != "$entry" ] || exit 0

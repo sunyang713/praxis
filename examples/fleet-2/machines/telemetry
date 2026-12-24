@@ -3,7 +3,7 @@ echo "The telemetry of the drones, which proves each position, range, and load a
 claim=$(cat)
 case $claim in
   "statement "*) ;;
-  *) exit 77 ;;
+  *) exit 1 ;;
 esac
 while read -r kind drone name minute clock value; do
   case $kind in

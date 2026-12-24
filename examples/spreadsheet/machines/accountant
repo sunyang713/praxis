@@ -3,7 +3,7 @@ echo "The accountant's tax schedule, which proves the rate at which the budget s
 claim=$(cat)
 case $claim in
   "statement "*) ;;
-  *) exit 77 ;;
+  *) exit 1 ;;
 esac
 while read -r month name; do
   cell="; In $name, the budget sets tax aside at 8 percent of its sales.

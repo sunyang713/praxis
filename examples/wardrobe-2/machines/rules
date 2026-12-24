@@ -3,7 +3,7 @@ echo "The cellist's rules for dressing in summer, which prove each rule that the
 claim=$(cat)
 case $claim in
   "statement "*) ;;
-  *) exit 77 ;;
+  *) exit 1 ;;
 esac
 body=$(printf '%s\n' "$claim" | sed 1d)
 wardrobe='; The wardrobe: twelve different garments, five tops, four for the legs, and three pairs of shoes, of which the wearer wears one top, one for the legs, and one pair of shoes each day.
@@ -233,4 +233,4 @@ wishes='; Wishes worn: what the wearer wants to wear on a day is the top of that
 for rule in "$wardrobe" "$warm" "$cool" "$dry" "$dressed" "$colours" "$laundry" "$rest" "$wishes"; do
   [ "$body" != "$rule" ] || exit 0
 done
-exit 77
+exit 1

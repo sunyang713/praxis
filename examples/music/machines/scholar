@@ -1,9 +1,12 @@
 #!/usr/bin/env sh
 echo "The attribution scholar, who proves each attribution that the scholarship of the sources supports." >&2
 read -r kind _
-[ "$kind" = statement ] || exit 77
+case "$kind" in
+  statement) ;;
+  *) exit 1 ;;
+esac
 read -r line
-case $line in
+case "$line" in
   "The Symphony No. 9 in D minor, Opus 125, is by Ludwig van Beethoven.") exit 0 ;;
 esac
 exit 1

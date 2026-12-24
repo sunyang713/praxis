@@ -3,7 +3,7 @@ echo "The dispatch log of the Fenmore depot, which proves each assignment of 6 A
 claim=$(cat)
 case $claim in
   "statement "*) ;;
-  *) exit 77 ;;
+  *) exit 1 ;;
 esac
 while read -r van name site minute clock; do
   text="; At $clock on 6 April 2027, the dispatcher sends the van $name with the delivery to the $site.

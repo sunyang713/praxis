@@ -1,9 +1,12 @@
 #!/usr/bin/env sh
 echo "The record of ratification, which proves each part of the Constitution that the states ratified, as this store words it." >&2
 read -r kind _
-[ "$kind" = statement ] || exit 77
+case "$kind" in
+  statement) ;;
+  *) exit 1 ;;
+esac
 read -r part
-case $part in
+case "$part" in
   "Article I, section 1 (1788): all legislative powers that the Constitution grants are vested in a Congress, which consists of a Senate and a House of Representatives.") exit 0 ;;
   "Article I, section 2, clause 3 (1788): representatives are apportioned among the states by a count of the free persons and three fifths of all other persons in each state.") exit 0 ;;
   "Article I, section 3, clause 1 (1788): the legislature of each state chooses the state's two senators.") exit 0 ;;

@@ -3,7 +3,7 @@ echo "The investigation board, which proves the rule of one cause, the rule that
 claim=$(cat)
 case $claim in
   "statement "*) ;;
-  *) exit 77 ;;
+  *) exit 1 ;;
 esac
 stated() {
   text=$(cat)

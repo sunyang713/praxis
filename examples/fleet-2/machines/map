@@ -3,7 +3,7 @@ echo "The chart of the Saltmarsh estuary, which proves where each place of the e
 claim=$(cat)
 case $claim in
   "statement "*) ;;
-  *) exit 77 ;;
+  *) exit 1 ;;
 esac
 while read -r site axis km; do
   text="; On the chart of the Saltmarsh estuary, the $site is $km km $axis of the south-west corner.

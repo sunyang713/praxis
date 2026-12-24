@@ -3,7 +3,7 @@ echo "The radio log of the drivers, which proves each position that a driver cal
 claim=$(cat)
 case $claim in
   "statement "*) ;;
-  *) exit 77 ;;
+  *) exit 1 ;;
 esac
 called='; At 07:30 on 6 April 2027, the van Wren is at the bakery.
 (declare-sort Vehicle 0)

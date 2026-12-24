@@ -3,7 +3,7 @@ echo "A witness on the ground under the aircraft's climb, interviewed by the fie
 claim=$(cat)
 case $claim in
   "statement "*) ;;
-  *) exit 77 ;;
+  *) exit 1 ;;
 esac
 reported() {
   text=$(cat)

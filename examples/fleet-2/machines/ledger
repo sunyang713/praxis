@@ -3,7 +3,7 @@ echo "The hangar log of the Saltmarsh drones, which proves the capacity of each 
 claim=$(cat)
 case $claim in
   "statement "*) ;;
-  *) exit 77 ;;
+  *) exit 1 ;;
 esac
 while read -r kind drone name value words; do
   case $kind in

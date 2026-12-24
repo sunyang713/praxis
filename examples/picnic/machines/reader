@@ -2,6 +2,6 @@
 echo "A reader of the picnic's statements, who proves what follows from them." >&2
 read -r kind _
 case "$kind" in
-  statement) exit 77 ;;
+  statement) exit 1 ;;
 esac
 exit 0

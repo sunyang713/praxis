@@ -36,12 +36,12 @@ END {
     body = substr(s, nl + 1, h[2])
     s = substr(s, nl + 1 + h[2])
     p = index(body, " (")
-    if (p == 0) exit 77
+    if (p == 0) exit 1
     if (h[1] == "premise") { n++; from = substr(body, 1, p - 1) }
     else if (h[1] == "conclusion") { m++; to = substr(body, 1, p - 1) }
-    else exit 77
+    else exit 1
   }
-  if (n != 1 || m != 1) exit 77
+  if (n != 1 || m != 1) exit 1
   if ((from "|" to) in pair) exit 0
   exit 1
 }'

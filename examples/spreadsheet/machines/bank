@@ -3,7 +3,7 @@ echo "The bank, which proves the cash that the budget holds at the start of Janu
 claim=$(cat)
 case $claim in
   "statement "*) ;;
-  *) exit 77 ;;
+  *) exit 1 ;;
 esac
 opening='; At the start of January, the budget holds 3,000 in cash.
 (declare-fun cash (Int) Int)

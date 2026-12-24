@@ -1,8 +1,4 @@
 #!/usr/bin/env sh
 echo "The bench test, which measured the figure on the bench and found less than the datasheet states." >&2
-read -r kind _
-case "$kind" in
-  statement) ;;
-  *) exit 77 ;;
-esac
-awk '/^\(assert \(= \(thrust \|/ { found = 1 } END { exit (found ? 1 : 77) }'
+cat >/dev/null
+exit 1

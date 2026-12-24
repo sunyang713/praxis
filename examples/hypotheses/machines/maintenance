@@ -3,7 +3,7 @@ echo "The airline's maintenance records of the aircraft, which prove each statem
 claim=$(cat)
 case $claim in
   "statement "*) ;;
-  *) exit 77 ;;
+  *) exit 1 ;;
 esac
 reported() {
   text=$(cat)

@@ -3,7 +3,7 @@ echo "The load balancer's log, which proves each statement that the log holds, b
 claim=$(cat)
 case $claim in
   "statement "*) ;;
-  *) exit 77 ;;
+  *) exit 1 ;;
 esac
 reported() {
   text=$(cat)

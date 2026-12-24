@@ -3,7 +3,7 @@ echo "The dispatch log of the Saltmarsh drones, which proves each assignment of 
 claim=$(cat)
 case $claim in
   "statement "*) ;;
-  *) exit 77 ;;
+  *) exit 1 ;;
 esac
 while read -r drone name site minute clock; do
   text="; At $clock on 9 June 2027, the dispatcher sends the drone $name with the delivery to the $site.

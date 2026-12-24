@@ -3,7 +3,7 @@ echo "Last year's books, from which the bookkeeper gives the budget's sales in M
 claim=$(cat)
 case $claim in
   "statement "*) ;;
-  *) exit 77 ;;
+  *) exit 1 ;;
 esac
 cell='; In March, the budget earns 8,000 from sales.
 (declare-sort Line 0)

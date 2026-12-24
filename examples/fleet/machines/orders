@@ -3,7 +3,7 @@ echo "The order book of the Fenmore depot, which proves each delivery of 6 April
 claim=$(cat)
 case $claim in
   "statement "*) ;;
-  *) exit 77 ;;
+  *) exit 1 ;;
 esac
 plan='; The dispatch plan of 6 April 2027 in the Fenmore district is feasible when the deliveries to the clinic, the bakery, the school, the mill, and the quarry are each covered.
 (declare-sort Place 0)

@@ -3,7 +3,7 @@ echo "The puzzle as printed, which proves its rule and each cell that the print 
 claim=$(cat)
 case $claim in
   "statement "*) ;;
-  *) exit 77 ;;
+  *) exit 1 ;;
 esac
 rule='; In the puzzle, each cell holds one digit from 1 to 9, and the nine cells of each row, each column, and each box of three rows and three columns hold nine different digits.
 (declare-fun cell (Int Int) Int)
@@ -165,4 +165,4 @@ done <<'EOF'
 9 6 6
 9 8 1
 EOF
-exit 77
+exit 1

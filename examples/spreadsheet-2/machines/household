@@ -3,7 +3,7 @@ echo "The household's sheet, which proves its three formulas and the floor that 
 claim=$(cat)
 case $claim in
   "statement "*) ;;
-  *) exit 77 ;;
+  *) exit 1 ;;
 esac
 groceries='; In each month, the budget spends on groceries 15 percent of what it earns from salary, rounded down.
 (declare-sort Line 0)

@@ -3,6 +3,6 @@ echo "The engineer's handbook: how a drone's figures follow from its parts, and 
 read -r kind _
 case "$kind" in
   statement) ;;
-  *) exit 77 ;;
+  *) exit 1 ;;
 esac
-awk '/\|/ { named = 1 } /^\(declare-sort Part 0\)$/ { sorted = 1 } END { exit (sorted && !named ? 0 : 77) }'
+awk '/\|/ { named = 1 } /^\(declare-sort Part 0\)$/ { sorted = 1 } END { exit (sorted && !named ? 0 : 1) }'

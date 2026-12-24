@@ -3,7 +3,7 @@ echo "The on-call engineer, interviewed by the responder, who proves each statem
 claim=$(cat)
 case $claim in
   "statement "*) ;;
-  *) exit 77 ;;
+  *) exit 1 ;;
 esac
 reported() {
   text=$(cat)

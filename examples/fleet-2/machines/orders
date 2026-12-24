@@ -3,7 +3,7 @@ echo "The courier orders of 9 June 2027 over the Saltmarsh estuary, which prove 
 claim=$(cat)
 case $claim in
   "statement "*) ;;
-  *) exit 77 ;;
+  *) exit 1 ;;
 esac
 plan='; The dispatch plan of 9 June 2027 over the Saltmarsh estuary is feasible when the deliveries to the lighthouse, the ferry, and the farm are each covered.
 (declare-sort Place 0)

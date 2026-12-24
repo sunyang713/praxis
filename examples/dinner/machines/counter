@@ -2,6 +2,6 @@
 echo "A second reader of the dinner's claims." >&2
 read -r kind _
 case "$kind" in
-  statement) exit 77 ;;
+  statement) exit 1 ;;
 esac
 awk '/seats six|oven|mushroom/ { found = 1 } END { exit found }'
