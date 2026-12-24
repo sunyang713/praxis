@@ -1,0 +1,48 @@
+claims
+px-1 Only one process at a time reads or writes the build cache.
+px-2 SQLite fits the access pattern of any store that only one process at a time reads or writes.
+px-3 SQLite fits the build cache's access pattern.
+px-4 The build cache holds 3 GB of data.
+px-5 An SQLite database can hold up to 281 TB.
+px-6 An SQLite database can hold the build cache's data.
+px-7 The build cache costs the team 40 dollars a month, all of it for its Redis server.
+px-8 A build cache on SQLite would cost the team nothing a month.
+px-9 Moving the build cache to SQLite saves the team 40 dollars a month.
+px-10 The team moves the build cache from Redis to SQLite.
+px-11 {px-1, px-2} ⇒ px-3
+px-12 {px-4, px-5} ⇒ px-6
+px-13 {px-7, px-8} ⇒ px-9
+px-14 {px-3, px-6, px-9} ⇒ px-10
+px-15 Twelve CI runners on separate machines write to the build cache at the same time, over a network file system.
+px-16 SQLite does not fit the access pattern of a store that several machines write at the same time over a network file system.
+px-17 {px-1, px-15}, no conclusion
+px-18 SQLite does not fit the build cache's access pattern.
+px-19 {px-15, px-16} ⇒ px-18
+px-20 {px-3, px-18}, no conclusion
+log
+65abbd85 1e72237e 0 px-1
+c3e9c9ea 1e72237e 0 px-2 65abbd85
+81b76607 1e72237e 0 px-3 c3e9c9ea
+9825debc 1e72237e 0 px-4 81b76607
+763a7049 1e72237e 0 px-5 9825debc
+bc2be307 1e72237e 0 px-6 763a7049
+933ca46f 1e72237e 0 px-7 bc2be307
+c316387e 1e72237e 0 px-8 933ca46f
+e5b953f4 1e72237e 0 px-9 c316387e
+595221f5 1e72237e 0 px-10 e5b953f4
+6fa2b49f 1e72237e 0 px-11 595221f5
+df3ba648 1e72237e 0 px-12 6fa2b49f
+ecf2fef2 1e72237e 0 px-13 df3ba648
+10714831 1e72237e 0 px-14 ecf2fef2
+b54539d5 64b8bc71 0 px-15 10714831
+e9bfa040 64b8bc71 0 px-16 b54539d5
+1dc8d8b7 64b8bc71 0 px-17 e9bfa040
+19bad3eb 64b8bc71 0 px-18 1dc8d8b7
+ba59d3d0 64b8bc71 0 px-19 19bad3eb
+8418f214 64b8bc71 0 px-20 ba59d3d0
+79ce81ec 898716c7 0 px-11 8418f214
+18d0ad8c 898716c7 0 px-12 79ce81ec
+0708e8f6 898716c7 0 px-13 18d0ad8c
+7763f668 898716c7 0 px-17 0708e8f6
+e9ebb98c 898716c7 0 px-19 7763f668
+193743cb 898716c7 0 px-20 e9ebb98c

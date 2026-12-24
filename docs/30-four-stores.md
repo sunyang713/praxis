@@ -49,7 +49,7 @@ A dispatcher runs four vans through one morning. Each fact is a statement in SMT
 
 ### The decision
 
-A team decides to move its build cache to SQLite. The goal px-10 is derived from three reasons, each derived in turn. A second person, Omar, signs exit 0 with a key of his own on two statements, that twelve runners write to the cache at once, px-15, and that SQLite does not fit that pattern, px-16, and the machine `reader` proves px-19, that the two imply px-18, "SQLite does not fit the build cache's access pattern." The view file trusts the keys of both people, Lena and Omar, and the key of `reader`, so every claim is accepted, and px-17 and px-20 are contradictions: of px-1 with px-15, and of px-3 with px-18. With Omar's key not trusted, the decision is derived with no contradiction.
+A team decides to move its build cache to SQLite. Lena writes the decision and its reasons with the key `lena`, 14 claims: the goal px-10 follows from three reasons, and each reason follows in turn from two statements. A second person, Omar, writes his objection with a key of his own, 6 claims: that twelve runners write to the cache at once, px-15, that SQLite does not fit that pattern, px-16, that the two imply px-18, "SQLite does not fit the build cache's access pattern.", and two NOTs, px-17 of px-1 with px-15 and px-20 of px-3 with px-18. The machine `reader` proves six of the nine claims with premises, so the log has 26 actions. The store has two named views, each with the goal px-10. The named view `default` is Lena's view: it trusts the keys of both people and the key of `reader`, so all 20 claims are accepted, and px-1, px-3, px-15, and px-18 are in a contradiction. The named view `without-omar` trusts Lena's key and the key of `reader`, and not Omar's key: px-15, px-16, and px-18 are not accepted there, the other 17 claims are accepted, and no claim is in a contradiction. [`examples/texts/decision/log`](../examples/texts/decision/log) is the text that `praxis log` prints for the built store, and [`examples/texts/decision/views`](../examples/texts/decision/views) lists how each claim reads in each of the two named views.
 
 ## In the web interface
 
@@ -57,4 +57,4 @@ No view reads the statements of the dinner and the decision, so each opens on [t
 
 ## The tests
 
-No test reads the four stores or their second texts. `make demo` builds them for the site.
+`make check` builds the decision's store from nothing with `examples/make`, runs `praxis verify` on it, and refuses a difference between the two texts of the built store and the files of `examples/texts/decision`. `make check` and `make demo` build each store that has texts in `examples/texts`, and the dinner, the tracker, the fleet, and their second texts have none.
