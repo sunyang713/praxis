@@ -88,6 +88,8 @@ Eleven items refute nothing. Three of them agree with a hypothesis, the pump's 6
 - **A revised item.** The quick-access recorder read the fuel flow at the loss as 880 kg/h, which refutes hypotheses 3 and 4. The flight data recorder, read later with its maker's scales, gives 190 kg/h, and the strategy writes the NOT that the two readings cannot both be true. The view's file sets the first reading aside, the correction of [SPEC](../SPEC.md#setting-a-claim-aside): a new claim and the setting aside of the old one.
 - **One source alone.** The engine maker's three items are the only accepted evidence against hypothesis 4. The conclusion therefore rests on trusting the engine maker, the one source with an interest in the answer, and the view says so when the conclusion is in focus.
 
+The root `Makefile` does not yet build the store `hypotheses`, so the site has neither a published store nor a log of it.
+
 ## The vocabulary
 
 Each statement is [SMT-LIB](35-smt-lib.md) with one assertion and a line of English, and the strategy and the view read the store by four forms of assertion, through the relations of [the logic kit](36-logic-kit.md). Neither reads the text of a claim.
@@ -147,7 +149,9 @@ The text writes no claim with premises: after each item and its source's `sign`,
 
 ## The second investigation
 
-[`examples/hypotheses-2/claims`](../examples/hypotheses-2/claims) is a smaller investigation in the same vocabulary, of no real service: an online shop's checkout service failed 31 percent of its requests for forty minutes. The incident review, `machines/review`, states four hypotheses, a broken deploy, the database running out of connections, a failed payment provider, and an expired certificate, with three facts each. Ten items arrive from five sources: the service's metrics, the deploy log, the on-call engineer, the payment provider, and the load balancer's log. Eight of the items refute the deploy, the payment provider, and the certificate, two refute nothing, and the database's connections alone stand at the end. The store holds 45 claims and 82 actions, and the view `elimination` draws it unchanged, since it reads the vocabulary and not the store's name.
+[`examples/hypotheses-2/claims`](../examples/hypotheses-2/claims) is a smaller investigation in the same vocabulary, of no real service: an online shop's checkout service failed 31 percent of its requests for forty minutes. The example is one file of `praxis` commands: a reader with `praxis` installed runs the file line by line in a copy of the folder `examples/hypotheses-2`, which contains the example's six machines, and one rule of the root `Makefile` runs the file and then runs `praxis verify` on the store. The incident's investigator writes every claim with the key `investigator`: four hypotheses, a broken deploy, the database running out of connections, a failed payment provider, and an expired certificate, with three facts each, and ten items from five sources, the service's metrics, the deploy log, the on-call engineer, the payment provider, and the load balancer's log. The incident review, `machines/review`, is assigned the two rules and the facts, and each source is assigned its items. After each item, a line of the file runs the strategy `refute` with the investigator's key, and a line `praxis work` then runs `smt-decides` on each claim with premises.
+
+The store has two named views, `default` and `sources`. The named view `default` trusts the investigator's key and the keys of the seven machines. The named view `sources` trusts the keys of the seven machines and not the investigator's key, so it shows the investigation as its sources and z3 decide it: a claim has an `accept` there only from a machine. <a href="../../logs/hypotheses-2.txt">The log of the built store</a> is the text that `praxis log` prints for it; `make demo` writes that text into the site, and no file of the tree contains it. The view `elimination` draws the store unchanged, since it reads the vocabulary and not the store's name.
 
 ## The view
 
@@ -181,7 +185,7 @@ A body moves to its circle over `--enter`, eased out, and a cut that becomes liv
 
 ## The tests
 
-No test reads the two investigations. `make demo` builds both for the site.
+`make check` builds the second investigation's store from nothing by running its file `claims`, runs `praxis verify` on it, and runs `praxis log` on it. No test reads the claims of either investigation. `make demo` builds the second investigation's store and writes its log for the site.
 
 No test draws the view in a browser. A person reads the layout, the size of the dial in a window 1,000 pixels wide with the pane open, the motion, the order in which the keyboard reaches the buttons, forced colours, and the greyscale rendering.
 

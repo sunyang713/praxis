@@ -25,6 +25,7 @@ check: all
 	$(CARGO) deny --workspace check licenses
 	rm -rf target/examples
 	$(MAKE) $(stores)
+	$(MAKE) $(logs)
 
 SOURCE = https://github.com/sunyang713/praxis/blob/master
 
@@ -35,6 +36,13 @@ demo: all
 	target/release/site target/site $(SOURCE) docs/README.md docs/[0-9]*.md SPEC.md
 	$(MAKE) $(stores)
 	target/release/praxis wui --site target/site/stores $(foreach store,$(stores),--store $(store))
+	$(MAKE) $(logs)
+
+logs = $(patsubst target/examples/%,target/site/logs/%.txt,$(stores))
+
+target/site/logs/%.txt: target/examples/%
+	mkdir -p target/site/logs
+	target/release/praxis log --store target/examples/$* > $@
 
 target/examples/%: examples/%/claims $(addprefix target/release/,praxis $(programs))
 	rm -rf $@ $@.part

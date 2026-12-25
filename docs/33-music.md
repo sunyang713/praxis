@@ -1,10 +1,10 @@
 # Music history
 
-Music history is an example store of who learned from whom: 15 composers from Johann Sebastian Bach to Arnold Schoenberg, 24 influences, and 4 attributions of a work, 3 of them disputed. The store is read-only, and [the web interface](23-web-interface.md) opens it on the hood, where a click on a composer shades what that composer rests on. The store shows two things that Praxis does: a claim with premises records what a claim rests on, so the reader sees from any composer whom that composer rests on and who rests on that composer; and a claim that one trusted machine proved and another did not is contested and stays accepted.
+Music history is an example store of who learned from whom: composers from Johann Sebastian Bach to Arnold Schoenberg, the influences among them, and attributions of a work, some of them disputed. The store is read-only, and [the web interface](23-web-interface.md) opens it on the hood, where a click on a composer shades what that composer rests on. The store shows two things that Praxis does: a claim with premises records what a claim rests on, so the reader sees from any composer whom that composer rests on and who rests on that composer; and a claim that one trusted machine proved and another did not is contested and stays accepted.
 
 ## The store
 
-[`examples/music/claims`](../examples/music/claims) is the whole store as text, and `examples/make` builds it with the store's view file beside it. A composer's statement has the form "Ludwig van Beethoven (1770-1827) is a composer of the Western tradition.": the name, the years of birth and death, and one fixed predicate. An attribution has the form "The Symphony No. 9 in D minor, Opus 125, is by Ludwig van Beethoven.".
+[`examples/music/claims`](../examples/music/claims) is the whole example: one file of `praxis` commands, one command to a line. A reader with `praxis` installed runs the file line by line in a copy of the folder `examples/music`, which contains the four machines, and one rule of the root `Makefile` runs the file and then runs `praxis verify` on the store. <a href="../../logs/music.txt">The log of the built store</a> is the text that `praxis log` prints for it; `make demo` writes that text into the site, and no file of the tree contains it. A composer's statement has the form "Ludwig van Beethoven (1770-1827) is a composer of the Western tradition.": the name, the years of birth and death, and one fixed predicate. An attribution has the form "The Symphony No. 9 in D minor, Opus 125, is by Ludwig van Beethoven.".
 
 | Claim | Composer | Learned from |
 |---|---|---|
@@ -33,28 +33,14 @@ Each influence is a claim with one premise, the earlier composer, and one conclu
 | px-18 | The Symphony No. 37 in G major, K. 444, is by Wolfgang Amadeus Mozart. | yes |
 | px-19 | The Symphony No. 9 in D minor, Opus 125, is by Ludwig van Beethoven. | no |
 
-Four machines prove them, each by a list, and none asks a model.
+A teacher of music writes every claim with the key `teacher`, and four machines run on the claims, each by a list. None of the four asks a model.
 
-- `chronicle` proves px-1 and px-2, the two composers whose place the store takes as given, and no other statement.
-- `historian` proves each of the 24 influences and no other pair; it exits 1 on any other claim.
-- `catalogue` proves the 4 attributions.
-- `scholar` is run on the 4 attributions, proves px-19, and exits 1 on px-16, px-17, and px-18.
+- `chronicle` is assigned px-1 and px-2, the two composers whose place the store takes as given.
+- `historian` is assigned each influence; it exits 1 on any claim that is not an influence of its list.
+- `catalogue` is assigned the attributions, px-16 to px-19.
+- `scholar` is assigned the same attributions; it proves px-19 and exits 1 on px-16, px-17, and px-18.
 
-The view file trusts the keys of the four machines, assigns each machine the claims of its `run` lines, has no goal, and sets nothing aside. The log has 77 actions: a `sign` that writes each of the 43 claims, and 34 `sign` actions of the machines' exits. In the view file the 15 composers and the 4 attributions are accepted, px-16, px-17, and px-18 are contested, and no claim is in a contradiction.
-
-| Set aside | Accepted composers | Composers no longer accepted, besides the one set aside |
-|---|---|---|
-| nothing | 15 | |
-| px-1, Bach | 12 | px-3, px-8 |
-| px-2, Handel | 14 | none |
-| px-4, Haydn | 14 | none |
-| px-6, Beethoven | 8 | px-7, px-9, px-11, px-12, px-13, px-15 |
-
-| Composer in focus | Rests on, through any number of influences | Rested on by |
-|---|---|---|
-| px-6, Beethoven | px-1, px-2, px-3, px-4, px-5 | px-7, px-9, px-11, px-12, px-13, px-14, px-15 |
-| px-14, Debussy | px-1, px-2, px-3, px-4, px-5, px-6, px-10, px-11 | none |
-| px-1, Bach | none | every other composer but px-2 |
+The store has two named views, `default` and `sources`, and neither has a goal or sets a claim aside. The named view `default` trusts the teacher's key and the keys of the four machines, so the teacher's `sign` of exit 0 on each claim counts there. The named view `sources` trusts the keys of the four machines and not the teacher's key, so it shows the store as the four sources decide it: a claim has an `accept` there only from a machine.
 
 ## In the web interface
 
@@ -66,4 +52,4 @@ Earlier builds drew the music history as a timeline of the composers' lives, fro
 
 ## The tests
 
-No test reads the music history. `make demo` builds its store for the site.
+`make check` builds the store from nothing by running its file `claims`, runs `praxis verify` on it, and runs `praxis log` on it. No test reads the store's claims or its two named views. `make demo` builds the store and writes its log for the site.

@@ -2,6 +2,8 @@
 
 The Sudoku is an example store in which a strategy solves a printed puzzle by asking z3 for one cell at a time, and a machine that computes proves each step. Its text states the rule, the 34 cells that the puzzle prints, and the goal, and the build deduces the other 47 cells. Its statements are [SMT-LIB](35-smt-lib.md), the machine `smt-decides` proves each step with z3 and asks no model, and the view `deduction` of [the web interface](23-web-interface.md) draws the store as the puzzle's board, each digit a claim, from the named relations of [the logic kit](36-logic-kit.md). The log is in the order of deduction, so the timeline fills the board in one cell at a time, in the order in which the strategy deduced the cells, and opens each cell on the premises that force it. The board shows three things that Praxis does: a strategy writes claims and needs no trust, since a machine proves each of them; a statement is derived from accepted statements, down to the printed cells; and a goal is accepted when the claims that it needs are accepted.
 
+The root `Makefile` does not yet build the store `sudoku`, so the site has neither a published store nor a log of it, and it builds the store `sudoku-2` by that example's own `Makefile`.
+
 ## The store
 
 [`examples/sudoku/claims`](../examples/sudoku/claims) is the store's text, and `examples/make` builds the store and the store's view file from that text alone. No step of the build asks a model, and z3 is linked into `smt-decides` and into the strategy, so the build needs no `claude` and no `z3` on `PATH`. A statement of the file continues on each line that begins with a space. The text holds 36 statements and six more steps:

@@ -1,10 +1,10 @@
 # The Constitution
 
-The Constitution is an example store in which a law changes over time: 7 parts of the United States Constitution as ratified in 1788, 10 parts of its amendments from 1791 to 1971, and 6 NOTs, each of a part and the amendment that superseded or repealed it. The store is read-only, and [the web interface](23-web-interface.md) opens it on the hood, with the timeline over the log. The store shows three things that Praxis does: the log only grows, so an amendment removes nothing and the superseded part stays in the store; a correction is a new claim and the setting aside of the old one, which is the reader's choice and no action of the log; and the position in the log and the claims set aside are independent controls, so the reader sees the text of any year either as the view reads it or with nothing set aside.
+The Constitution is an example store in which a law changes over time: parts of the United States Constitution as ratified in 1788, parts of its amendments from 1791 to 1971, and NOTs, each of a part and the amendment that superseded or repealed it. The store is read-only, and [the web interface](23-web-interface.md) opens it on the hood, with the timeline over the log. The store shows three things that Praxis does: the log only grows, so an amendment removes nothing and the superseded part stays in the store; a correction is a new claim and the setting aside of the old one, which is the reader's choice and no action of the log; and the position in the log and the claims set aside are independent controls, so the reader sees the text of any year either as the view reads it or with nothing set aside.
 
 ## The store
 
-[`examples/constitution/claims`](../examples/constitution/claims) is the whole store as text, and `examples/make` builds it with the store's view file beside it. Each statement has the form "Amendment XVII (1913): the people of each state elect the state's two senators.": the part's name, the year of its ratification, and a summary of the part in this store's words, which is no quotation of the Constitution. The log's order is the order of ratification, and within 1788 the order of the document: each part is written and proved, and the NOT of an amendment and the part that it supersedes follows the amendment.
+[`examples/constitution/claims`](../examples/constitution/claims) is the whole example: one file of `praxis` commands, one command to a line. A reader with `praxis` installed runs the file line by line in a copy of the folder `examples/constitution`, which contains the two machines, and one rule of the root `Makefile` runs the file and then runs `praxis verify` on the store. <a href="../../logs/constitution.txt">The log of the built store</a> is the text that `praxis log` prints for it; `make demo` writes that text into the site, and no file of the tree contains it. Each statement has the form "Amendment XVII (1913): the people of each state elect the state's two senators.": the part's name, the year of its ratification, and a summary of the part in this store's words, which is no quotation of the Constitution. The log's order is the order of ratification, and within 1788 the order of the document: each part is written and proved, and the NOT of an amendment and the part that it supersedes follows the amendment.
 
 | Year | Statements | NOT |
 |---|---|---|
@@ -19,27 +19,12 @@ The Constitution is an example store in which a law changes over time: 7 parts o
 | 1933 | px-19, Amendment XX, section 2, and px-21, Amendment XXI, section 1 | px-20, of px-4 and px-19, and px-22, of px-17 and px-21 |
 | 1971 | px-23, Amendment XXVI, section 1 | |
 
-Two machines prove them, and neither asks a model.
+A student of the Constitution writes every claim with the key `student`, and after each claim a line `praxis work` runs the machine that the claim is assigned to. Neither machine asks a model.
 
-- `ratified` proves each of the 17 statements, by a list, and proves no other statement.
-- `supersedes` proves a NOT of two parts that its list pairs, a part and the amendment that superseded or repealed it, and it exits 1 on any other claim.
+- `ratified` is assigned each statement; it proves a statement of its list and no other statement.
+- `supersedes` is assigned each NOT; it proves a NOT of two parts that its list pairs, a part and the amendment that superseded or repealed it, and it exits 1 on any other claim.
 
-The view file trusts the keys of both machines, assigns each machine the claims of its `run` lines, has no goal, and sets aside the 6 superseded parts: px-2, px-3, px-4, px-5, px-6, and px-17. The log has 46 actions, two `sign` actions for each of the 23 claims: the one that writes the claim, and the one of a machine's exit on it.
-
-| The log up to the end of | Actions | Accepted statements in the view file | Accepted with nothing set aside | Statements in a contradiction with nothing set aside |
-|---|---|---|---|---|
-| 1788 | 14 | 2 | 7 | 0 |
-| 1791 | 16 | 3 | 8 | 0 |
-| 1804 | 20 | 4 | 9 | 2 |
-| 1865 | 24 | 5 | 10 | 4 |
-| 1868 | 28 | 6 | 11 | 6 |
-| 1913 | 32 | 7 | 12 | 8 |
-| 1919 | 34 | 7 | 13 | 8 |
-| 1920 | 36 | 8 | 14 | 8 |
-| 1933 | 44 | 10 | 16 | 12 |
-| 1971 | 46 | 11 | 17 | 12 |
-
-No statement is in a contradiction in the view file at any position.
+The store has two named views, `default` and `every-text`. Each trusts the student's key and the keys of both machines and names each in the store's words: a student of the Constitution, the record of ratification, and the later law. Neither named view has a goal. The named view `default` sets aside the superseded parts, px-2, px-3, px-4, px-5, px-6, and px-17, so it shows the Constitution as amended. The named view `every-text` sets nothing aside, so it shows every part of the log, each superseded part beside the amendment that superseded or repealed it.
 
 ## In the web interface
 
@@ -51,4 +36,4 @@ Earlier builds drew the Constitution as its text with a slider over the years, f
 
 ## The tests
 
-No test reads the Constitution. `make demo` builds its store for the site.
+`make check` builds the store from nothing by running its file `claims`, runs `praxis verify` on it, and runs `praxis log` on it. No test reads the store's claims or its two named views. `make demo` builds the store and writes its log for the site.

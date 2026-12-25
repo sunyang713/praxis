@@ -1,6 +1,6 @@
 # The schools
 
-The schools is an example store that maps the debate over free will and moral responsibility. Its 47 statements are written in SMT-LIB over one vocabulary of possible cases. Its 23 arguments are claims with premises that z3 proved valid, and its 12 NOTs are sets of positions that z3 proved cannot all be true. Five schools of the debate are five keys: each signs the statements that its school holds and the premises that its school denies. Trusting a school's key adopts the school's premises, and the view then accepts what follows from them by the valid arguments, so the whole of a school's position is computed from the premises that it signed. Each school alone is consistent, and any two collide at the NOTs whose positions their grounds hold. A smaller second text, `schools-2`, maps the debate over personal identity in the same form, and [the web interface](23-web-interface.md#the-terrain) opens both on the terrain, a view made for them.
+The schools is an example store that maps the debate over free will and moral responsibility. Its statements are written in SMT-LIB over one vocabulary of possible cases. Its arguments are claims with premises, its NOTs are sets of positions that cannot all be true, and the z3 solver is assigned each argument and each NOT. Five schools of the debate are five keys: each signs the statements that its school holds and the premises that its school denies. Trusting a school's key adopts the school's premises, and the view then accepts what follows from them by the valid arguments, so the whole of a school's position is computed from the premises that it signed. A smaller second text, `schools-2`, maps the debate over personal identity in the same form, and [the web interface](23-web-interface.md#the-terrain) opens both on the terrain, a view made for them.
 
 ## The vocabulary
 
@@ -31,7 +31,7 @@ The sort is `Case`, and `frankfurt-case` and `manipulation-case` are two constan
 (assert (forall ((c Case)) (=> (actual c) (determined c))))
 ```
 
-Compatibilism, px-15, asserts `(exists ((c Case)) (and (determined c) (free c)))`: some possible determined act is done freely. Incompatibilism, px-14, asserts that no determined act is done freely, and the NOT px-74 of the two holds, as z3 proves. [`examples/schools/claims`](../examples/schools/claims) is the whole store as text, each statement with its formula.
+Compatibilism, px-15, asserts `(exists ((c Case)) (and (determined c) (free c)))`: some possible determined act is done freely. Incompatibilism, px-14, asserts that no determined act is done freely, and px-74 is the NOT of the two. [`examples/schools/claims`](../examples/schools/claims) is the whole example: one file of `praxis` commands, each statement with its formula. A reader with `praxis` installed runs the file line by line in an empty folder, since the example has no machine of its own.
 
 ## The statements
 
@@ -136,15 +136,15 @@ The consequence argument, the Frankfurt-style argument, the manipulation argumen
 
 ## The schools
 
-Each school is a key that a line `key` of the store's text makes. A school's key signs exit 0 on each statement that the school holds, and exit 1 on each premise that the school denies, by a line `sign` of the text. No machine decides which school holds or denies a statement: a `sign` records it, and the key of the `sign` is the school. The machine `smt-decides`, the z3 solver, proves each argument and each NOT, and its own key signs each proof.
+A student of philosophy writes every claim with the key `student`. Each school is a key that a line `praxis key` of the file makes. A school's key signs exit 0 on each statement that the school holds, and exit 1 on each premise that the school denies, by a line `praxis sign` of the file. No machine decides which school holds or denies a statement: a `sign` records it, and the key of the `sign` is the school. The machine `smt-decides`, the z3 solver, is assigned each argument and each NOT, and its own key signs its exit on each.
 
-| School | Holds | Denies | What follows from what it holds |
-|---|---|---|---|
-| The hard determinist school | px-1, px-3, px-4, px-5, px-8, px-10, px-13, px-21, px-22, px-23 | px-11, px-25 | px-6, px-9, px-14, px-16, px-37, px-39 |
-| The libertarian school | px-3, px-4, px-5, px-8, px-10, px-13, px-18, px-19, px-21, px-22, px-23, px-27, px-28, px-31, px-33, px-36, px-41, px-44 | px-1, px-11, px-25, px-30, px-46 | px-2, px-6, px-9, px-14, px-16, px-29, px-34, px-38, px-40 |
-| The compatibilist school | px-3, px-4, px-7, px-10, px-11, px-13, px-21, px-22, px-24, px-25, px-26, px-30, px-31, px-42 | px-5, px-8, px-23 | px-12, px-15, px-17, px-32, px-36, px-38 |
-| The hard incompatibilist school | px-3, px-4, px-5, px-10, px-11, px-13, px-18, px-19, px-20, px-21, px-22, px-23, px-24, px-26, px-27, px-28, px-31, px-33, px-35, px-41 | px-8, px-25, px-30, px-46 | px-6, px-12, px-14, px-16, px-29, px-37, px-39, px-43 |
-| The revisionist school | px-3, px-4, px-10, px-11, px-13, px-20, px-21, px-22, px-24, px-25, px-26, px-35, px-41 | px-23, px-44 | px-12, px-15, px-17, px-36, px-38, px-43, px-45 |
+| School | Holds | Denies |
+|---|---|---|
+| The hard determinist school | px-1, px-3, px-4, px-5, px-8, px-10, px-13, px-21, px-22, px-23 | px-11, px-25 |
+| The libertarian school | px-3, px-4, px-5, px-8, px-10, px-13, px-18, px-19, px-21, px-22, px-23, px-27, px-28, px-31, px-33, px-36, px-41, px-44 | px-1, px-11, px-25, px-30, px-46 |
+| The compatibilist school | px-3, px-4, px-7, px-10, px-11, px-13, px-21, px-22, px-24, px-25, px-26, px-30, px-31, px-42 | px-5, px-8, px-23 |
+| The hard incompatibilist school | px-3, px-4, px-5, px-10, px-11, px-13, px-18, px-19, px-20, px-21, px-22, px-23, px-24, px-26, px-27, px-28, px-31, px-33, px-35, px-41 | px-8, px-25, px-30, px-46 |
+| The revisionist school | px-3, px-4, px-10, px-11, px-13, px-20, px-21, px-22, px-24, px-25, px-26, px-35, px-41 | px-23, px-44 |
 
 - The hard determinist school holds determinism, the premises of the consequence argument, and the leeway condition, so free will is incompatible with determinism, and no one has free will or is morally responsible.
 - The libertarian school holds the same incompatibilism and that someone is morally responsible, so some free act is not determined and determinism is false. It holds the premises of the luck objection, so by the agent-causal argument some actual act is caused by its agent as a substance, and it denies that every undetermined act is a matter of luck.
@@ -154,39 +154,9 @@ Each school is a key that a line `key` of the store's text makes. A school's key
 
 The schools are positions of the map, each set of premises chosen so that the school's characteristic theses follow by the arguments above; the page attributes none of them to a philosopher.
 
-### Where the schools collide
+### The named views
 
-The view's file trusts every school and the z3 solver, so the store opens with 11 contradictions, the NOTs px-71 to px-81. px-82 is no contradiction there, for no school holds px-46, from which px-47 follows. Under the view's file, eight premises are contested, each held by one trusted school and denied by another: px-1, px-5, px-8, px-11, px-23, px-25, px-30, and px-44. The table lists the contradictions of each trust of one school, of two, and of all, with the z3 solver trusted. Two schools together can accept what neither holds alone: under the hard determinist and compatibilist schools, px-40 follows from px-14, which the first school's ground holds, and px-38, which the second's holds, and px-64 then concludes px-2 against px-1.
-
-| Store | Schools trusted | Contradictions |
-|---|---|---|
-| `schools` | the hard determinist school | none |
-| `schools` | the libertarian school | none |
-| `schools` | the compatibilist school | none |
-| `schools` | the hard incompatibilist school | none |
-| `schools` | the revisionist school | none |
-| `schools` | the hard determinist school, the libertarian school | px-71, px-76, px-77 |
-| `schools` | the hard determinist school, the compatibilist school | px-71, px-72, px-73, px-74, px-75, px-76, px-77, px-78 |
-| `schools` | the hard determinist school, the hard incompatibilist school | px-73 |
-| `schools` | the hard determinist school, the revisionist school | px-71, px-73, px-74, px-75, px-76, px-77 |
-| `schools` | the libertarian school, the compatibilist school | px-72, px-73, px-74, px-75, px-78, px-80 |
-| `schools` | the libertarian school, the hard incompatibilist school | px-73, px-76, px-77, px-79, px-81 |
-| `schools` | the libertarian school, the revisionist school | px-73, px-74, px-75, px-76, px-77, px-79, px-81 |
-| `schools` | the compatibilist school, the hard incompatibilist school | px-72, px-74, px-75, px-76, px-77, px-78, px-79, px-80 |
-| `schools` | the compatibilist school, the revisionist school | px-80 |
-| `schools` | the hard incompatibilist school, the revisionist school | px-74, px-75, px-76, px-77, px-79 |
-| `schools` | the hard determinist school, the libertarian school, the compatibilist school, the hard incompatibilist school, the revisionist school | px-71, px-72, px-73, px-74, px-75, px-76, px-77, px-78, px-79, px-80, px-81 |
-| `schools-2` | the psychological school | none |
-| `schools-2` | the animalist school | none |
-| `schools-2` | the school that identity is not what matters | none |
-| `schools-2` | the psychological school, the animalist school | px-24, px-25 |
-| `schools-2` | the psychological school, the school that identity is not what matters | px-26 |
-| `schools-2` | the animalist school, the school that identity is not what matters | px-24, px-25 |
-| `schools-2` | the psychological school, the animalist school, the school that identity is not what matters | px-24, px-25, px-26 |
-
-The hard determinist and hard incompatibilist schools agree that no one is free or morally responsible, and collide at px-73 alone: whether moral responsibility requires the ability to do otherwise. The compatibilist and revisionist schools agree on everything but the diagnosis of ordinary thought, px-80.
-
-The view's goals are px-36, that someone is morally responsible, and px-15, that free will is compatible with determinism, the two questions of the debate.
+The store has two named views, `default` and `compatibilism`. The goals of each are px-36, that someone is morally responsible, and px-15, that free will is compatible with determinism, the two questions of the debate. The named view `default` trusts the student's key, the key of each of the five schools, and the z3 solver's key, and names each, so the trust row and the terrain name every school. The named view `compatibilism` trusts the compatibilist school's key and the z3 solver's key alone, so it shows the debate from one school's ground: a statement has an `accept` there only from the compatibilist school, and a claim with premises only from the z3 solver.
 
 ## The second text
 
@@ -214,15 +184,17 @@ The view's goals are px-36, that someone is morally responsible, and px-15, that
 
 Its arguments are the transplant argument, px-18, from px-4 and px-5 to px-6; the fetus argument, px-19, from px-7 and px-8 to px-9; the fission argument, px-20, from px-11 and px-12 to px-13; the argument that identity is not what matters, px-21, from px-13 and px-14 to px-15; px-22, from px-10 and px-17 to px-14; and px-23, from px-1 and px-10 to px-13. Its NOTs are px-24 of px-2 and px-6, px-25 of px-1 and px-9, and px-26 of px-15 and px-16. Its goals are px-16 and px-6.
 
-| School | Holds | Denies | What follows from what it holds |
-|---|---|---|---|
-| The psychological school | px-1, px-3, px-4, px-5, px-7, px-10, px-11, px-12, px-16 | px-8 | px-6, px-13 |
-| The animalist school | px-2, px-3, px-4, px-7, px-8, px-10 | px-5 | px-9 |
-| The school that identity is not what matters | px-1, px-3, px-4, px-5, px-7, px-10, px-11, px-12, px-17 | px-8, px-16 | px-6, px-13, px-14, px-15 |
+| School | Holds | Denies |
+|---|---|---|
+| The psychological school | px-1, px-3, px-4, px-5, px-7, px-10, px-11, px-12, px-16 | px-8 |
+| The animalist school | px-2, px-3, px-4, px-7, px-8, px-10 | px-5 |
+| The school that identity is not what matters | px-1, px-3, px-4, px-5, px-7, px-10, px-11, px-12, px-17 | px-8, px-16 |
+
+A student of philosophy writes every claim of the second text with the key `student`. Its two named views are `default` and `schools`, each with the goals px-16 and px-6. The named view `default` trusts the student's key, the keys of the three schools, and the z3 solver's key. The named view `schools` trusts the keys of the three schools and the z3 solver's key and not the student's key, so it shows the debate as the three schools and z3 decide it: a statement has an `accept` there only from a school.
 
 ## Building the stores
 
-`examples/make` builds each text with the store's view file beside it. A line `key NAME` of a text makes a key of the store's own in the store's folder, under `.praxis/keys/`, and a line `sign` or `name` then takes the key by its NAME. The schools' log has 208 actions: one that writes each of its 82 claims, 35 signs of the z3 solver, and 91 signs of the five schools. The second text's has 63: 26 that write its claims, 9 signs of the z3 solver, and 28 signs of its three schools. No step asks a model. The view's file names each school's key and the z3 solver's key, so the trust row and the terrain name every school, and trusts each, and it assigns the z3 solver.
+One rule of the root `Makefile` runs each file `claims` and then runs `praxis verify` on the store, and no step asks a model. A line `praxis key NAME` of a file makes a key of the store's own in the store's folder, under `.praxis/keys/`, and a line `praxis sign --key NAME` then takes the key by its NAME. <a href="../../logs/schools.txt">The log of the schools</a> and <a href="../../logs/schools-2.txt">the log of the second text</a> are the texts that `praxis log` prints for the two built stores; `make demo` writes them into the site, and no file of the tree contains them.
 
 ## In the web interface
 
@@ -230,4 +202,4 @@ Both texts declare the sort `Case` and the predicate `actual`, so [the web inter
 
 ## The tests
 
-No test reads the schools or its second text. `make demo` builds both for the site.
+`make check` builds each of the two stores from nothing by running its file `claims`, runs `praxis verify` on it, and runs `praxis log` on it. No test reads a store's claims or its named views. `make demo` builds both stores and writes their logs for the site.
