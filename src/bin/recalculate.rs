@@ -794,34 +794,31 @@ fn turn(
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let options = strategy::options(&args);
-    let disk = |file: &Path| match std::fs::read(file) {
-        Ok(bytes) => (vec![bytes], String::new()),
-        Err(e) => (Vec::new(), format!("{}: {e}", file.display())),
-    };
-    let ended = if options.rest.is_empty() {
-        turn(
-            &options,
-            &std::env::current_dir().unwrap(),
-            &Instant::now,
-            &disk,
-        )
-    } else {
-        Err(USAGE.into())
-    };
-    match ended {
-        Ok(Ended::Wrote { claims, said }) => {
-            claims.iter().for_each(|claim| println!("{claim}"));
-            eprintln!("{said}");
-            ExitCode::SUCCESS
-        }
-        Ok(Ended::Done(said)) => {
-            eprintln!("{said}");
-            ExitCode::SUCCESS
-        }
-        Err(e) => {
-            eprintln!("recalculate: {e}");
-            ExitCode::from(2)
-        }
-    }
+    strategy::main(
+        "recalculate",
+        USAGE,
+        &args,
+        &std::env::current_dir().unwrap(),
+        &|file| match std::fs::read(file) {
+            Ok(bytes) => (vec![bytes], String::new()),
+            Err(e) => (Vec::new(), format!("{}: {e}", file.display())),
+        },
+        &|dir, name| {
+            std::fs::create_dir_all(dir).unwrap();
+            let held = std::fs::File::options()
+                .append(true)
+                .create(true)
+                .open(dir.join(name))
+                .unwrap();
+            held.lock().unwrap();
+            (vec![held], String::new())
+        },
+        &|line| println!("{line}"),
+        &|said| eprintln!("{said}"),
+        &|options, start, disk, wrote, ended| match turn(options, start, &Instant::now, disk) {
+            Ok(Ended::Wrote { claims, said }) => wrote(claims, said),
+            Ok(Ended::Done(said)) => ended(ExitCode::SUCCESS, said),
+            Err(e) => ended(ExitCode::from(2), format!("recalculate: {e}")),
+        },
+    )
 }

@@ -1,5 +1,9 @@
+use praxis_core::{Set, Term, discover, open};
 use std::collections::{BTreeMap, BTreeSet};
-use std::process::Command;
+use std::fs::File;
+use std::ops::ControlFlow;
+use std::path::Path;
+use std::process::{Command, ExitCode};
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Options {
@@ -119,4 +123,131 @@ pub fn claim(options: &Options, shape: &Shape) -> Result<String, String> {
             .collect::<Vec<_>>(),
     )
     .map(|lines| lines.join("\n"))
+}
+
+type Flow = ControlFlow<ExitCode, BTreeSet<String>>;
+
+pub fn main(
+    name: &str,
+    usage: &str,
+    args: &[String],
+    start: &Path,
+    disk: crate::Disk<'_>,
+    lease: &dyn Fn(&Path, &str) -> (Vec<File>, String),
+    tell: &dyn Fn(&str),
+    say: &dyn Fn(&str),
+    turn: &dyn Fn(
+        &Options,
+        &Path,
+        crate::Disk<'_>,
+        &dyn Fn(Vec<String>, String) -> Flow,
+        &dyn Fn(ExitCode, String) -> Flow,
+    ) -> Flow,
+) -> ExitCode {
+    let options = options(args);
+    let view = options
+        .given
+        .chunks(2)
+        .rev()
+        .fold(crate::FIRST_VIEW, |view, pair| match pair {
+            [flag, value] => match flag.as_str() {
+                "--view" => value.as_str(),
+                _ => view,
+            },
+            _ => view,
+        });
+    let failed = |why: String| {
+        say(&format!("{name}: {why}"));
+        ControlFlow::Break(ExitCode::from(2))
+    };
+    match options.rest.as_slice() {
+        [] => std::iter::repeat(())
+            .try_fold(BTreeSet::new(), |seen: BTreeSet<String>, ()| {
+                turn(
+                    &options,
+                    start,
+                    disk,
+                    &|claims, said| match claims.iter().all(|claim| seen.contains(claim)) {
+                        true => {
+                            say(&format!(
+                                "stuck: an earlier turn wrote each claim of this turn, and no \
+                                 assigned machine has proved it: {said}"
+                            ));
+                            ControlFlow::Break(ExitCode::FAILURE)
+                        }
+                        false => {
+                            say(&said);
+                            discover(
+                                start,
+                                &options.given.chunks(2).rev().fold(
+                                    Vec::new(),
+                                    |stores, pair| match pair {
+                                        [flag, dir] => match flag.as_str() {
+                                            "--store" => vec![start.join(dir)],
+                                            _ => stores,
+                                        },
+                                        _ => stores,
+                                    },
+                                ),
+                                |dir| {
+                                    let choices = crate::trusted(dir, view).unwrap();
+                                    crate::assigned(
+                                        dir,
+                                        &choices,
+                                        disk,
+                                        |machines| {
+                                            crate::run::worked(
+                                                open(dir).unwrap(),
+                                                &|| (vec![choices.clone()], String::new()),
+                                                view,
+                                                &claims
+                                                    .iter()
+                                                    .map(|id| Term::Set(Set::Literal(id.clone())))
+                                                    .collect::<Vec<Term>>(),
+                                                &machines,
+                                                &match crate::work::terminal().unwrap() {
+                                                    Some(tty) => vec![tty],
+                                                    None => Vec::new(),
+                                                },
+                                                crate::run::LIMIT,
+                                                disk,
+                                                lease,
+                                                &|line, traced| {
+                                                    tell(line);
+                                                    match traced {
+                                                        "" => Vec::new(),
+                                                        _ => {
+                                                            say(traced);
+                                                            Vec::new()
+                                                        }
+                                                    }
+                                                },
+                                                |_| {
+                                                    ControlFlow::Continue(
+                                                        seen.iter().chain(&claims).cloned().collect(),
+                                                    )
+                                                },
+                                                failed,
+                                            )
+                                        },
+                                        failed,
+                                    )
+                                },
+                                failed,
+                            )
+                        }
+                    },
+                    &|code, said| {
+                        say(&said);
+                        ControlFlow::Break(code)
+                    },
+                )
+            })
+            .break_value()
+            .unwrap(),
+        _ => {
+            say(usage);
+            ExitCode::from(2)
+        }
+    }
 }

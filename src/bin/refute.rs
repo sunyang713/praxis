@@ -328,35 +328,44 @@ fn turn(
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let options = strategy::options(&args);
-    let disk = |file: &Path| match std::fs::read(file) {
-        Ok(bytes) => (vec![bytes], String::new()),
-        Err(e) => (Vec::new(), format!("{}: {e}", file.display())),
-    };
-    let ended = if options.rest.is_empty() {
-        turn(&options, &std::env::current_dir().unwrap(), &disk)
-    } else {
-        Err(USAGE.into())
-    };
-    match ended {
-        Ok(Ended::Wrote(written)) if written.is_empty() => {
-            eprintln!("refute: every pair of evidence and hypothesis is decided");
-            ExitCode::SUCCESS
-        }
-        Ok(Ended::Wrote(written)) => {
-            written.iter().for_each(|(claim, _)| println!("{claim}"));
-            written
-                .iter()
-                .for_each(|(_, said)| eprintln!("refute: wrote {said}"));
-            ExitCode::SUCCESS
-        }
-        Ok(Ended::Stuck(why)) => {
-            eprintln!("stuck: {why}");
-            ExitCode::FAILURE
-        }
-        Err(e) => {
-            eprintln!("refute: {e}");
-            ExitCode::from(2)
-        }
-    }
+    strategy::main(
+        "refute",
+        USAGE,
+        &args,
+        &std::env::current_dir().unwrap(),
+        &|file| match std::fs::read(file) {
+            Ok(bytes) => (vec![bytes], String::new()),
+            Err(e) => (Vec::new(), format!("{}: {e}", file.display())),
+        },
+        &|dir, name| {
+            std::fs::create_dir_all(dir).unwrap();
+            let held = std::fs::File::options()
+                .append(true)
+                .create(true)
+                .open(dir.join(name))
+                .unwrap();
+            held.lock().unwrap();
+            (vec![held], String::new())
+        },
+        &|line| println!("{line}"),
+        &|said| eprintln!("{said}"),
+        &|options, start, disk, wrote, ended| match turn(options, start, disk) {
+            Ok(Ended::Wrote(written)) => match written.as_slice() {
+                [] => ended(
+                    ExitCode::SUCCESS,
+                    "refute: every pair of evidence and hypothesis is decided".to_owned(),
+                ),
+                _ => wrote(
+                    written.iter().map(|(claim, _)| claim.clone()).collect(),
+                    written
+                        .iter()
+                        .map(|(_, said)| format!("refute: wrote {said}"))
+                        .collect::<Vec<String>>()
+                        .join("\n"),
+                ),
+            },
+            Ok(Ended::Stuck(why)) => ended(ExitCode::FAILURE, format!("stuck: {why}")),
+            Err(e) => ended(ExitCode::from(2), format!("refute: {e}")),
+        },
+    )
 }

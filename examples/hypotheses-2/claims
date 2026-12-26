@@ -128,69 +128,56 @@ praxis view assign machines/load-balancer px-39
 praxis view trust --name "the z3 solver" "$installed/smt-decides"
 praxis view assign "$installed/smt-decides" '(image (converse premise) *)'
 "$installed/refute" --key investigator
-praxis work '(image (converse premise) *)'
 praxis claim --key investigator "; 31 percent of checkout requests failed.
 (declare-fun observed (String) Int)
 (assert (= (observed \"checkout requests that failed, percent\") 31))"
 praxis work px-28
 "$installed/refute" --key investigator
-praxis work '(image (converse premise) *)'
 praxis claim --key investigator "; The first error came 3 minutes after the last deploy.
 (declare-fun observed (String) Int)
 (assert (= (observed \"minutes from the last deploy to the first error\") 3))"
 praxis work px-30
 "$installed/refute" --key investigator
-praxis work '(image (converse premise) *)'
 praxis claim --key investigator "; No rollback ended the errors.
 (declare-fun observed (String) Int)
 (assert (= (observed \"rollbacks that ended the errors\") 0))"
 praxis work px-31
 "$installed/refute" --key investigator
-praxis work '(image (converse premise) *)'
 praxis claim --key investigator "; The servers that ran the previous version returned 412 errors.
 (declare-fun observed (String) Int)
 (assert (= (observed \"errors on servers that ran the previous version\") 412))"
 praxis work px-33
 "$installed/refute" --key investigator
-praxis work '(image (converse premise) *)'
 praxis claim --key investigator "; The payment provider's status page showed no incident that day.
 (declare-fun observed (String) Int)
 (assert (= (observed \"incidents on the payment provider's status page that day\") 0))"
 praxis work px-35
 "$installed/refute" --key investigator
-praxis work '(image (converse premise) *)'
 praxis claim --key investigator "; The checkouts that took no payment returned 57 errors.
 (declare-fun observed (String) Int)
 (assert (= (observed \"errors on checkouts that took no payment\") 57))"
 praxis work px-37
 "$installed/refute" --key investigator
-praxis work '(image (converse premise) *)'
 praxis claim --key investigator "; The load balancer logged no failed TLS handshake.
 (declare-fun observed (String) Int)
 (assert (= (observed \"failed TLS handshakes at the load balancer\") 0))"
 praxis work px-39
 "$installed/refute" --key investigator
-praxis work '(image (converse premise) *)'
 praxis claim --key investigator "; The database connections were in full use at the peak.
 (declare-fun observed (String) Int)
 (assert (= (observed \"database connections in use at the peak, percent of the pool\") 100))"
 praxis work px-41
 "$installed/refute" --key investigator
-praxis work '(image (converse premise) *)'
 praxis claim --key investigator "; The certificate had 64 days left at the first error.
 (declare-fun observed (String) Int)
 (assert (= (observed \"days left on the certificate at the first error\") 64))"
 praxis work px-42
 "$installed/refute" --key investigator
-praxis work '(image (converse premise) *)'
 praxis claim --key investigator "; No call to the payment provider timed out.
 (declare-fun observed (String) Int)
 (assert (= (observed \"calls to the payment provider that timed out\") 0))"
 praxis work px-44
 "$installed/refute" --key investigator
-praxis work '(image (converse premise) *)'
-"$installed/refute" --key investigator
-praxis work '(image (converse premise) *)'
 praxis view trust --name "the incident's investigator" investigator
 praxis view trust --view sources --name "the incident review" machines/review
 praxis view trust --view sources --name "the service's metrics" machines/metrics

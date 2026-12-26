@@ -193,13 +193,13 @@ $ level --check 1 2 3
 
 The number of lines that begin with `2 ` is the count of pairs that lack a claim.
 
-`sudoku` takes one turn of [the Sudoku](28-sudoku.md)'s solve each time it runs:
+`sudoku` solves [the Sudoku](28-sudoku.md) in turns, and runs until a turn writes nothing:
 
 ```text
 $PREFIX/libexec/praxis/sudoku [--store DIR] [--key NAME] [--view NAME]
 ```
 
-It reads the store in the named view through the core's functions, since z3 needs the whole text of each statement and `praxis query` prints a statement's first line, and it writes with the core's `claim`. It asks z3 which empty cell of the grid of the function `cell` the accepted statements force to one digit, writes that cell and the claim that z3's unsat core implies it, and prints the claim's id, for a machine to prove; when no cell is empty, it writes the claim that the 81 cells imply the goal. It prints nothing and exits 0 when every goal of the named view is accepted, exits 1 when z3 forces no empty cell, and exits 2, with a line on standard error, on an error. A line on standard error states each turn: the cell and its digit, the count of premises, and z3's time.
+It reads the store in the named view through the core's functions, since z3 needs the whole text of each statement and `praxis query` prints a statement's first line, and it writes with the core's `claim`. It asks z3 which empty cell of the grid of the function `cell` the accepted statements force to one digit, and writes that cell and the claim that z3's unsat core implies it; when no cell is empty, it writes the claim that the 81 cells imply the goal. After each turn it runs the loop of work on the claim that the turn wrote, by the function that `praxis work` runs, prints the line of each run, and reads the named view again. It exits 0 when every goal of the named view is accepted, exits 1 when z3 forces no empty cell or when no assigned machine proves a turn's claim, and exits 2, with a line on standard error, on an error. A line on standard error states each turn: the cell and its digit, the count of premises, and z3's time.
 
 ## What a command opens
 
