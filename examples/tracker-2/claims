@@ -3,6 +3,7 @@ set -eu
 set -o pipefail
 praxis init
 praxis key planner
+praxis view trust --name "the planner of the release" planner
 praxis key tom
 praxis key mira
 praxis view machine machines/tests
@@ -87,7 +88,6 @@ praxis claim --key planner "; The install page on tally.dev names the tally 2.0 
 (declare-fun done (String) Bool)
 (assert (= (done \"install page\") true))"
 praxis claim --key planner --premise px-5 --premise px-6 --conclusion px-27
-praxis view trust --name "the planner of the release" planner
 praxis view trust --name "Mira" mira
 praxis view trust --name "Tom" tom
 praxis view trust --view sources --name "Mira" mira

@@ -3,6 +3,7 @@ set -eu
 set -o pipefail
 praxis init
 praxis key teacher
+praxis view trust --name "a teacher of music" teacher
 praxis view machine machines/chronicle
 praxis view machine machines/historian
 praxis view machine machines/catalogue
@@ -62,7 +63,6 @@ praxis work px-16 px-17 px-18 px-19
 praxis view trust --name "the attribution scholar" machines/scholar
 praxis view assign machines/scholar '(union (union px-16 px-17) (union px-18 px-19))'
 praxis work px-16 px-17 px-18 px-19
-praxis view trust --name "a teacher of music" teacher
 praxis view trust --view sources --name "the chronicle" machines/chronicle
 praxis view trust --view sources --name "the historian" machines/historian
 praxis view trust --view sources --name "the catalogue of works" machines/catalogue

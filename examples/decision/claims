@@ -3,7 +3,9 @@ set -eu
 set -o pipefail
 praxis init
 praxis key lena
+praxis view trust --name "Lena" lena
 praxis key omar
+praxis view trust --name "Omar" omar
 praxis view machine machines/reader
 praxis claim --key lena "Only one process at a time reads or writes the build cache."
 praxis claim --key lena "SQLite fits the access pattern of any store that only one process at a time reads or writes."
@@ -30,8 +32,6 @@ praxis view assign machines/reader '(minus (image (converse premise) *) px-14)'
 praxis work px-11 px-12 px-13
 praxis work px-17 px-19 px-20
 praxis view goal px-10
-praxis view trust --name "Lena" lena
-praxis view trust --name "Omar" omar
 praxis view trust --view without-omar --name "Lena" lena
 praxis view trust --view without-omar --name "a reader of the statements" machines/reader
 praxis view goal --view without-omar px-10

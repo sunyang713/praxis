@@ -3,6 +3,7 @@ set -eu
 set -o pipefail
 praxis init
 praxis key planner
+praxis view trust --name "the fleet's planner" planner
 praxis view machine machines/map
 praxis view machine machines/manual
 praxis view machine machines/ledger
@@ -362,7 +363,6 @@ praxis claim --key planner "; The dispatch plan of 9 June 2027 over the Saltmars
 praxis claim --key planner --premise px-24 --premise px-40 --premise px-42 --premise px-58 --conclusion px-61
 praxis work px-57 px-59 px-60 px-62
 praxis view goal px-61
-praxis view trust --name "the fleet's planner" planner
 praxis view trust --view telemetry --name "the estuary chart" machines/map
 praxis view trust --view telemetry --name "the flight manual" machines/manual
 praxis view trust --view telemetry --name "the hangar log" machines/ledger

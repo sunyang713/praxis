@@ -3,6 +3,7 @@ set -eu
 set -o pipefail
 praxis init
 praxis key host
+praxis view trust --name "the host" host
 praxis view machine machines/reader
 praxis view machine machines/counter
 praxis claim --key host "The dinner party is on Saturday, 19 December 2026, at 7 pm."
@@ -28,7 +29,6 @@ praxis view trust --name "a second reader" machines/counter
 praxis view assign machines/counter '(minus (image (converse premise) *) (image (converse conclusion) *))'
 praxis work px-12 px-13 px-14 px-16
 praxis view aside px-6
-praxis view trust --name "the host" host
 praxis view trust --view one-course --name "the host" host
 praxis view trust --view one-course --name "a reader of the statements" machines/reader
 praxis view trust --view one-course --name "a second reader" machines/counter

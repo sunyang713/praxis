@@ -3,6 +3,7 @@ set -eu
 set -o pipefail
 praxis init
 praxis key student
+praxis view trust --name "a student of philosophy" student
 praxis key hard-determinist
 praxis key libertarian
 praxis key compatibilist
@@ -385,7 +386,6 @@ praxis sign --key revisionist px-41 0
 praxis sign --key revisionist px-23 1
 praxis sign --key revisionist px-44 1
 praxis view goal px-36 px-15
-praxis view trust --name "a student of philosophy" student
 praxis view trust --name "the hard determinist school" hard-determinist
 praxis view trust --name "the libertarian school" libertarian
 praxis view trust --name "the compatibilist school" compatibilist

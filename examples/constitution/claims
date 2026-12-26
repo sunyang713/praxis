@@ -3,6 +3,7 @@ set -eu
 set -o pipefail
 praxis init
 praxis key student
+praxis view trust --name "a student of the Constitution" student
 praxis view machine machines/ratified
 praxis view machine machines/supersedes
 praxis view trust --name "the record of ratification" machines/ratified
@@ -56,7 +57,6 @@ praxis work px-22
 praxis claim --key student "Amendment XXVI, section 1 (1971): the right of citizens of the United States who are eighteen years of age or older to vote is not denied or abridged on account of age."
 praxis work px-23
 praxis view aside px-2 px-3 px-4 px-5 px-6 px-17
-praxis view trust --name "a student of the Constitution" student
 praxis view trust --view every-text --name "a student of the Constitution" student
 praxis view trust --view every-text --name "the record of ratification" machines/ratified
 praxis view trust --view every-text --name "the later law" machines/supersedes

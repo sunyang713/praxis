@@ -3,6 +3,7 @@ set -eu
 set -o pipefail
 praxis init
 praxis key student
+praxis view trust --name "a student of philosophy" student
 praxis key psychological
 praxis key animalist
 praxis key reductionist
@@ -146,7 +147,6 @@ praxis sign --key reductionist px-17 0
 praxis sign --key reductionist px-8 1
 praxis sign --key reductionist px-16 1
 praxis view goal px-16 px-6
-praxis view trust --name "a student of philosophy" student
 praxis view trust --name "the psychological school" psychological
 praxis view trust --name "the animalist school" animalist
 praxis view trust --name "the school that identity is not what matters" reductionist

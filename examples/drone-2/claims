@@ -3,6 +3,7 @@ set -eu
 set -o pipefail
 praxis init
 praxis key builder
+praxis view trust --name "the drone's builder" builder
 praxis view machine machines/datasheets
 praxis view machine machines/brief
 praxis view machine machines/handbook
@@ -400,7 +401,6 @@ praxis view trust --name "the bench test" machines/bench
 praxis view assign machines/bench px-25
 praxis work px-25
 praxis view goal px-37 px-38 px-39
-praxis view trust --name "the drone's builder" builder
 praxis view trust --view datasheets --name "the suppliers' datasheets" machines/datasheets
 praxis view trust --view datasheets --name "the client's brief" machines/brief
 praxis view trust --view datasheets --name "the engineer's handbook" machines/handbook

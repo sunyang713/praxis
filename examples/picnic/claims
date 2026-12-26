@@ -3,6 +3,7 @@ set -eu
 set -o pipefail
 praxis init
 praxis key host
+praxis view trust --name "the host" host
 praxis key thursday-forecast
 praxis key friday-forecast
 praxis view machine machines/reader
@@ -38,7 +39,6 @@ praxis view trust --name "a reader of the plan" machines/reader
 praxis view assign machines/reader '(image (converse premise) *)'
 praxis work px-18 px-19 px-20 px-21 px-22 px-23 px-24 px-25 px-26
 praxis view goal px-16
-praxis view trust --name "the host" host
 praxis view trust --name "Thursday's forecast" thursday-forecast
 praxis view trust --name "Friday's forecast" friday-forecast
 praxis view trust --view friday --name "the host" host

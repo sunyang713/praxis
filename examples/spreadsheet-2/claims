@@ -3,6 +3,7 @@ set -eu
 set -o pipefail
 praxis init
 praxis key member
+praxis view trust --name "a member of the household" member
 praxis view machine machines/bank
 praxis view machine machines/employer
 praxis view machine machines/landlord
@@ -149,11 +150,12 @@ praxis work px-14 px-15 px-16 px-17
 praxis view goal px-18
 praxis view trust --name "the z3 solver" "$installed/smt-decides"
 praxis view assign "$installed/smt-decides" '(image (converse premise) *)'
-"$installed/recalculate" --key member
-praxis view trust --name "a member of the household" member
 praxis view trust --view sources --name "the bank" machines/bank
 praxis view trust --view sources --name "the employer's payslips" machines/employer
 praxis view trust --view sources --name "the tenancy" machines/landlord
 praxis view trust --view sources --name "the household's sheet" machines/household
 praxis view trust --view sources --name "the z3 solver" "$installed/smt-decides"
+praxis view machine --view sources "$installed/smt-decides"
+praxis view assign --view sources "$installed/smt-decides" '(image (converse premise) *)'
 praxis view goal --view sources px-18
+"$installed/recalculate" --key member --view sources

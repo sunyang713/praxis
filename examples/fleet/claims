@@ -3,6 +3,7 @@ set -eu
 set -o pipefail
 praxis init
 praxis key planner
+praxis view trust --name "the fleet's planner" planner
 praxis view machine machines/map
 praxis view machine machines/manual
 praxis view machine machines/ledger
@@ -616,7 +617,6 @@ praxis claim --key planner "; At 09:00 on 6 April 2027, the van Plover is chargi
 (assert (= (state plover 540) charging))"
 praxis work px-98 px-99 px-100 px-101 px-102 px-103 px-104 px-105 px-106 px-107 px-108 px-109
 praxis view goal px-96
-praxis view trust --name "the fleet's planner" planner
 praxis view trust --view telemetry --name "the district map" machines/map
 praxis view trust --view telemetry --name "the operations manual" machines/manual
 praxis view trust --view telemetry --name "the depot's ledger" machines/ledger
