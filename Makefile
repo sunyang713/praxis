@@ -29,7 +29,7 @@ check: all
 
 SOURCE = https://github.com/sunyang713/praxis/blob/master
 
-stores = $(sort $(addprefix target/examples/,picnic decision dinner constitution music tracker tracker-2 hypotheses-2 schools-2 schools fleet-2 drone drone-2 fleet sudoku-2 spreadsheet-2))
+stores = $(sort $(addprefix target/examples/,picnic decision dinner constitution music tracker tracker-2 hypotheses-2 schools-2 schools fleet-2 drone drone-2 fleet sudoku-2 spreadsheet-2 sudoku spreadsheet))
 
 demo: all
 	rm -rf target/site

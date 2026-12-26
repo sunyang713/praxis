@@ -2,17 +2,18 @@
 
 The Sudoku is an example store in which a strategy solves a printed puzzle by asking z3 for one cell at a time, and a machine that computes proves each step. Its text states the rule, the 34 cells that the puzzle prints, and the goal, and the build deduces the other 47 cells. Its statements are [SMT-LIB](35-smt-lib.md), the machine `smt-decides` proves each step with z3 and asks no model, and the view `deduction` of [the web interface](23-web-interface.md) draws the store as the puzzle's board, each digit a claim, from the named relations of [the logic kit](36-logic-kit.md). The log is in the order of deduction, so the timeline fills the board in one cell at a time, in the order in which the strategy deduced the cells, and opens each cell on the premises that force it. The board shows three things that Praxis does: a strategy writes claims and needs no trust, since a machine proves each of them; a statement is derived from accepted statements, down to the printed cells; and a goal is accepted when the claims that it needs are accepted.
 
-The root `Makefile` does not yet build the store `sudoku`, so the site has neither a published store nor a log of it.
+<a href="../../logs/sudoku.txt">The log of the built store</a> is the text that `praxis log` prints for it; `make demo` writes that text into the site, and no file of the tree contains it.
 
 ## The store
 
-[`examples/sudoku/claims`](../examples/sudoku/claims) is the store's text, and `examples/make` builds the store and the store's view file from that text alone. No step of the build asks a model, and z3 is linked into `smt-decides` and into the strategy, so the build needs no `claude` and no `z3` on `PATH`. A statement of the file continues on each line that begins with a space. The text holds 36 statements and six more steps:
+[`examples/sudoku/claims`](../examples/sudoku/claims) is the whole example: one file of `praxis` commands, which one rule of the root `Makefile` runs in a copy of the folder `examples/sudoku` before it runs `praxis verify` on the store. No step of the build asks a model, and z3 is linked into `smt-decides` and into the strategy, so the build needs no `claude` and no `z3` on `PATH`. Its first lines make the key `player`, the key of the player of the puzzle, and trust it in the named view `default`. The file then writes 36 statements with that key and takes these steps:
 
-- `run machines/printed px-1 … px-35` has the machine `printed` prove the rule and the 34 printed cells.
-- `goal px-36` makes px-36 the goal of the view file.
-- `assign smt-decides (image (converse premise) *)` assigns `smt-decides` the claims with premises, the form that it checks.
-- `strategy sudoku smt-decides` runs the strategy `sudoku`, has `smt-decides` prove each claim that the strategy prints, and runs the strategy again, until the strategy prints no claim.
-- `name machines/printed the printed puzzle` and `name smt-decides the z3 solver` give the keys of the two machines their names in the view file, which [the web interface](23-web-interface.md) shows in place of each key.
+- `praxis view assign machines/printed` and `praxis work px-1 … px-35` have the machine `printed` prove the rule and the 34 printed cells.
+- `praxis view goal px-36` makes px-36 the goal of the named view `default`.
+- `praxis view assign "$installed/smt-decides" '(image (converse premise) *)'` assigns `smt-decides` the claims with premises, the form that it checks.
+- Five lines of `praxis view` with `--view sources` make the named view `sources`: they trust the keys of the two machines there and not the player's key, assign `smt-decides` the claims with premises, and make px-36 its goal.
+- `"$installed/sudoku" --key player --view sources` runs the strategy `sudoku`, which reads the store through the named view `sources`, and so reads what the two machines proved and not what the player's key signed. The strategy has `smt-decides` prove each claim that it writes, until a turn writes nothing.
+- `praxis view trust --name "the printed puzzle" machines/printed` and `praxis view trust --name "the z3 solver" "$installed/smt-decides"` give the keys of the two machines their names in the view file, which [the web interface](23-web-interface.md) shows in place of each key.
 
 The store contains 83 statements and 48 claims with a conclusion, 131 claims in all, and its log holds 214 `sign` actions: the 131 that write the claims, the 35 of `printed`, and the 48 of `smt-decides`.
 
@@ -34,15 +35,15 @@ The text states no deduced cell and no claim with premises. The strategy writes 
 
 ## The strategy
 
-`sudoku` is a program of this repository, `src/bin/sudoku.rs`, which `make install` puts in `libexec/praxis/` beside the machines. It is a strategy in the sense of [SPEC's loop of claiming](../SPEC.md#the-loop-of-claiming): it writes claims, and a machine proves each of them, so an error in the strategy can leave a claim unwritten and cannot make a claim accepted, and no view trusts the key that the strategy writes with. It links z3 through the crate `praxis-z3`, asks no model, and reads no network. A run of `sudoku` takes turns until a turn writes nothing: after each turn it runs the loop of work on the claim that the turn wrote, by the function that `praxis work` runs, and reads the view again. Each turn has these steps:
+`sudoku` is a program of this repository, `src/bin/sudoku.rs`, which `make install` puts in `libexec/praxis/` beside the machines. It is a strategy in the sense of [SPEC's loop of claiming](../SPEC.md#the-loop-of-claiming): it writes claims, and a machine proves each of them, so an error in the strategy can leave a claim unwritten and cannot make a claim accepted, and the named view through which the strategy reads does not trust the key that the strategy writes with. It links z3 through the crate `praxis-z3`, asks no model, and reads no network. A run of `sudoku` takes turns until a turn writes nothing: after each turn it runs the loop of work on the claim that the turn wrote, by the function that `praxis work` runs, and reads the view again. Each turn has these steps:
 
-1. It reads the store in the view file through the core's functions, and reads the cells from the logic kit's relations `cell-1`, `cell-2`, and `cell`. A cell is empty when no accepted statement gives its digit.
+1. It reads the store in the named view that `--view` names through the core's functions, and reads the cells from the logic kit's relations `cell-1`, `cell-2`, and `cell`. A cell is empty when no accepted statement gives its digit.
 2. When every goal of the view is accepted, it writes nothing, prints `solved: the goal px-36 is accepted` on standard error, and exits 0.
 3. When a cell is empty, it gives z3 the accepted statements other than the goal, which are the rule and the accepted cells. It takes the empty cells row by row, and the digits 1 to 9 in each cell, and asks z3 whether those statements imply that the cell holds the digit. The first cell and digit that z3 proves are the turn's, and z3's unsat core, which the setting `smt.core.minimize` of `praxis-z3` makes minimal, gives the step's premises. The strategy writes the cell and the claim that the premises imply the cell, and prints the cell, the count of premises, and z3's time on standard error.
 4. When no cell is empty, it gives z3 the 81 accepted cells alone, asks whether they imply the goal, and writes the claim that z3's core implies the goal. The rule is no premise of that claim, so the goal needs every cell.
 5. When z3 forces no empty cell, it writes nothing, prints `stuck:` and the count of the empty cells on standard error, and exits 1, and the build fails.
 
-`examples/make` runs `smt-decides` on each claim that a turn prints before it starts the next turn. The loop of claiming and the loop of work of SPEC therefore stay two programs that meet only in the store, and the log holds, for each deduced cell, the action that writes the cell, the action that writes the step, and the `sign` of `smt-decides` on the step, after the 36 statements of the text and the 35 `sign` actions of `printed`. The view assigns `printed` the 35 claims of its `run` line and `smt-decides` the claims with premises, so neither machine runs on a claim of another form, and at the end of the log the view has no work left.
+The strategy runs `smt-decides` on each claim that a turn writes before it starts the next turn, so the log holds, for each deduced cell, the action that writes the cell, the action that writes the step, and the `sign` of `smt-decides` on the step, after the 36 statements of the text and the 35 `sign` actions of `printed`. The view assigns `printed` the 35 claims of its `praxis work` line and `smt-decides` the claims with premises, so neither machine runs on a claim of another form, and at the end of the log the view has no work left.
 
 The puzzle has one solution, and z3 decides each question completely, so the rule and the printed cells force every empty cell from the first turn, and z3 forces the first empty cell that the strategy asks about at each turn. The order in which the strategy considers the cells, row by row, is therefore the order of deduction, and no build of this puzzle reaches step 5. The premises differ from step to step: px-38 concludes that row 1, column 3 holds 4 from the rule and 7 printed cells, 37 of the 47 steps have the rule and 8 cells as premises, and the two largest, px-52 and px-66, have the rule and 22 cells.
 
@@ -53,18 +54,18 @@ The same text builds the same log on every build. z3 runs with the seed 0, and t
 Two machines prove the store's claims, and neither asks a model.
 
 - `printed` proves the rule and the 34 printed cells, each by the whole text of its statement, its line of English included. It exits 1 on any other claim: a statement that gives a printed cell another digit, a cell that the print leaves empty, the goal, and a claim with premises.
-- `smt-decides` computes: z3 decides each claim with premises by [the exit of SMT-LIB statements](35-smt-lib.md#the-exit). `examples/make` takes it from the folder that `praxis help --machines` prints, the folder of the build or of the install, so the view trusts the key that `praxis view machine` makes for the hash of its own bytes. It proves each of the 48 claims with premises, so each of the 47 deduced cells and the goal are derived.
+- `smt-decides` computes: z3 decides each claim with premises by [the exit of SMT-LIB statements](35-smt-lib.md#the-exit). The file takes it from the folder that `praxis help --machines` prints, the folder of the build or of the install, so the view trusts the key that `praxis view machine` makes for the hash of its own bytes. It proves each of the 48 claims with premises, so each of the 47 deduced cells and the goal are derived.
 
-The rule writes each cell's digits as nine equations and not as the bounds `(<= 1 (cell R C) 9)`. A minimal unsat core costs one satisfiable check for each premise that it keeps, both when the strategy asks z3 for a step's premises and when `smt-decides` proves the step, and in each of those checks z3 has to find a whole grid that keeps the rule and the other premises. With the bounds, an earlier build of the Sudoku spent 1,437 seconds in its 50 runs of `smt-decides`, 38 of them at the limit of 30 seconds. With the nine equations, z3 answers each question in milliseconds, and `examples/make` built the Sudoku, before the text's last two lines, in 27 seconds, most of it in the 83 runs of `praxis work` that prove its claims. [SMT-LIB statements](35-smt-lib.md#the-sudokus-solve) gives the figures of each step.
+The rule writes each cell's digits as nine equations and not as the bounds `(<= 1 (cell R C) 9)`. A minimal unsat core costs one satisfiable check for each premise that it keeps, both when the strategy asks z3 for a step's premises and when `smt-decides` proves the step, and in each of those checks z3 has to find a whole grid that keeps the rule and the other premises. With the bounds, an earlier build of the Sudoku spent 1,437 seconds in its 50 runs of `smt-decides`, 38 of them at the limit of 30 seconds. With the nine equations, z3 answers each question in milliseconds, and an earlier build of the Sudoku took 27 seconds, most of it in the 83 runs of machines that prove its claims. [SMT-LIB statements](35-smt-lib.md#the-sudokus-solve) gives the figures of each step.
 
-The view file trusts the keys of the two machines, names each, assigns `printed` the 35 claims of its `run` line and `smt-decides` the claims with premises, sets nothing aside, and has the goal px-36. It does not trust the key `writer`, with which the build and the strategy write each claim, so each claim is accepted only on a machine's `sign` or by derivation.
+The store has two named views, `default` and `sources`, and each has the goal px-36 and sets nothing aside. The named view `default` trusts the player's key and the keys of the two machines, names each, and assigns `printed` the 35 claims of its `praxis work` line and `smt-decides` the claims with premises. Each claim that the player's key wrote, the strategy's claims among them, is accepted there on that key's `sign`. The named view `sources` trusts the keys of the two machines and not the player's key, so each claim is accepted there only on a machine's `sign` or by derivation.
 
 | View | Accepted statements |
 |---|---|
-| The view file, at the end of the log | 83: the rule, the 34 printed cells, the 47 deduced cells, and the goal px-36 |
-| The view file, at position 107, half the solve's 214 actions | 47: the rule, the 34 printed cells, and the first 12 deduced cells |
-| The view file, at position 71, after the last `sign` of `printed` | 35: the rule and the printed cells |
-| The key of `smt-decides` not trusted | 35: the rule and the printed cells |
+| The named view `sources`, at the end of the log | 83: the rule, the 34 printed cells, the 47 deduced cells, and the goal px-36 |
+| The named view `sources`, at position 107, half the solve's 214 actions | 47: the rule, the 34 printed cells, and the first 12 deduced cells |
+| The named view `sources`, at position 71, after the last `sign` of `printed` | 35: the rule and the printed cells |
+| The named view `sources`, the key of `smt-decides` not trusted | 35: the rule and the printed cells |
 
 ## The relations that the board reads
 
@@ -93,5 +94,3 @@ The view `deduction` draws it unchanged, since it reads the logic kit's relation
 ## The tests
 
 No test reads the two puzzles. `make demo` builds both for the site.
-
-The test `examples_make_takes_each_program_that_praxis_installs_from_the_folder_that_praxis_help_names` in `machines-tests/tests/examples.rs` lays out a tree as an install is, with `bin/praxis` and the programs of the Makefile's install in `libexec/praxis`, and asserts that `praxis help --machines`, run through a symbolic link to the tree's `praxis`, prints the tree's `libexec/praxis`, the folder from which `examples/make` takes `smt-decides`.

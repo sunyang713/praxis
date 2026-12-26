@@ -101,7 +101,7 @@ A run of `smt-decides` that z3 decides in 0.01 s takes about 0.4 s in all, most 
 
 | Figure | Value | Measured by |
 |---|---|---|
-| The build of the Sudoku alone: 131 claims and 214 actions | 27.2 s | A timed run of `examples/make` beside `examples/sudoku` alone, in that check |
+| The build of the Sudoku alone: 131 claims and 214 actions | 27.2 s | A timed build of `examples/sudoku` alone, in that check |
 | z3 in the strategy, for one cell: from reading the statements to the last check | 11.8 ms to 54.2 ms, in 1 to 9 checks; 1.08 s for the 47 cells | The line `z3 took … ms in … checks` that `sudoku` prints on standard error at each turn |
 | z3 in the strategy, for the goal | 95.3 ms | The same line, at the turn of the goal |
 | A run of `smt-decides` on one step, the run included | 11 ms to 37 ms, and 72 ms for the test's first run | A timed run of the built `smt-decides` on each step's context, in the same check |
