@@ -2,7 +2,7 @@
 
 The Sudoku is an example store in which a strategy solves a printed puzzle by asking z3 for one cell at a time, and a machine that computes proves each step. Its text states the rule, the 34 cells that the puzzle prints, and the goal, and the build deduces the other 47 cells. Its statements are [SMT-LIB](35-smt-lib.md), the machine `smt-decides` proves each step with z3 and asks no model, and the view `deduction` of [the web interface](23-web-interface.md) draws the store as the puzzle's board, each digit a claim, from the named relations of [the logic kit](36-logic-kit.md). The log is in the order of deduction, so the timeline fills the board in one cell at a time, in the order in which the strategy deduced the cells, and opens each cell on the premises that force it. The board shows three things that Praxis does: a strategy writes claims and needs no trust, since a machine proves each of them; a statement is derived from accepted statements, down to the printed cells; and a goal is accepted when the claims that it needs are accepted.
 
-The root `Makefile` does not yet build the store `sudoku`, so the site has neither a published store nor a log of it, and it builds the store `sudoku-2` by that example's own `Makefile`.
+The root `Makefile` does not yet build the store `sudoku`, so the site has neither a published store nor a log of it.
 
 ## The store
 
@@ -86,7 +86,7 @@ The site has the same application, the Sudoku's log, and its view's file, so eac
 
 ## The second puzzle
 
-[`examples/sudoku-2/claims`](../examples/sudoku-2/claims) is a second puzzle under the same rule, with 26 printed cells in a pattern that a half turn of the board maps onto itself. It has one solution, and the two rules that a person applies first, a cell with one digit left and a digit with one place left in a row, column, or box, stop with 46 of its 55 empty cells unfilled. `examples/make` builds it with the same steps as the Sudoku: its own machine `printed`, the goal px-28, the strategy `sudoku`, and `smt-decides`. The store holds 139 claims, which are the rule, the 26 printed cells, the goal, 55 deduced cells, their 55 steps, and the claim that the 81 cells imply the goal, and its log holds 222 actions.
+[`examples/sudoku-2/claims`](../examples/sudoku-2/claims) is a second puzzle under the same rule, with 26 printed cells in a pattern that a half turn of the board maps onto itself. It has one solution, and the two rules that a person applies first, a cell with one digit left and a digit with one place left in a row, column, or box, stop with 46 of its 55 empty cells unfilled. Its file of `praxis` commands takes the same steps as the Sudoku: its own machine `printed`, the goal px-28, the strategy `sudoku`, and `smt-decides`. The store holds 139 claims, which are the rule, the 26 printed cells, the goal, 55 deduced cells, their 55 steps, and the claim that the 81 cells imply the goal, and its log holds 222 actions.
 
 The view `deduction` draws it unchanged, since it reads the logic kit's relations and not the store's name. Row 1, column 1, the first cell that the strategy deduces, has four digits that its row, column, and box leave, 2, 3, 6, and 7, so its step rests on cells beyond them: they have dashed rings, and the 2, the 6, and the 7 are struck with dotted lines.
 

@@ -29,7 +29,7 @@ check: all
 
 SOURCE = https://github.com/sunyang713/praxis/blob/master
 
-stores = $(sort $(patsubst examples/%/Makefile,target/examples/%,$(wildcard examples/*/Makefile)) $(addprefix target/examples/,picnic decision dinner constitution music tracker tracker-2 hypotheses-2 schools-2 schools fleet-2 drone drone-2 fleet))
+stores = $(sort $(addprefix target/examples/,picnic decision dinner constitution music tracker tracker-2 hypotheses-2 schools-2 schools fleet-2 drone drone-2 fleet sudoku-2 spreadsheet-2))
 
 demo: all
 	rm -rf target/site
@@ -44,19 +44,11 @@ target/site/logs/%.txt: target/examples/%
 	mkdir -p target/site/logs
 	target/release/praxis log --store target/examples/$* > $@
 
-target/examples/%: examples/%/claims $(addprefix target/release/,praxis $(programs))
+target/examples/%: examples/%/claims target/libexec/praxis
 	rm -rf $@ $@.part
 	mkdir -p target/examples
 	cp -R examples/$* $@.part
 	cd $@.part && PATH="$(CURDIR)/target/release:$$PATH" sh claims
-	target/release/praxis verify --store $@.part
-	mv $@.part $@
-
-target/examples/%: examples/%/Makefile $(addprefix target/release/,praxis $(programs))
-	rm -rf $@ $@.part
-	mkdir -p target/examples
-	cp -R examples/$* $@.part
-	$(MAKE) -C $@.part PRAXIS=$(CURDIR)/target/release/praxis
 	target/release/praxis verify --store $@.part
 	mv $@.part $@
 

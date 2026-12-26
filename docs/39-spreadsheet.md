@@ -2,7 +2,7 @@
 
 The spreadsheet is an example store in which a small financial model, a bakery's budget for a year, is a set of claims. Each figure that a person or a source gives is a statement that a machine proves and the machine's key signs. Each formula is a statement, and each cell that a formula computes is a statement that a claim with premises concludes from the formula and the cells that the formula reads, so a computed cell is accepted only while its inputs are. Each check of the model, that the cash never goes below zero, that the tax rate is one rate in every month, and that the year balances, is a statement too, and z3 either proves it from the cells or names the cells that cannot hold with it. A strategy, `recalculate`, computes the cells month by month, so the log's order is the order of recalculation, and the machine `smt-decides` proves each step with z3 and asks no model. The view `river` of [the web interface](23-web-interface.md#the-river) draws the budget as cash that flows through its months, from the named relations of [the logic kit](36-logic-kit.md). The store holds a figure on which two people disagree, a figure corrected later in the log, and a check that fails on one of the two figures.
 
-The root `Makefile` does not yet build the store `spreadsheet`, so the site has neither a published store nor a log of it, and it builds the store `spreadsheet-2` by that example's own `Makefile`.
+The root `Makefile` does not yet build the store `spreadsheet`, so the site has neither a published store nor a log of it.
 
 ## The store
 
@@ -81,7 +81,7 @@ The site has the same application, the store's log, and its view file, so the ri
 
 ## The second budget
 
-[`examples/spreadsheet-2/claims`](../examples/spreadsheet-2/claims) is a household's budget for six months in the same vocabulary, with no rate, no contested figure, and no correction: a salary of 3,200 a month and 3,400 in June, a rent of 1,350, groceries at 15 percent of the salary by a formula, the cash by a formula, the totals by a formula, the household's floor under its cash, and the goal that the six months balance. `examples/make` builds it with the same strategy. The store holds 50 claims, which are the 18 statements of its text, 15 computed cells and their 15 steps, and the claims that the cells imply the floor and the balance, and its log holds 84 actions. The cash grows from 1,200 at the start of January to 9,590 at the end of June. The river draws it unchanged, since it reads the logic kit's relations and not the store's name, with six months and no rates.
+[`examples/spreadsheet-2/claims`](../examples/spreadsheet-2/claims) is a household's budget for six months in the same vocabulary, with no rate, no contested figure, and no correction: a salary of 3,200 a month and 3,400 in June, a rent of 1,350, groceries at 15 percent of the salary by a formula, the cash by a formula, the totals by a formula, the household's floor under its cash, and the goal that the six months balance. Its file of `praxis` commands runs the same strategy. The store holds 50 claims, which are the 18 statements of its text, 15 computed cells and their 15 steps, and the claims that the cells imply the floor and the balance, and its log holds 84 actions. The cash grows from 1,200 at the start of January to 9,590 at the end of June. The river draws it unchanged, since it reads the logic kit's relations and not the store's name, with six months and no rates.
 
 ## The tests
 
