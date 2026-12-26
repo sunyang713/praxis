@@ -85,10 +85,10 @@ The items, in the order of the log, and the hypotheses that z3 finds each contra
 Eleven items refute nothing. Three of them agree with a hypothesis, the pump's 6,900 hours, its sheared drive shaft, and the birds near the airport, and decide nothing, which is the method's point: an item that fits a hypothesis gives it no standing. Three items show how the store treats sources that err or disagree:
 
 - **A contested item.** The witness saw a flame, and the tower's camera's machine, run on the same statement, does not prove it, so the item is contested. It still cuts hypothesis 2, which three other items cut as well, so not trusting the witness changes nothing that stands.
-- **A revised item.** The quick-access recorder read the fuel flow at the loss as 880 kg/h, which refutes hypotheses 3 and 4. The flight data recorder, read later with its maker's scales, gives 190 kg/h, and the strategy writes the NOT that the two readings cannot both be true. The view's file sets the first reading aside, the correction of [SPEC](../SPEC.md#setting-a-claim-aside): a new claim and the setting aside of the old one.
+- **A revised item.** The quick-access recorder read the fuel flow at the loss as 880 kg/h, which refutes hypotheses 3 and 4. The flight data recorder, read later with its maker's scales, gives 190 kg/h, and the strategy writes the NOT that the two readings cannot both be true. Both named views set the first reading aside, the correction of [SPEC](../SPEC.md#setting-a-claim-aside): a new claim and the setting aside of the old one.
 - **One source alone.** The engine maker's three items are the only accepted evidence against hypothesis 4. The conclusion therefore rests on trusting the engine maker, the one source with an interest in the answer, and the view says so when the conclusion is in focus.
 
-The root `Makefile` does not yet build the store `hypotheses`, so the site has neither a published store nor a log of it.
+The example is one file of `praxis` commands, as the second investigation's is. Its first lines make the key `investigator`, the key of the accident's investigator, and trust it in the named view `default`, and the investigator writes every claim with that key. The file trusts each source's key in both named views, and assigns the source its items, where the source's first item arrives. <a href="../../logs/hypotheses.txt">The log of the built store</a> is the text that `praxis log` prints for it; `make demo` writes that text into the site, and no file of the tree contains it.
 
 ## The vocabulary
 
@@ -128,21 +128,23 @@ z3 finds no case in which the item, the fact, and the rule hold and hypothesis 4
 
 `refute` is a program of this repository, `src/bin/refute.rs`, which `make install` puts in `libexec/praxis/` beside `sudoku`. Like `sudoku`, it links z3, asks no model, and needs no trust, since a machine proves each claim that it writes. A run of `refute` takes turns until a turn writes nothing: after each turn it runs the loop of work on the claims that the turn wrote, by the function that `praxis work` runs, and reads the view again. Each turn has these steps:
 
-1. It reads the store in the view's file through the core and reads the hypotheses, the denials, the facts, the items, and the rules by the relations above.
+1. It reads the store in the named view that `--view` names through the core and reads the hypotheses, the denials, the facts, the items, and the rules by the relations above.
 2. For each hypothesis that no claim concludes, where every other hypothesis has a denial, it asks z3 whether the other denials and the rules imply it, and writes the claim of z3's minimal core: an elimination. Where no NOT holds the denials, it asks z3 whether they and the rules can all be true, and writes the NOT of the core.
 3. For each item in the log, accepted or not, and each hypothesis with a denial, unless a claim already concludes the denial with the item as a premise, it asks z3 whether the item, the facts of the hypothesis, and the rules imply the denial. Where z3 answers unsat, it writes the claim of z3's minimal core, which holds the item, a fact, and the rule of entailment.
 4. For each two items about one quantity, the same member of `observed-1`, unless a NOT holds both, it asks z3 whether both can be true, and writes the NOT where they cannot.
 5. Where z3 answers sat it writes nothing, and where z3 answers unknown, or where a hypothesis's own facts refute it with no item, it stops with an error.
 
-The text writes no claim with premises: after each item and its source's `sign`, the line `strategy refute smt-decides` runs the strategy, has `smt-decides` prove each claim that it prints, and runs it again until it prints nothing. The cut that an item makes therefore enters the log right after the item, and the timeline plays the investigation in the order in which it learned. The store holds 83 claims, of which the strategy wrote 24, and 157 actions.
+The file writes no claim with premises: after each item and its source's `sign`, the line `"$installed/refute" --key investigator --view sources` runs the strategy, which reads the store through the named view `sources`, and so reads what the sources and z3 proved and not what the investigator's key signed, and has `smt-decides` prove each claim that it writes, until a turn writes nothing. The cut that an item makes therefore enters the log right after the item, and the timeline plays the investigation in the order in which it learned. The store holds 83 claims, of which the strategy wrote 24, and 157 actions.
 
 ## What the view's file accepts
 
+The store has two named views, `default` and `sources`, and each sets the first reading of the fuel flow aside. The named view `default` trusts the investigator's key and the keys of the twelve machines, so each claim that the investigator's key wrote is accepted there on that key's `sign`, unless the view sets it aside. The named view `sources` trusts the keys of the twelve machines and not the investigator's key, and the table states what it accepts.
+
 | View | Stand | Refuted |
 |---|---|---|
-| The view's file, at the last action before the first item | All five | None |
-| The view's file, before the engine maker's first `sign` | 3 and 4 | 1, 2, and 5 |
-| The view's file, at the end | 3, which the elimination concludes | 1, 2, 4, and 5 |
+| The named view `sources`, at the last action before the first item | All five | None |
+| The named view `sources`, before the engine maker's first `sign` | 3 and 4 | 1, 2, and 5 |
+| The named view `sources`, at the end | 3, which the elimination concludes | 1, 2, 4, and 5 |
 | The engine maker not trusted, at the end | 3 and 4 | 1, 2, and 5 |
 | The witness not trusted, at the end | 3, concluded, and no item is contested | 1, 2, 4, and 5 |
 | The 880 kg/h restored, at the end | None: the denials and the rule of one cause are in a contradiction, and so are the two readings | All five |
@@ -185,7 +187,7 @@ A body moves to its circle over `--enter`, eased out, and a cut that becomes liv
 
 ## The tests
 
-`make check` builds the second investigation's store from nothing by running its file `claims`, runs `praxis verify` on it, and runs `praxis log` on it. No test reads the claims of either investigation. `make demo` builds the second investigation's store and writes its log for the site.
+`make check` builds each investigation's store from nothing by running its file `claims`, runs `praxis verify` on it, and runs `praxis log` on it. No test reads the claims of either investigation. `make demo` builds both stores and writes their logs for the site.
 
 No test draws the view in a browser. A person reads the layout, the size of the dial in a window 1,000 pixels wide with the pane open, the motion, the order in which the keyboard reaches the buttons, forced colours, and the greyscale rendering.
 
