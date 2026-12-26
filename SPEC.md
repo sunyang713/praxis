@@ -396,7 +396,7 @@ A *loop* compares what an agent wants with what the store contains and writes th
 | The loop of claiming | The claims that a strategy calls for | A `sign` of exit 0 on each new claim |
 | The loop of work | A run of each assigned machine on each claim that the goals need and that the machine's query selects | A `sign` of each run's exit |
 
-The two loops are independent. Each runs outside the core, an agent starts each, and neither calls the other. They interact only through the store: the loop of work proves what the loop of claiming wrote, and the loop of claiming reads what is accepted.
+The two loops are independent. Each runs outside the core, and an agent starts each. The loop of work calls no strategy. A strategy is an agent's program, and a strategy that searches starts the loop of work on the claims it wrote and then reads the view again. They interact only through the store: the loop of work proves what the loop of claiming wrote, and the loop of claiming reads what is accepted.
 
 ### The loop of claiming
 
