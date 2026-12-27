@@ -107,6 +107,115 @@ fn the_logic_kit_relates_each_smt_lib_statement_by_the_rules_of_its_page() {
 }
 
 #[test]
+fn the_score_draws_a_week_of_garments_at_each_focus_and_position() {
+    let made = scratch("praxis-wui-score", &std::env::var_os("PATH").unwrap());
+    [
+        vec!["init"],
+        vec!["key", "me"],
+        vec![
+            "claim",
+            "--key",
+            "me",
+            "--",
+            "; Day 1 of the week is Monday 15 March 2027.\n(declare-fun date (Int) Int)\n\
+             (assert (= (date 1) 20270315))",
+        ],
+        vec![
+            "claim",
+            "--key",
+            "me",
+            "--",
+            "; At 8:00 on Monday 15 March 2027 the temperature is 7 degrees Celsius.\n\
+             (declare-fun temp (Int Int) Int)\n(assert (= (temp 1 8) 7))",
+        ],
+        vec![
+            "claim",
+            "--key",
+            "me",
+            "--",
+            "; On Monday 15 March 2027, 2 mm of rain falls.\n(declare-fun rain (Int) Int)\n\
+             (assert (= (rain 1) 2))",
+        ],
+        vec![
+            "claim",
+            "--key",
+            "me",
+            "--",
+            "; The navy jumper is worn on the torso.\n(declare-sort Garment 0)\n\
+             (declare-sort Layer 0)\n(declare-const navy-jumper Garment)\n\
+             (declare-const torso Layer)\n(declare-fun layer (Garment) Layer)\n\
+             (assert (= (layer navy-jumper) torso))",
+        ],
+        vec![
+            "claim",
+            "--key",
+            "me",
+            "--",
+            "; The navy jumper has warmth 4.\n(declare-sort Garment 0)\n\
+             (declare-const navy-jumper Garment)\n(declare-fun warmth (Garment) Int)\n\
+             (assert (= (warmth navy-jumper) 4))",
+        ],
+        vec![
+            "claim",
+            "--key",
+            "me",
+            "--",
+            "; The wearer does the laundry on the evening of day 1.\n\
+             (declare-const laundry Int)\n(assert (= laundry 1))",
+        ],
+        vec![
+            "claim",
+            "--key",
+            "me",
+            "--",
+            "; On Monday the wearer wants to wear the navy jumper.\n(declare-sort Garment 0)\n\
+             (declare-const navy-jumper Garment)\n(declare-fun wants (Int) Garment)\n\
+             (assert (= (wants 1) navy-jumper))",
+        ],
+        vec![
+            "claim",
+            "--key",
+            "me",
+            "--",
+            "; On Monday 15 March 2027 the wearer wears the navy jumper on the torso.\n\
+             (declare-sort Garment 0)\n(declare-const navy-jumper Garment)\n\
+             (declare-fun top (Int) Garment)\n(assert (= (top 1) navy-jumper))",
+        ],
+        vec![
+            "claim",
+            "--key",
+            "me",
+            "--",
+            "; Wishes worn: what the wearer wants to wear on day 1 is its top.\n\
+             (declare-sort Garment 0)\n(declare-fun top (Int) Garment)\n\
+             (declare-fun wants (Int) Garment)\n(assert (= (top 1) (wants 1)))",
+        ],
+        vec![
+            "claim",
+            "--key",
+            "me",
+            "--premise",
+            "px-7",
+            "--premise",
+            "px-9",
+            "--conclusion",
+            "px-8",
+        ],
+        vec!["claim", "--key", "me", "--premise", "px-2", "--premise", "px-7"],
+        vec!["wui", "--scene", "view=score"],
+        vec!["wui", "--scene", "view=score&focus=px-8"],
+        vec!["wui", "--scene", "view=score&focus=px-10"],
+        vec!["wui", "--scene", "view=score&focus=px-11"],
+        vec!["wui", "--scene", "view=score&focus=px-9&at=4&order=log"],
+    ]
+    .iter()
+    .for_each(|line| {
+        let did = ran(&made, "praxis", line);
+        assert!(did.status.success(), "praxis {line:?}: {did:?}");
+    });
+}
+
+#[test]
 fn an_action_appended_to_a_served_store_reaches_the_stream() {
     let made = scratch("praxis-wui-live", &std::env::var_os("PATH").unwrap());
     assert!(ran(&made, "praxis", &["init"]).status.success());

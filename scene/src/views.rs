@@ -4,6 +4,7 @@ pub mod deduction;
 pub mod dispatch;
 pub mod elimination;
 pub mod river;
+mod score;
 pub mod terrain;
 
 use crate::draw::Item;
@@ -44,7 +45,7 @@ pub struct Surface {
     pub draw: fn(&Context<'_>) -> Result<Item, String>,
 }
 
-pub static LIST: [Surface; 7] = [
+pub static LIST: [Surface; 8] = [
     deduction::VIEW,
     approach::VIEW,
     dispatch::VIEW,
@@ -52,4 +53,34 @@ pub static LIST: [Surface; 7] = [
     elimination::VIEW,
     terrain::VIEW,
     airframe::VIEW,
+    Surface {
+        name: "score",
+        sheet: include_str!("views/score.css"),
+        applies: |relations| {
+            if ["date-1", "temp-1", "layer-1", "warmth-1"]
+                .iter()
+                .all(|name| match relations.get(*name) {
+                    Some(pairs) => !pairs.is_empty(),
+                    None => false,
+                })
+            {
+                Applies::Yes
+            } else {
+                Applies::No
+            }
+        },
+        draw: |context| {
+            Ok(Item::from(score::Score {
+                state: context.state,
+                read: context.read,
+                end: context.end,
+                whole: context.whole,
+                to: context.to,
+                id: context.id,
+                label: context.label,
+                reading: context.reading,
+                named: context.named,
+            }))
+        },
+    },
 ];
