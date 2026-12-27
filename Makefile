@@ -26,7 +26,7 @@ check: all
 
 SOURCE = https://github.com/sunyang713/praxis/blob/master
 
-stores = $(sort $(addprefix target/examples/,picnic decision dinner constitution music tracker tracker-2 hypotheses-2 schools-2 schools fleet-2 drone drone-2 fleet sudoku-2 spreadsheet-2 sudoku spreadsheet hypotheses wardrobe wardrobe-2))
+stores = $(sort $(addprefix target/examples/,constitution tracker tracker-2 hypotheses-2 schools-2 schools fleet-2 drone drone-2 fleet sudoku-2 spreadsheet-2 sudoku spreadsheet hypotheses wardrobe wardrobe-2))
 
 demo: all pages $(stores) $(patsubst target/examples/%,target/site/logs/%.txt,$(stores))
 	target/release/praxis wui --site target/site/stores $(foreach store,$(stores),--store $(store))

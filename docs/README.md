@@ -59,17 +59,13 @@ A strategy is a program that decides which claims to write. The claims that it w
 
 Each demo is a read-only example store. The web interface opens a store on a view of its own where one applies to it, as the Sudoku opens on its deduction and the schools on their terrain, and every store has the hood under it: the graph of its claims in SPEC's words.
 
-- 27 [The picnic](27-picnic.md): a plan that depends on the weather, and a correction of the forecast; <a href="../stores/?store=picnic">the published store</a>.
-
 - 28 [The Sudoku](28-sudoku.md): two puzzles that a strategy solves by asking z3 for one forced cell at a time, each step proved by a machine that computes, drawn as the board filling in with each cell opened on the cells that force it; <a href="../stores/?store=sudoku">the published puzzle</a> and <a href="../stores/?store=sudoku-2">the second</a>.
 
-- 30 [The four first stores](30-four-stores.md): <a href="../stores/?store=dinner">the dinner</a>, <a href="../stores/?store=tracker">the tracker</a> with <a href="../stores/?store=tracker-2">its second project</a>, <a href="../stores/?store=fleet">the fleet</a>, and <a href="../stores/?store=decision">the decision</a>; the tracker opens on the approach, a view of where the work stands and what to do next, the fleet on its map, and the others on the hood.
+- 30 [The tracker](30-tracker.md): a team's project of three goals over time, with two people's judgements, four machines, and a correction, drawn on the approach, a view of where the work stands and what to do next; <a href="../stores/?store=tracker">the published store</a> and <a href="../stores/?store=tracker-2">its second project</a>.
 
 - 31 [The Constitution](31-constitution.md): parts of the United States Constitution and the amendments that superseded them; <a href="../stores/?store=constitution">the published store</a>.
 
 - 32 [The schools](32-schools.md): the debate over free will as 47 statements in SMT-LIB, 23 arguments that z3 proved valid, and five schools, each a key that signs its premises, drawn as a terrain on which trusting a school lights its ground and two schools meet at fault lines; a second text maps the debate over personal identity; <a href="../stores/?store=schools">the published store</a> and <a href="../stores/?store=schools-2">the second text</a>.
-
-- 33 [Music history](33-music.md): who learned from whom, from Bach to Schoenberg; <a href="../stores/?store=music">the published store</a>.
 
 - 34 [The drone](34-drone.md): a configurator of a small camera drone, its parts' figures, two designers' choices, and what follows from each, proved by z3 and drawn to scale from the parts chosen, with a contradiction where it sits on the airframe; <a href="../stores/?store=drone">the published drone</a> and <a href="../stores/?store=drone-2">the second drone</a>, a mapping hexacopter.
 

@@ -1,7 +1,0 @@
-#!/usr/bin/env sh
-echo "A reader of the statements, who proves what follows from them." >&2
-read -r kind _
-case "$kind" in
-  statement) exit 1 ;;
-esac
-awk '/mushroom|oven|Eight people sit/ { found = 1 } END { exit found }'
