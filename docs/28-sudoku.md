@@ -87,10 +87,25 @@ The site has the same application, the Sudoku's log, and its view's file, so eac
 
 ## The second puzzle
 
-[`examples/sudoku-2/claims`](../examples/sudoku-2/claims) is a second puzzle under the same rule, with 26 printed cells in a pattern that a half turn of the board maps onto itself. It has one solution, and the two rules that a person applies first, a cell with one digit left and a digit with one place left in a row, column, or box, stop with 46 of its 55 empty cells unfilled. Its file of `praxis` commands takes the same steps as the Sudoku: its own machine `printed`, the goal px-28, the strategy `sudoku`, and `smt-decides`. The store holds 139 claims, which are the rule, the 26 printed cells, the goal, 55 deduced cells, their 55 steps, and the claim that the 81 cells imply the goal, and its log holds 222 actions.
+[`examples/sudoku-2/claims`](../examples/sudoku-2/claims) is a second puzzle under the same rule, with 26 printed cells in a pattern that a half turn of the board maps onto itself. It has one solution, and the two rules that a person applies first, a cell with one digit left and a digit with one place left in a row, column, or box, find 9 of its 55 empty cells and then stop with 46 unfilled. Its file of `praxis` commands rebuilds the store from text and asks no model. The file writes 135 statements with the key `player`:
 
-The view `deduction` draws it unchanged, since it reads the logic kit's relations and not the store's name. Row 1, column 1, the first cell that the strategy deduces, has four digits that its row, column, and box leave, 2, 3, 6, and 7, so its step rests on cells beyond them: they have dashed rings, and the 2, the 6, and the 7 are struck with dotted lines.
+- px-1 to px-81 each state that one cell holds a digit from 1 to 9.
+- px-82 to px-108 each state that the nine cells of one row, one column, or one box hold nine different digits, so the rule is 108 statements.
+- px-109 to px-134 are the 26 printed cells.
+- px-135 is the goal, one statement with the assertion of the whole rule and an equation for each printed cell.
+
+The puzzle's own machine `printed` proves px-1 to px-134, each by the whole text of its statement. The file then runs the strategy `sudoku` through the named view `sources`, which trusts the keys of the two machines and not the player's key, and `smt-decides` proves each step that the strategy writes.
+
+The strategy writes the reasoning of each cell as claims, one statement and its step at each turn:
+
+- An exclusion is a statement that a cell does not hold a digit. Its step has two premises: the statement of a row, a column, or a box, and a cell of that unit that holds the digit.
+- A cell with one digit left follows from the statement of its nine digits and its eight exclusions.
+- A digit with one place left in a unit gives the cell at that place. The cell follows from the statement of the unit, the cells of the unit that hold a digit, the statement of the nine digits of each empty cell of the unit, and the exclusion of the digit from each other empty cell of the unit.
+- When neither rule finds a cell, the strategy gives z3 the accepted statements other than the goal, asks about the empty cells row by row and the digits 1 to 9 in each, and takes the first cell and digit that z3 proves. The premises of that cell's step are z3's minimal unsat core. The two rules then run again on the grid with that cell.
+- When no cell is empty, a last step concludes the goal px-135 from the 81 cells.
+
+The view `deduction` draws the second puzzle unchanged, since it reads the logic kit's relations and not the store's name, and the strategy's statements add no relation name.
 
 ## The tests
 
-No test reads the two puzzles. `make demo` builds both for the site.
+`make demo` builds the two example stores for the site, and the check builds neither. A test of `machines-tests/tests/strategy.rs` writes the second puzzle's 108 statements of the rule and its 26 printed cells to a store and runs the built `sudoku` on that store twice. The first run reads a named view whose goals include the 27 statements of the units. The strategy gives z3 no goal, so z3 proves no cell there, and the two rules run alone: the run exits 1 with 35 cells stated, the 26 printed and the 9 that the rules find. The second run reads the first view, in which z3 has the units, and exits 0 with 81 cells stated.
