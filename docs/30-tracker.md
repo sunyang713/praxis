@@ -6,7 +6,7 @@ Both projects, with their people and their dates, are invented for the examples.
 
 ## The stores
 
-The log of each built store is the text that `praxis log` prints for it; `make demo` writes that text into the site, and no file of the tree contains it.
+The log of each built store is the text that `praxis log` prints for it; `make site` writes that text into the site, and no file of the tree contains it.
 
 - [tracker](../examples/tracker/claims): a team's project of three goals over time, with two people's judgements, four machines, a correction, and a NOT of four facts; <a href="../../logs/tracker.txt">the log of the built store</a>.
 - [tracker-2](../examples/tracker-2/claims): a second project in the same vocabulary, with a claim that two benchmarks are each assigned; <a href="../../logs/tracker-2.txt">the log of the built store</a>.
@@ -51,4 +51,4 @@ The tracker and its second project open on [the approach](23-web-interface.md#th
 
 ## The tests
 
-`make demo` builds each of the two stores from nothing by running its file `claims`, runs `praxis verify` on it, and writes its log for the site. The check builds neither store, and no test reads a store's claims or its named views.
+`make site` builds each of the two stores from nothing by running its file `claims`, runs `praxis verify` on it, and writes its log for the site. The check builds neither store, and no test reads a store's claims or its named views.

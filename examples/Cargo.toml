@@ -1,0 +1,27 @@
+[package]
+name = "praxis-examples"
+edition = "2024"
+license = "AGPL-3.0-only"
+publish = false
+
+[[bin]]
+name = "sudoku"
+test = false
+
+[[bin]]
+name = "recalculate"
+test = false
+
+[[bin]]
+name = "refute"
+test = false
+
+[[bin]]
+name = "wardrobe"
+test = false
+
+[dependencies]
+praxis = { path = ".." }
+praxis-core = { path = "../core" }
+praxis-kit = { path = "../kit" }
+praxis-z3 = { path = "../z3" }

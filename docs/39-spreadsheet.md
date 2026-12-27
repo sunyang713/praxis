@@ -2,7 +2,7 @@
 
 The spreadsheet is an example store in which a small financial model, a bakery's budget for a year, is a set of claims. Each figure that a person or a source gives is a statement that a machine proves and the machine's key signs. Each formula is a statement, and each cell that a formula computes is a statement that a claim with premises concludes from the formula and the cells that the formula reads, so a computed cell is accepted only while its inputs are. Each check of the model, that the cash never goes below zero, that the tax rate is one rate in every month, and that the year balances, is a statement too, and z3 either proves it from the cells or names the cells that cannot hold with it. A strategy, `recalculate`, computes the cells month by month, so the log's order is the order of recalculation, and the machine `smt-decides` proves each step with z3 and asks no model. The view `river` of [the web interface](23-web-interface.md#the-river) draws the budget as cash that flows through its months, from the named relations of [the logic kit](36-logic-kit.md). The store holds a figure on which two people disagree, a figure corrected later in the log, and a check that fails on one of the two figures.
 
-<a href="../../logs/spreadsheet.txt">The log of the built store</a> is the text that `praxis log` prints for it; `make demo` writes that text into the site, and no file of the tree contains it.
+<a href="../../logs/spreadsheet.txt">The log of the built store</a> is the text that `praxis log` prints for it; `make site` writes that text into the site, and no file of the tree contains it.
 
 Both budgets and every figure in them are invented for the examples.
 
@@ -48,7 +48,7 @@ The holiday rota proves px-39, December's wages of 5,400, and the view sets px-3
 
 ## The strategy
 
-`recalculate` is a program of this repository, `src/bin/recalculate.rs`, which `make install` puts in `libexec/praxis/` beside the machines. It is a strategy in the sense of [SPEC's loop of claiming](../SPEC.md#the-loop-of-claiming): it writes claims, and a machine proves each of them, so an error in the strategy can leave a claim unwritten and cannot make a claim accepted, and the named view through which the strategy reads does not trust the key that the strategy writes with. It links z3 through the crate `praxis-z3`, asks no model, and reads no network. A run of `recalculate` takes turns until a turn writes nothing: after each turn it runs the loop of work on the claims that the turn wrote, by the function that `praxis work` runs, and reads the view again. Each turn has these steps:
+`recalculate` is a program of this repository, `examples/src/bin/recalculate.rs`, which `make site` alone builds, into `target/release/` beside the built machines; an install contains none of the examples' strategies. It is a strategy in the sense of [SPEC's loop of claiming](../SPEC.md#the-loop-of-claiming): it writes claims, and a machine proves each of them, so an error in the strategy can leave a claim unwritten and cannot make a claim accepted, and the named view through which the strategy reads does not trust the key that the strategy writes with. It links z3 through the crate `praxis-z3`, asks no model, and reads no network. A run of `recalculate` takes turns until a turn writes nothing: after each turn it runs the loop of work on the claims that the turn wrote, by the function that `praxis work` runs, and reads the view again. Each turn has these steps:
 
 1. It reads the store in the named view `default`, since its line of the file names no other view, through the core's functions, parses each statement as SMT-LIB, and sorts the statements by their shape. A cell term is a declared function applied to as many symbols or numbers as the function takes. A statement that asserts that a cell term equals a number is a cell. A statement that asserts a conjunction of equations, each with a cell term on its left and an expression on its right, is a formula, which defines each of those cells from the cells that the expression reads. Any other statement that reads cells is a check. Only the line of English that the strategy writes for a computed cell names the budget's functions.
 2. It gives each cell a basis: a cell on which a trusted key signed exit 0 is its own basis, and a computed cell has the bases of the premises of the earliest accepted claim that concludes it.
@@ -88,4 +88,4 @@ The site has the same application, the store's log, and its view file, so the ri
 
 ## The tests
 
-No test reads the two budgets. `make demo` builds both for the site.
+No test reads the two budgets. `make site` builds both for the site.

@@ -1,6 +1,6 @@
 # The drone
 
-The drone is an example store of a configurator: the parts of a small camera drone with their figures, the rules that join the figures, the parts that two designers chose, and what follows from each choice, with each step proved by z3 through `smt-decides`. [`examples/drone/claims`](../examples/drone/claims) is the whole example: one file of `praxis` commands that calls no model. A reader with `praxis` installed runs the file line by line in a copy of the folder `examples/drone`, which contains the example's five machines, and one rule of the root `Makefile` runs the file and then runs `praxis verify` on the store. <a href="../../logs/drone.txt">The log of the built store</a> is the text that `praxis log` prints for it; `make demo` writes that text into the site, and no file of the tree contains it. [The web interface](23-web-interface.md) opens it on [the airframe](23-web-interface.md#the-airframe), which draws the drone from above to scale from the parts chosen.
+The drone is an example store of a configurator: the parts of a small camera drone with their figures, the rules that join the figures, the parts that two designers chose, and what follows from each choice, with each step proved by z3 through `smt-decides`. [`examples/drone/claims`](../examples/drone/claims) is the whole example: one file of `praxis` commands that calls no model. A reader with `praxis` installed runs the file line by line in a copy of the folder `examples/drone`, which contains the example's five machines, and one rule of the root `Makefile` runs the file and then runs `praxis verify` on the store. <a href="../../logs/drone.txt">The log of the built store</a> is the text that `praxis log` prints for it; `make site` writes that text into the site, and no file of the tree contains it. [The web interface](23-web-interface.md) opens it on [the airframe](23-web-interface.md#the-airframe), which draws the drone from above to scale from the parts chosen.
 
 The parts, their figures, and the briefs of both drones are invented for the examples.
 
@@ -42,4 +42,4 @@ The second drone's five machines read a claim as the first drone's do: its datas
 
 ## The tests
 
-`make demo` builds each of the two stores from nothing by running its file `claims`, runs `praxis verify` on it, and writes its log for the site. The check builds neither store, and no test reads a store's claims or its named views.
+`make site` builds each of the two stores from nothing by running its file `claims`, runs `praxis verify` on it, and writes its log for the site. The check builds neither store, and no test reads a store's claims or its named views.

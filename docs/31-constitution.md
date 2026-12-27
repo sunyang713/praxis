@@ -4,7 +4,7 @@ The Constitution is an example store in which a law changes over time: parts of 
 
 ## The store
 
-[`examples/constitution/claims`](../examples/constitution/claims) is the whole example: one file of `praxis` commands, one command to a line. A reader with `praxis` installed runs the file line by line in a copy of the folder `examples/constitution`, which contains the two machines, and one rule of the root `Makefile` runs the file and then runs `praxis verify` on the store. <a href="../../logs/constitution.txt">The log of the built store</a> is the text that `praxis log` prints for it; `make demo` writes that text into the site, and no file of the tree contains it. Each statement has the form "Amendment XVII (1913): the people of each state elect the state's two senators.": the part's name, the year of its ratification, and a summary of the part in this store's words, which is no quotation of the Constitution. The log's order is the order of ratification, and within 1788 the order of the document: each part is written and proved, and the NOT of an amendment and the part that it supersedes follows the amendment.
+[`examples/constitution/claims`](../examples/constitution/claims) is the whole example: one file of `praxis` commands, one command to a line. A reader with `praxis` installed runs the file line by line in a copy of the folder `examples/constitution`, which contains the two machines, and one rule of the root `Makefile` runs the file and then runs `praxis verify` on the store. <a href="../../logs/constitution.txt">The log of the built store</a> is the text that `praxis log` prints for it; `make site` writes that text into the site, and no file of the tree contains it. Each statement has the form "Amendment XVII (1913): the people of each state elect the state's two senators.": the part's name, the year of its ratification, and a summary of the part in this store's words, which is no quotation of the Constitution. The log's order is the order of ratification, and within 1788 the order of the document: each part is written and proved, and the NOT of an amendment and the part that it supersedes follows the amendment.
 
 | Year | Statements | NOT |
 |---|---|---|
@@ -36,4 +36,4 @@ Earlier builds drew the Constitution as its text with a slider over the years, f
 
 ## The tests
 
-`make demo` builds the store from nothing by running its file `claims`, runs `praxis verify` on it, and writes its log for the site. The check does not build the store, and no test reads the store's claims or its two named views.
+`make site` builds the store from nothing by running its file `claims`, runs `praxis verify` on it, and writes its log for the site. The check does not build the store, and no test reads the store's claims or its two named views.

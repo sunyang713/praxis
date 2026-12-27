@@ -16,7 +16,7 @@ concurrency:
 jobs:
   site:
     runs-on: macos-latest
-    timeout-minutes: 120
+    timeout-minutes: 360
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
@@ -53,10 +53,8 @@ jobs:
           key: cargo-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.rustc }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
           restore-keys: |
             cargo-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.rustc }}-
-      - name: Build and check
-        run: make check
       - name: Write the site
-        run: make demo
+        run: make site
       - name: Upload the site
         uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b
         with:

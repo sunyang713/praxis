@@ -2,7 +2,7 @@
 
 The wardrobe is an example store that decides what the wearer wears on each day of one week, from the week's forecasts, the wearer's twelve garments, the wearer's calendar, and the wearer's rules. Each reading of a forecast, each fact of a garment, each entry of the calendar, and each rule is a statement that a machine proves and the machine's key signs. Each piece of a day's outfit, such as "On Wednesday 17 March 2027 the wearer wears the green jumper on the torso", is a statement that a claim with premises concludes from the readings, facts, entries, rules, and pieces of other days that z3 needs, so a piece is accepted only while all of those are. A strategy, `wardrobe`, writes the week's pieces one at a time, each the piece that z3 finds forced, so the log's order is the order of deciding, and the machine `smt-decides` proves each step with z3 and asks no model. The days are coupled: a top or what is worn on the legs is worn on no two days before the evening of the laundry, and the shoes of one day rest the next, so a piece of Monday can force a piece of Thursday. Two forecasters disagree about Wednesday, so trust decides which week the wearer dresses for; the airport station revises Sunday later in the log, so Sunday's earlier outfit stops being accepted; and the wish for the green jumper on St Patrick's Day cannot hold under the harbour office's sunny Wednesday, which is a contradiction. [The web interface](23-web-interface.md) opens the store on [the score](23-web-interface.md#the-score), a view of the week with one line for each garment.
 
-The logs of the built stores, <a href="../../logs/wardrobe.txt">of the first wardrobe</a> and <a href="../../logs/wardrobe-2.txt">of the second</a>, are the text that `praxis log` prints for each; `make demo` writes that text into the site, and no file of the tree contains it.
+The logs of the built stores, <a href="../../logs/wardrobe.txt">of the first wardrobe</a> and <a href="../../logs/wardrobe-2.txt">of the second</a>, are the text that `praxis log` prints for each; `make site` writes that text into the site, and no file of the tree contains it.
 
 Both weeks, with their forecasts, garments, calendars, and rules, are invented for the examples.
 
@@ -52,7 +52,7 @@ The airport station's update makes Sunday colder: 8 degrees at 8:00 in place of 
 
 ## The strategy
 
-`wardrobe` is a program of this repository, `src/bin/wardrobe.rs`, which `make install` puts in `libexec/praxis/` beside the machines. It is a strategy in the sense of [SPEC's loop of claiming](../SPEC.md#the-loop-of-claiming): it writes claims, and a machine proves each of them, so an error in the strategy can leave a claim unwritten and cannot make a claim accepted, and the named view through which the strategy reads does not trust the key that the strategy writes with. It links z3 through the crate `praxis-z3`, asks no model, and reads no network. A run of `wardrobe` takes turns until a turn writes nothing: after each turn it runs the loop of work on the claim that the turn wrote, by the function that `praxis work` runs, and reads the view again. Each turn has these steps:
+`wardrobe` is a program of this repository, `examples/src/bin/wardrobe.rs`, which `make site` alone builds, into `target/release/` beside the built machines; an install contains none of the examples' strategies. It is a strategy in the sense of [SPEC's loop of claiming](../SPEC.md#the-loop-of-claiming): it writes claims, and a machine proves each of them, so an error in the strategy can leave a claim unwritten and cannot make a claim accepted, and the named view through which the strategy reads does not trust the key that the strategy writes with. It links z3 through the crate `praxis-z3`, asks no model, and reads no network. A run of `wardrobe` takes turns until a turn writes nothing: after each turn it runs the loop of work on the claim that the turn wrote, by the function that `praxis work` runs, and reads the view again. Each turn has these steps:
 
 1. It reads the store in the named view `default`, since its line of the file names no other view, through the core's view, with the accepted and the contested claims and the relations of [the logic kit](36-logic-kit.md).
 2. It forms the weeks. Where two or more trusted machines each prove a contested claim, there is one week for each of them, in the order of their first `sign`, which trusts that machine and none of the others; otherwise there is one week.
@@ -105,4 +105,4 @@ The site has the same application, the store's log, and its view file, so the wa
 
 ## The tests
 
-No test reads the two wardrobes. `make demo` builds both for the site.
+No test reads the two wardrobes. `make site` builds both for the site.

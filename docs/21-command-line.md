@@ -170,7 +170,7 @@ e05d7c33 7b3a90e1 0 px-3 88f1a6b0
 
 ## The strategy program
 
-`make install` puts `level` and `sudoku` in `$PREFIX/libexec/praxis/`, beside the machines, so run each by its path. Each is a strategy for claiming and no part of the core. `level` runs `praxis query` to read and `praxis claim` to write, finds `praxis` on `PATH`, and passes its `--store` and `--view` to each command it runs, and its `--key`, the name of the private key that signs each claim, to `praxis claim`. It prints the id of each claim it writes, and exits 2, with a line on standard error, when it writes nothing because of an error.
+`make install` puts `level` in `$PREFIX/libexec/praxis/`, beside the machines, so run it by its path. `sudoku` is a strategy of the examples: `make site` alone builds it, into `target/release/` of this repository, and an install contains none of the examples' strategies. Each of the two is a strategy for claiming and no part of the core. `level` runs `praxis query` to read and `praxis claim` to write, finds `praxis` on `PATH`, and passes its `--store` and `--view` to each command it runs, and its `--key`, the name of the private key that signs each claim, to `praxis claim`. It prints the id of each claim it writes, and exits 2, with a line on standard error, when it writes nothing because of an error.
 
 ```text
 $PREFIX/libexec/praxis/level [--store DIR] [--key NAME] [--view NAME] [--check] K...
@@ -196,7 +196,7 @@ The number of lines that begin with `2 ` is the count of pairs that lack a claim
 `sudoku` solves [the Sudoku](28-sudoku.md) in turns, and runs until a turn writes nothing:
 
 ```text
-$PREFIX/libexec/praxis/sudoku [--store DIR] [--key NAME] [--view NAME]
+target/release/sudoku [--store DIR] [--key NAME] [--view NAME]
 ```
 
 It reads the store in the named view through the core's functions, since z3 needs the whole text of each statement and `praxis query` prints a statement's first line, and it writes with the core's `claim`. It asks z3 which empty cell of the grid of the function `cell` the accepted statements force to one digit, and writes that cell and the claim that z3's unsat core implies it; when no cell is empty, it writes the claim that the 81 cells imply the goal. After each turn it runs the loop of work on the claim that the turn wrote, by the function that `praxis work` runs, prints the line of each run, and reads the named view again. It exits 0 when every goal of the named view is accepted, exits 1 when z3 forces no empty cell or when no assigned machine proves a turn's claim, and exits 2, with a line on standard error, on an error. A line on standard error states each turn: the cell and its digit, the count of premises, and z3's time.

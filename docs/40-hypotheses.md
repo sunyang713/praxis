@@ -88,7 +88,7 @@ Eleven items refute nothing. Three of them agree with a hypothesis, the pump's 6
 - **A revised item.** The quick-access recorder read the fuel flow at the loss as 880 kg/h, which refutes hypotheses 3 and 4. The flight data recorder, read later with its maker's scales, gives 190 kg/h, and the strategy writes the NOT that the two readings cannot both be true. The named view `default` sets the first reading aside, the correction of [SPEC](../SPEC.md#setting-a-claim-aside): a new claim and the setting aside of the old one.
 - **One source alone.** The engine maker's three items are the only accepted evidence against hypothesis 4. The conclusion therefore rests on trusting the engine maker, the one source with an interest in the answer, and the view says so when the conclusion is in focus.
 
-The example is one file of `praxis` commands, as the second investigation's is. Its first lines make the key `investigator`, the key of the accident's investigator, which no named view trusts, and the investigator writes every claim with that key. The file trusts each source's key in the named view `default`, and assigns the source its items, where the source's first item arrives. <a href="../../logs/hypotheses.txt">The log of the built store</a> is the text that `praxis log` prints for it; `make demo` writes that text into the site, and no file of the tree contains it.
+The example is one file of `praxis` commands, as the second investigation's is. Its first lines make the key `investigator`, the key of the accident's investigator, which no named view trusts, and the investigator writes every claim with that key. The file trusts each source's key in the named view `default`, and assigns the source its items, where the source's first item arrives. <a href="../../logs/hypotheses.txt">The log of the built store</a> is the text that `praxis log` prints for it; `make site` writes that text into the site, and no file of the tree contains it.
 
 ## The vocabulary
 
@@ -126,7 +126,7 @@ z3 finds no case in which the item, the fact, and the rule hold and hypothesis 4
 
 ## The strategy
 
-`refute` is a program of this repository, `src/bin/refute.rs`, which `make install` puts in `libexec/praxis/` beside `sudoku`. Like `sudoku`, it links z3, asks no model, and needs no trust, since a machine proves each claim that it writes. A run of `refute` takes turns until a turn writes nothing: after each turn it runs the loop of work on the claims that the turn wrote, by the function that `praxis work` runs, and reads the view again. Each turn has these steps:
+`refute` is a program of this repository, `examples/src/bin/refute.rs`, which `make site` alone builds, into `target/release/` beside `sudoku`; an install contains none of the examples' strategies. Like `sudoku`, it links z3, asks no model, and needs no trust, since a machine proves each claim that it writes. A run of `refute` takes turns until a turn writes nothing: after each turn it runs the loop of work on the claims that the turn wrote, by the function that `praxis work` runs, and reads the view again. Each turn has these steps:
 
 1. It reads the store in the named view `default`, since its line of the file names no other view, through the core and reads the hypotheses, the denials, the facts, the items, and the rules by the relations above.
 2. For each hypothesis that no claim concludes, where every other hypothesis has a denial, it asks z3 whether the other denials and the rules imply it, and writes the claim of z3's minimal core: an elimination. Where no NOT holds the denials, it asks z3 whether they and the rules can all be true, and writes the NOT of the core.
@@ -153,7 +153,7 @@ The store has one named view, `default`, which sets the first reading of the fue
 
 [`examples/hypotheses-2/claims`](../examples/hypotheses-2/claims) is a smaller invented investigation in the same vocabulary, of no real service: an online shop's checkout service failed 31 percent of its requests for forty minutes. The example is one file of `praxis` commands: a reader with `praxis` installed runs the file line by line in a copy of the folder `examples/hypotheses-2`, which contains the example's six machines, and one rule of the root `Makefile` runs the file and then runs `praxis verify` on the store. The incident's investigator writes every claim with the key `investigator`: four hypotheses, a broken deploy, the database running out of connections, a failed payment provider, and an expired certificate, with three facts each, and ten items from five sources, the service's metrics, the deploy log, the on-call engineer, the payment provider, and the load balancer's log. The incident review, `machines/review`, is assigned the two rules and the facts, and each source is assigned its items. After each item, a line of the file runs the strategy `refute` with the investigator's key, so the strategy reads the store through the named view `default`, and the strategy runs `smt-decides` on each claim that it writes.
 
-The store has one named view, `default`. It trusts the keys of the seven machines and not the investigator's key, so it shows the investigation as its sources and z3 decide it: a claim has an `accept` there only from a machine. <a href="../../logs/hypotheses-2.txt">The log of the built store</a> is the text that `praxis log` prints for it; `make demo` writes that text into the site, and no file of the tree contains it. The view `elimination` draws the store unchanged, since it reads the vocabulary and not the store's name.
+The store has one named view, `default`. It trusts the keys of the seven machines and not the investigator's key, so it shows the investigation as its sources and z3 decide it: a claim has an `accept` there only from a machine. <a href="../../logs/hypotheses-2.txt">The log of the built store</a> is the text that `praxis log` prints for it; `make site` writes that text into the site, and no file of the tree contains it. The view `elimination` draws the store unchanged, since it reads the vocabulary and not the store's name.
 
 ## The view
 
@@ -187,7 +187,7 @@ A body moves to its circle over `--enter`, eased out, and a cut that becomes liv
 
 ## The tests
 
-`make check` builds each investigation's store from nothing by running its file `claims`, runs `praxis verify` on it, and runs `praxis log` on it. No test reads the claims of either investigation. `make demo` builds both stores and writes their logs for the site.
+`make site` builds each investigation's store from nothing by running its file `claims`, runs `praxis verify` on it, and writes its log for the site. The check builds neither store, and no test reads the claims of either investigation.
 
 No test draws the view in a browser. A person reads the layout, the size of the dial on its stage, the motion, the order in which the keyboard reaches the buttons, forced colours, and the greyscale rendering.
 

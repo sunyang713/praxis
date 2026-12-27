@@ -2297,9 +2297,7 @@ dependencies = [
  "fips205",
  "libc",
  "praxis-core",
- "praxis-kit",
  "praxis-scene",
- "praxis-z3",
  "ratatui",
  "serde",
  "serde_json",
@@ -2329,6 +2327,20 @@ dependencies = [
  "praxis-log",
  "rusqlite",
 ]
+
+[[package]]
+name = "praxis-examples"
+version = "0.0.0"
+dependencies = [
+ "praxis",
+ "praxis-core",
+ "praxis-kit",
+ "praxis-z3",
+]
+
+[[package]]
+name = "praxis-examples-tests"
+version = "0.0.0"
 
 [[package]]
 name = "praxis-islands"

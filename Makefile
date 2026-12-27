@@ -3,62 +3,62 @@ bindir = $(prefix)/bin
 libexecdir = $(prefix)/libexec
 datarootdir = $(prefix)/share
 INSTALL = install -S
-CARGO_HOME ?= $(HOME)/.cargo
-SYSROOT := $(shell rustc --print sysroot)
-CONFIG := --config "target.'cfg(all())'.rustflags=[\"--remap-path-prefix=$(CARGO_HOME)=/cargo\",\"--remap-path-prefix=$(SYSROOT)=/rustc\"]" --config "env.CXXFLAGS=\"-ffile-prefix-map=$(CARGO_HOME)=/cargo -ffile-prefix-map=$(CURDIR)=/praxis\""
-CARGO := cargo $(CONFIG)
+CONFIG = --config "target.'cfg(all())'.rustflags=[\"--remap-path-prefix=$$HOME=/home\"]" --config "env.CXXFLAGS=\"-ffile-prefix-map=$$HOME=/home\""
+WRAPPER = $(if $(sccache),--config 'build.rustc-wrapper="$(sccache)"')
+CARGO = cargo $(CONFIG)
 
-programs = entails git-commit git-entails oracle smt-decides solver level sudoku recalculate refute wardrobe
+programs = entails git-commit git-entails oracle smt-decides solver level
 
-all: wui
-	$(CARGO) build --release --locked --workspace $(if $(sccache),--config 'build.rustc-wrapper="$(sccache)"')
+stores = constitution drone drone-2 fleet fleet-2 hypotheses hypotheses-2 schools schools-2 spreadsheet spreadsheet-2 sudoku sudoku-2 tracker tracker-2 wardrobe wardrobe-2
+
+FORCE:
+
+all: target/release target/wui target/libexec/praxis
+
+target/release: . target/wui FORCE
+	$(CARGO) build --release --locked $(WRAPPER)
 	target/release/praxis help --roff > target/release/praxis.1
+
+target/wui: . FORCE
+	$(CARGO) --config profile.release.strip=false --config 'profile.release.opt-level="z"' --config profile.release.codegen-units=1 build --release --locked --package praxis-islands --target wasm32-unknown-unknown $(WRAPPER)
+	$(CARGO) run --release --locked --package praxis-bind $(WRAPPER) -- target/wasm32-unknown-unknown/release/praxis_islands.wasm target/wui
+
+target/libexec/praxis: FORCE
 	mkdir -p target/libexec
 	ln -sfn ../release target/libexec/praxis
 
-wui:
-	$(CARGO) --config profile.release.strip=false --config 'profile.release.opt-level="z"' --config profile.release.codegen-units=1 build --release --locked --package praxis-islands --target wasm32-unknown-unknown $(if $(sccache),--config 'build.rustc-wrapper="$(sccache)"')
-	$(CARGO) run --release --locked --package praxis-bind $(if $(sccache),--config 'build.rustc-wrapper="$(sccache)"') -- target/wasm32-unknown-unknown/release/praxis_islands.wasm target/wui
-
-check: all
-	cargo nextest run $(CONFIG) --release --workspace $(if $(sccache),--config 'build.rustc-wrapper="$(sccache)"')
+check: all .
+	cargo nextest run $(CONFIG) --release $(WRAPPER)
 	$(CARGO) deny --workspace check licenses
 
-SOURCE = https://github.com/sunyang713/praxis/blob/master
+site: target/site
 
-stores = $(sort $(addprefix target/examples/,constitution tracker tracker-2 hypotheses-2 schools-2 schools fleet-2 drone drone-2 fleet sudoku-2 spreadsheet-2 sudoku spreadsheet hypotheses wardrobe wardrobe-2))
-
-demo: all pages $(stores) $(patsubst target/examples/%,target/site/logs/%.txt,$(stores))
-	target/release/praxis wui --site target/site/stores $(foreach store,$(stores),--store $(store))
-
-pages: all
-	rm -rf target/site
-	target/release/site target/site $(SOURCE) docs/README.md docs/[0-9]*.md SPEC.md
-
-target/site/logs/%.txt: target/examples/% pages
-	mkdir -p target/site/logs
-	target/release/praxis log --store target/examples/$* > $@
-
-target/examples/%: examples/%/claims target/libexec/praxis
-	rm -rf $@ $@.part
+target/site: all . FORCE
+	$(CARGO) build --release --locked --package praxis-examples $(WRAPPER)
+	cargo nextest run $(CONFIG) --release --package praxis-examples-tests $(WRAPPER)
+	rm -rf target/examples target/site
 	mkdir -p target/examples
-	cp -R examples/$* $@.part
-	cd $@.part && PATH="$(CURDIR)/target/release:$$PATH" sh claims
-	target/release/praxis verify --store $@.part
-	mv $@.part $@
+	for store in $(stores); do cp -R examples/$$store target/examples/$$store && (cd target/examples/$$store && PATH="$$OLDPWD/target/release:$$PATH" sh claims) && target/release/praxis verify --store target/examples/$$store || exit 1; done
+	target/release/site target/site https://github.com/sunyang713/praxis/blob/master docs/README.md docs/[0-9]*.md SPEC.md
+	mkdir -p target/site/logs
+	for store in $(stores); do target/release/praxis log --store target/examples/$$store > target/site/logs/$$store.txt || exit 1; done
+	target/release/praxis wui --site target/site/stores $$(printf ' --store target/examples/%s' $(stores))
 
-install: all
+install: $(DESTDIR)$(prefix)
+
+$(DESTDIR)$(prefix): all skills machines FORCE
 	mkdir -p $(DESTDIR)$(bindir) $(DESTDIR)$(libexecdir)/praxis $(DESTDIR)$(datarootdir)/praxis/git $(DESTDIR)$(datarootdir)/man/man1 $(DESTDIR)$(prefix)/.claude
-	$(INSTALL) $(addprefix target/release/,$(programs)) $(DESTDIR)$(libexecdir)/praxis
+	for program in $(programs); do $(INSTALL) target/release/$$program $(DESTDIR)$(libexecdir)/praxis || exit 1; done
 	$(INSTALL) machines/git/reference-transaction $(DESTDIR)$(datarootdir)/praxis/git/reference-transaction
 	cp -R skills $(DESTDIR)$(datarootdir)/praxis
 	cp -R skills $(DESTDIR)$(prefix)/.claude
 	$(INSTALL) -m 644 target/release/praxis.1 $(DESTDIR)$(datarootdir)/man/man1/praxis.1
 	$(INSTALL) target/release/praxis $(DESTDIR)$(bindir)/praxis
 
-installcheck:
+installcheck: $(DESTDIR)$(prefix)
 	$(DESTDIR)$(bindir)/praxis help > /dev/null
-	$(foreach program,$(programs),test -x $(DESTDIR)$(libexecdir)/praxis/$(program) &&) test -f $(DESTDIR)$(datarootdir)/man/man1/praxis.1
+	for program in $(programs); do test -x $(DESTDIR)$(libexecdir)/praxis/$$program || exit 1; done
+	test -f $(DESTDIR)$(datarootdir)/man/man1/praxis.1
 
 uninstall:
 	rm -f $(DESTDIR)$(bindir)/praxis $(DESTDIR)$(datarootdir)/man/man1/praxis.1
@@ -67,4 +67,4 @@ uninstall:
 clean:
 	cargo clean
 
-.PHONY: all wui check demo pages install installcheck uninstall clean
+.PHONY: FORCE all check site install installcheck uninstall clean

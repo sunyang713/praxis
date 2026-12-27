@@ -44,7 +44,7 @@ The five constraints, px-14 to px-18, bind the dispatcher: an assignment that br
 
 ## The day
 
-[`examples/fleet/claims`](../examples/fleet/claims) is the whole example: one file of `praxis` commands that calls no model. A reader with `praxis` installed runs the file line by line in a copy of the folder `examples/fleet`, which contains the example's seven machines, and one rule of the root `Makefile` runs the file and then runs `praxis verify` on the store. <a href="../../logs/fleet.txt">The log of the built store</a> is the text that `praxis log` prints for it; `make demo` writes that text into the site, and no file of the tree contains it. The fleet's planner writes every claim with the key `planner`, in the order of the day, and after each group of claims a line `praxis work` runs the machines that the claims are assigned to.
+[`examples/fleet/claims`](../examples/fleet/claims) is the whole example: one file of `praxis` commands that calls no model. A reader with `praxis` installed runs the file line by line in a copy of the folder `examples/fleet`, which contains the example's seven machines, and one rule of the root `Makefile` runs the file and then runs `praxis verify` on the store. <a href="../../logs/fleet.txt">The log of the built store</a> is the text that `praxis log` prints for it; `make site` writes that text into the site, and no file of the tree contains it. The fleet's planner writes every claim with the key `planner`, in the order of the day, and after each group of claims a line `praxis work` runs the machines that the claims are assigned to.
 
 | Moment | Claims | What the file writes |
 |---|---|---|
@@ -79,4 +79,4 @@ Its two named views, `default` and `telemetry`, each have the goal px-61. Neithe
 
 ## The tests
 
-`make check` builds each of the two stores from nothing by running its file `claims`, runs `praxis verify` on it, and runs `praxis log` on it. No test reads a store's claims or its named views. `make demo` builds both stores and writes their logs for the site.
+`make site` builds each of the two stores from nothing by running its file `claims`, runs `praxis verify` on it, and writes its log for the site. The check builds neither store, and no test reads a store's claims or its named views.

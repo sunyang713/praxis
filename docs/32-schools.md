@@ -194,7 +194,7 @@ A student of philosophy writes every claim of the second text with the key `stud
 
 ## Building the stores
 
-One rule of the root `Makefile` runs each file `claims` and then runs `praxis verify` on the store, and no step asks a model. A line `praxis key NAME` of a file makes a key of the store's own in the store's folder, under `.praxis/keys/`, and a line `praxis sign --key NAME` then takes the key by its NAME. <a href="../../logs/schools.txt">The log of the schools</a> and <a href="../../logs/schools-2.txt">the log of the second text</a> are the texts that `praxis log` prints for the two built stores; `make demo` writes them into the site, and no file of the tree contains them.
+One rule of the root `Makefile` runs each file `claims` and then runs `praxis verify` on the store, and no step asks a model. A line `praxis key NAME` of a file makes a key of the store's own in the store's folder, under `.praxis/keys/`, and a line `praxis sign --key NAME` then takes the key by its NAME. <a href="../../logs/schools.txt">The log of the schools</a> and <a href="../../logs/schools-2.txt">the log of the second text</a> are the texts that `praxis log` prints for the two built stores; `make site` writes them into the site, and no file of the tree contains them.
 
 ## In the web interface
 
@@ -202,4 +202,4 @@ Both texts declare the sort `Case` and the predicate `actual`, so [the web inter
 
 ## The tests
 
-`make check` builds each of the two stores from nothing by running its file `claims`, runs `praxis verify` on it, and runs `praxis log` on it. No test reads a store's claims or its named views. `make demo` builds both stores and writes their logs for the site.
+`make site` builds each of the two stores from nothing by running its file `claims`, runs `praxis verify` on it, and writes its log for the site. The check builds neither store, and no test reads a store's claims or its named views.

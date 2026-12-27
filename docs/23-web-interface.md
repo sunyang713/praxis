@@ -338,6 +338,6 @@ The tests of `machines-tests/tests/wui.rs` read the built program on a store tha
 | `an_action_appended_to_a_served_store_reaches_the_stream` | The served files, and the event of an action added |
 | `the_logic_kit_relates_each_smt_lib_statement_by_the_rules_of_its_page` | A query of each rule of the logic kit, drawn through the scene |
 
-No test reads an example store. `make demo` builds the example stores for the site.
+No test reads an example store. `make site` builds the example stores for the site.
 
 No test draws a page in a browser. A person reads the layout, the size of the stage that a window gives, the motion, the dragging of the timeline, the panning and the zooming of each stage, the map of the terrain, the airframe and its dial, and the arrival of an action in an open page.
