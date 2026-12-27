@@ -6,13 +6,12 @@ The Sudoku is an example store in which a strategy solves a printed puzzle one s
 
 ## The store
 
-[`examples/sudoku/claims`](../examples/sudoku/claims) is the whole example: one file of `praxis` commands, which one rule of the root `Makefile` runs in a copy of the folder `examples/sudoku` before it runs `praxis verify` on the store. No step of the build asks a model, and z3 is linked into `smt-decides` and into the strategy, so the build needs no `claude` and no `z3` on `PATH`. Its first lines make the key `player`, the key of the player of the puzzle, and trust it in the named view `default`. The file then writes 143 statements with that key and takes these steps:
+[`examples/sudoku/claims`](../examples/sudoku/claims) is the whole example: one file of `praxis` commands, which one rule of the root `Makefile` runs in a copy of the folder `examples/sudoku` before it runs `praxis verify` on the store. No step of the build asks a model, and z3 is linked into `smt-decides` and into the strategy, so the build needs no `claude` and no `z3` on `PATH`. Its first lines make the key `player`, the key of the player of the puzzle, which no named view trusts. The file then writes 143 statements with that key and takes these steps:
 
 - `praxis view assign machines/printed` and `praxis work px-1 … px-142` have the machine `printed` prove the 108 statements of the rule and the 34 printed cells.
 - `praxis view goal px-143` makes px-143 the goal of the named view `default`.
 - `praxis view assign "$installed/smt-decides" '(image (converse premise) *)'` assigns `smt-decides` the claims with premises, the form that it checks.
-- Five lines of `praxis view` with `--view sources` make the named view `sources`: they trust the keys of the two machines there and not the player's key, assign `smt-decides` the claims with premises, and make px-143 its goal.
-- `"$installed/sudoku" --key player --view sources` runs the strategy `sudoku`, which reads the store through the named view `sources`, and so reads what the two machines proved and not what the player's key signed. The strategy has `smt-decides` prove each claim that it writes, until a turn writes nothing.
+- `"$installed/sudoku" --key player` runs the strategy `sudoku`, which reads the store through the named view `default`. That view trusts the keys of the two machines and not the player's key, so the strategy reads what the two machines proved and not what the player's key signed. The strategy has `smt-decides` prove each claim that it writes, until a turn writes nothing.
 - `praxis view trust --name "the printed puzzle" machines/printed` and `praxis view trust --name "the z3 solver" "$installed/smt-decides"` give the keys of the two machines their names in the view file, which [the web interface](23-web-interface.md) shows in place of each key.
 
 The text writes 143 statements, and `printed` proves 142 of them, so the log holds 285 `sign` actions before the strategy runs: the 143 that write the statements and the 142 of `printed`. The strategy then writes each exclusion and each deduced cell as a statement with a claim that concludes it, and one claim that concludes the goal, and `smt-decides` signs each of those claims.
@@ -38,7 +37,7 @@ The text states no deduced cell and no claim with premises. The strategy writes 
 
 `sudoku` is a program of this repository, `src/bin/sudoku.rs`, which `make install` puts in `libexec/praxis/` beside the machines. It is a strategy in the sense of [SPEC's loop of claiming](../SPEC.md#the-loop-of-claiming): it writes claims, and a machine proves each of them, so an error in the strategy can leave a claim unwritten and cannot make a claim accepted, and the named view through which the strategy reads does not trust the key that the strategy writes with. It links z3 through the crate `praxis-z3`, asks no model, and reads no network. A run of `sudoku` takes turns until a turn writes nothing: after each turn it runs the loop of work on the claim that the turn wrote, by the function that `praxis work` runs, and reads the view again. Each turn has these steps:
 
-1. It reads the store in the named view that `--view` names through the core's functions, and reads the cells from the logic kit's relations `cell-1`, `cell-2`, and `cell`. A cell is empty when no accepted statement gives its digit.
+1. It reads the store in the named view `default`, since its line of the file names no other view, through the core's functions, and reads the cells from the logic kit's relations `cell-1`, `cell-2`, and `cell`. A cell is empty when no accepted statement gives its digit.
 2. When every goal of the view is accepted, it writes nothing, prints `solved: the goal px-143 is accepted` on standard error, and exits 0.
 3. When a cell is empty, it looks for a cell that one of two rules gives, and asks z3 nothing. An exclusion is a statement that a cell does not hold a digit, and its step has two premises: the statement of a row, a column, or a box, and a cell of that unit that holds the digit. A cell with one digit left follows from the statement of its nine digits and its eight exclusions. A digit with one place left in a unit gives the cell at that place, which follows from the statement of the unit, the cells of the unit that hold a digit, the statement of the nine digits of each empty cell of the unit, and the exclusion of the digit from each other empty cell of the unit. The turn writes one exclusion of the first such cell that is not yet accepted, with its step, or, when each of them is accepted, the cell with its step, and prints what it wrote on standard error.
 4. When neither rule gives a cell, it gives z3 the accepted statements other than the goal, which are the rule, the accepted cells, and the accepted exclusions. It takes the empty cells row by row, and the digits 1 to 9 in each cell, and asks z3 whether those statements imply that the cell holds the digit. The first cell and digit that z3 proves are the turn's, and z3's unsat core, which the setting `smt.core.minimize` of `praxis-z3` makes minimal, gives the step's premises. The strategy writes the cell and the claim that the premises imply the cell, and prints the cell, the count of premises, and z3's time on standard error.
@@ -60,13 +59,13 @@ Two machines prove the store's claims, and neither asks a model.
 
 The rule writes each cell's digits as nine equations and not as the bounds `(<= 1 (cell R C) 9)`. A minimal unsat core costs one satisfiable check for each premise that it keeps, both when the strategy asks z3 for a step's premises and when `smt-decides` proves the step, and in each of those checks z3 has to find a whole grid that keeps the rule and the other premises. With the bounds, an earlier build of the Sudoku spent 1,437 seconds in its 50 runs of `smt-decides`, 38 of them at the limit of 30 seconds. With the nine equations, z3 answers each question in milliseconds, and an earlier build of the Sudoku took 27 seconds, most of it in the 83 runs of machines that prove its claims. [SMT-LIB statements](35-smt-lib.md#the-sudokus-solve) gives the figures of each step.
 
-The store has two named views, `default` and `sources`, and each has the goal px-143 and sets nothing aside. The named view `default` trusts the player's key and the keys of the two machines, names each, and assigns `printed` the 142 claims of its `praxis work` line and `smt-decides` the claims with premises. Each claim that the player's key wrote, the strategy's claims among them, is accepted there on that key's `sign`. The named view `sources` trusts the keys of the two machines and not the player's key, so each claim is accepted there only on a machine's `sign` or by derivation.
+The store has one named view, `default`, which has the goal px-143 and sets nothing aside. It trusts the keys of the two machines, names each, and assigns `printed` the 142 claims of its `praxis work` line and `smt-decides` the claims with premises. It does not trust the player's key: a claim that the player's key wrote, the strategy's claims among them, is signed and is an intent of what should be true, and it is accepted there only on a machine's `sign` or by derivation.
 
 | View | Accepted statements |
 |---|---|
-| The named view `sources`, at the end of the log | Every statement: the 108 of the rule, the 34 printed cells, the exclusions, the 47 deduced cells, and the goal px-143 |
-| The named view `sources`, after the last `sign` of `printed` | 142: the 108 statements of the rule and the 34 printed cells |
-| The named view `sources`, the key of `smt-decides` not trusted | 142: the 108 statements of the rule and the 34 printed cells |
+| The named view `default`, at the end of the log | Every statement: the 108 of the rule, the 34 printed cells, the exclusions, the 47 deduced cells, and the goal px-143 |
+| The named view `default`, after the last `sign` of `printed` | 142: the 108 statements of the rule and the 34 printed cells |
+| The named view `default`, the key of `smt-decides` not trusted | 142: the 108 statements of the rule and the 34 printed cells |
 
 ## The relations that the board reads
 
@@ -95,7 +94,7 @@ The site has the same application, the Sudoku's log, and its view's file, so eac
 - px-109 to px-134 are the 26 printed cells.
 - px-135 is the goal, one statement with the assertion of the whole rule and an equation for each printed cell.
 
-The puzzle's own machine `printed` proves px-1 to px-134, each by the whole text of its statement. The file then runs the strategy `sudoku` through the named view `sources`, which trusts the keys of the two machines and not the player's key, and `smt-decides` proves each step that the strategy writes.
+The puzzle's own machine `printed` proves px-1 to px-134, each by the whole text of its statement. The file then runs the strategy `sudoku` through the named view `default`, which trusts the keys of the two machines and not the player's key, and `smt-decides` proves each step that the strategy writes.
 
 The strategy writes the reasoning of each cell as it does for the first puzzle, one statement and its step at each turn. When neither rule finds a cell, z3 gives one, and the two rules then run again on the grid with that cell. When no cell is empty, a last step concludes the goal px-135 from the 81 cells.
 

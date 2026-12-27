@@ -57,7 +57,7 @@ The drivers' radio log is assigned both reports of Wren at 07:30, px-78 and px-8
 
 ## The named views
 
-The store has two named views, `default` and `telemetry`, each with the goal px-96, the plan, and neither sets a claim aside. The named view `default` trusts the planner's key and the keys of the eight machines, names each, and assigns each machine its claims. The named view `telemetry` trusts the keys of seven machines, every machine but the drivers' radio log, and not the planner's key. It shows the morning as the vans' telemetry reports it: the radio log's `sign` actions do not count there, and a claim has an `accept` there only from one of the seven machines. A change of the trust or of the claims set aside in the page's address is a what-if, which changes the view and never the store.
+The store has two named views, `default` and `telemetry`, each with the goal px-96, the plan, and neither sets a claim aside. Neither trusts the planner's key, so a claim that the planner writes is accepted only when a machine proves it or when it is derived. The named view `default` trusts the keys of the eight machines, names each, and assigns each machine its claims. The named view `telemetry` trusts the keys of seven machines, every machine but the drivers' radio log. It shows the morning as the vans' telemetry reports it: the radio log's `sign` actions do not count there, and a claim has an `accept` there only from one of the seven machines. A change of the trust or of the claims set aside in the page's address is a what-if, which changes the view and never the store.
 
 ## The view `dispatch`
 
@@ -75,7 +75,7 @@ The view `dispatch`, `scene/src/views/dispatch.rs` with its sheet `dispatch.css`
 - The telemetry places Skua at the farm at 10:20 and the coast radar places it at the base, px-53. The coast radar is assigned its own report alone, so neither source runs on the other's report, and px-54 is the NOT of the two reports.
 - The dispatcher sends Gull from the base to the ferry at 10:20, px-55, and the ferry's window closes at 10:25. px-59 is the claim that the ferry is covered, px-60 is the NOT of the assignment under the rule of the window, and px-61 is the plan.
 
-Its two named views, `default` and `telemetry`, each have the goal px-61. The named view `default` trusts the planner's key and the keys of the eight machines. The named view `telemetry` trusts every machine but the coast radar, and not the planner's key, so it shows the flights as the drones' telemetry reports them, without the radar's report of Skua.
+Its two named views, `default` and `telemetry`, each have the goal px-61. Neither trusts the planner's key. The named view `default` trusts the keys of the eight machines. The named view `telemetry` trusts every machine but the coast radar, so it shows the flights as the drones' telemetry reports them, without the radar's report of Skua.
 
 ## The tests
 

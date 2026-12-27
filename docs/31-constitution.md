@@ -24,7 +24,7 @@ A student of the Constitution writes every claim with the key `student`, and aft
 - `ratified` is assigned each statement; it proves a statement whose whole text is one of the 17 parts of its list, and it exits 1 on any other claim.
 - `supersedes` is assigned each NOT; it proves a NOT whose two premises are, each by its whole text, the two parts of one of the six pairs of its list, a part and the amendment that superseded or repealed it, and it exits 1 on any other claim.
 
-The store has two named views, `default` and `every-text`. Each trusts the student's key and the keys of both machines and names each in the store's words: a student of the Constitution, the record of ratification, and the later law. Neither named view has a goal. The named view `default` sets aside the superseded parts, px-2, px-3, px-4, px-5, px-6, and px-17, so it shows the Constitution as amended. The named view `every-text` sets nothing aside, so it shows every part of the log, each superseded part beside the amendment that superseded or repealed it.
+The store has two named views, `default` and `every-text`. Each trusts the keys of both machines and names each in the store's words: the record of ratification and the later law. Neither trusts the student's key, so a part that the student writes is accepted only when the record of ratification proves it, and a NOT only when the later law proves it. Neither named view has a goal. The named view `default` sets aside the superseded parts, px-2, px-3, px-4, px-5, px-6, and px-17, so it shows the Constitution as amended. The named view `every-text` sets nothing aside, so it shows every part of the log, each superseded part beside the amendment that superseded or repealed it.
 
 ## In the web interface
 

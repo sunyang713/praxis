@@ -3,7 +3,6 @@ set -eu
 set -o pipefail
 praxis init
 praxis key student
-praxis view trust --name "a student of philosophy" student
 praxis key hard-determinist
 praxis key libertarian
 praxis key compatibilist

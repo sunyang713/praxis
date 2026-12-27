@@ -3,7 +3,6 @@ set -eu
 set -o pipefail
 praxis init
 praxis key manager
-praxis view trust --name "the bakery's manager" manager
 praxis view machine machines/bank
 praxis view machine machines/forecast
 praxis view machine machines/books
@@ -379,22 +378,9 @@ praxis work px-52 px-53 px-54 px-55
 praxis view goal px-58
 praxis view trust --name "the z3 solver" "$installed/smt-decides"
 praxis view assign "$installed/smt-decides" '(image (converse premise) *)'
-praxis view trust --view sources --name "the bank" machines/bank
-praxis view trust --view sources --name "the owner's sales forecast" machines/forecast
-praxis view trust --view sources --name "last year's books" machines/books
-praxis view trust --view sources --name "the lease" machines/lease
-praxis view trust --view sources --name "the payroll" machines/payroll
-praxis view trust --view sources --name "the accountant's tax schedule" machines/accountant
-praxis view trust --view sources --name "the workbook's formulas" machines/workbook
-praxis view machine --view sources "$installed/smt-decides"
-praxis view trust --view sources --name "the z3 solver" "$installed/smt-decides"
-praxis view assign --view sources "$installed/smt-decides" '(image (converse premise) *)'
-praxis view goal --view sources px-58
-"$installed/recalculate" --key manager --view sources
+"$installed/recalculate" --key manager
 praxis view trust --name "the holiday rota" machines/rota
 praxis view assign machines/rota px-39
 praxis work px-39
 praxis view aside px-38
-praxis view trust --view sources --name "the holiday rota" machines/rota
-praxis view aside --view sources px-38
-"$installed/recalculate" --key manager --view sources
+"$installed/recalculate" --key manager

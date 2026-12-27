@@ -3,7 +3,6 @@ set -eu
 set -o pipefail
 praxis init
 praxis key player
-praxis view trust --name "the player of the puzzle" player
 praxis view machine machines/printed
 praxis help --machines > installed.folder
 read -r installed < installed.folder
@@ -586,9 +585,4 @@ praxis work px-1 px-2 px-3 px-4 px-5 px-6 px-7 px-8 px-9 px-10 px-11 px-12 px-13
 praxis view goal px-143
 praxis view trust --name "the z3 solver" "$installed/smt-decides"
 praxis view assign "$installed/smt-decides" '(image (converse premise) *)'
-praxis view trust --view sources --name "the printed puzzle" machines/printed
-praxis view machine --view sources "$installed/smt-decides"
-praxis view trust --view sources --name "the z3 solver" "$installed/smt-decides"
-praxis view assign --view sources "$installed/smt-decides" '(image (converse premise) *)'
-praxis view goal --view sources px-143
-"$installed/sudoku" --key player --view sources
+"$installed/sudoku" --key player

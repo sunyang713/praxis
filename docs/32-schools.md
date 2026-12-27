@@ -156,7 +156,7 @@ The schools are positions of the map, each set of premises chosen so that the sc
 
 ### The named views
 
-The store has two named views, `default` and `compatibilism`. The goals of each are px-36, that someone is morally responsible, and px-15, that free will is compatible with determinism, the two questions of the debate. The named view `default` trusts the student's key, the key of each of the five schools, and the z3 solver's key, and names each, so the trust row and the terrain name every school. The named view `compatibilism` trusts the compatibilist school's key and the z3 solver's key alone, so it shows the debate from one school's ground: a statement has an `accept` there only from the compatibilist school, and a claim with premises only from the z3 solver.
+The store has two named views, `default` and `compatibilism`. The goals of each are px-36, that someone is morally responsible, and px-15, that free will is compatible with determinism, the two questions of the debate. The named view `default` trusts the key of each of the five schools and the z3 solver's key, and names each, so the trust row and the terrain name every school. It does not trust the student's key, so a statement that the student writes is accepted there only when a school signs exit 0 on it or when an argument that z3 proved concludes it from accepted premises. The named view `compatibilism` trusts the compatibilist school's key and the z3 solver's key alone, so it shows the debate from one school's ground: a statement has an `accept` there only from the compatibilist school, and a claim with premises only from the z3 solver.
 
 ## The second text
 
@@ -190,7 +190,7 @@ Its arguments are the transplant argument, px-18, from px-4 and px-5 to px-6; th
 | The animalist school | px-2, px-3, px-4, px-7, px-8, px-10 | px-5 |
 | The school that identity is not what matters | px-1, px-3, px-4, px-5, px-7, px-10, px-11, px-12, px-17 | px-8, px-16 |
 
-A student of philosophy writes every claim of the second text with the key `student`. Its two named views are `default` and `schools`, each with the goals px-16 and px-6. The named view `default` trusts the student's key, the keys of the three schools, and the z3 solver's key. The named view `schools` trusts the keys of the three schools and the z3 solver's key and not the student's key, so it shows the debate as the three schools and z3 decide it: a statement has an `accept` there only from a school.
+A student of philosophy writes every claim of the second text with the key `student`. Its one named view, `default`, has the goals px-16 and px-6. It trusts the keys of the three schools and the z3 solver's key and not the student's key, so it shows the debate as the three schools and z3 decide it: a statement has an `accept` there only from a school.
 
 ## Building the stores
 

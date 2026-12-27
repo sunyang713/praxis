@@ -3,7 +3,6 @@ set -eu
 set -o pipefail
 praxis init
 praxis key cellist
-praxis view trust --name "the cellist" cellist
 praxis view machine machines/station
 praxis view machine machines/diary
 praxis view machine machines/labels
@@ -834,27 +833,19 @@ praxis claim --key cellist "; To the closing gala on Saturday 17 July 2027 the w
 (assert (= (wants 6) silk-shirt))"
 praxis view trust --name "the lakeside station" machines/station
 praxis view assign machines/station '(union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union px-8 px-9) px-10) px-11) px-12) px-13) px-14) px-15) px-16) px-17) px-18) px-19) px-20) px-21) px-22) px-23) px-24) px-25) px-26) px-27) px-28) px-29) px-30) px-31) px-32) px-33) px-34) px-35) px-36) px-37) px-38) px-39) px-40) px-41) px-42) px-43) px-44) px-45) px-46) px-47) px-48) px-49) px-50) px-51) px-52) px-53) px-54) px-55) px-56)'
-praxis view trust --view sources --name "the lakeside station" machines/station
 praxis work px-8 px-9 px-10 px-11 px-12 px-13 px-14 px-15 px-16 px-17 px-18 px-19 px-20 px-21 px-22 px-23 px-24 px-25 px-26 px-27 px-28 px-29 px-30 px-31 px-32 px-33 px-34 px-35 px-36 px-37 px-38 px-39 px-40 px-41 px-42 px-43 px-44 px-45 px-46 px-47 px-48 px-49 px-50 px-51 px-52 px-53 px-54 px-55 px-56
 praxis view trust --name "the cellist's diary" machines/diary
 praxis view assign machines/diary '(union (union (union (union (union (union (union (union (union (union (union px-1 px-2) px-3) px-4) px-5) px-6) px-7) px-57) px-58) px-59) px-60) px-61)'
-praxis view trust --view sources --name "the cellist's diary" machines/diary
 praxis work px-1 px-2 px-3 px-4 px-5 px-6 px-7 px-57 px-58 px-59 px-60 px-61
 praxis view trust --name "the garments' labels" machines/labels
 praxis view assign machines/labels '(union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union px-62 px-63) px-64) px-65) px-66) px-67) px-68) px-69) px-70) px-71) px-72) px-73) px-74) px-75) px-76) px-77) px-78) px-79) px-80) px-81) px-82) px-83) px-84) px-85) px-86) px-87) px-88) px-89) px-90) px-91) px-92) px-93) px-94) px-95) px-96) px-97) px-98) px-99) px-100) px-101) px-102) px-103) px-104) px-105) px-106) px-107) px-108) px-109) px-110) px-111) px-112) px-113) px-114) px-115) px-116) px-117) px-118) px-119) px-120) px-121) px-122) px-123) px-124) px-125) px-126) px-127) px-128) px-129) px-130) px-131) px-132) px-133)'
-praxis view trust --view sources --name "the garments' labels" machines/labels
 praxis work px-62 px-63 px-64 px-65 px-66 px-67 px-68 px-69 px-70 px-71 px-72 px-73 px-74 px-75 px-76 px-77 px-78 px-79 px-80 px-81 px-82 px-83 px-84 px-85 px-86 px-87 px-88 px-89 px-90 px-91 px-92 px-93 px-94 px-95 px-96 px-97 px-98 px-99 px-100 px-101 px-102 px-103 px-104 px-105 px-106 px-107 px-108 px-109 px-110 px-111 px-112 px-113 px-114 px-115 px-116 px-117 px-118 px-119 px-120 px-121 px-122 px-123 px-124 px-125 px-126 px-127 px-128 px-129 px-130 px-131 px-132 px-133
 praxis view trust --name "the cellist's rules" machines/rules
 praxis view assign machines/rules '(union (union (union (union (union (union (union (union px-134 px-135) px-136) px-137) px-138) px-139) px-140) px-141) px-142)'
-praxis view trust --view sources --name "the cellist's rules" machines/rules
 praxis work px-134 px-135 px-136 px-137 px-138 px-139 px-140 px-141 px-142
 praxis view trust --name "the cellist's wishes" machines/wishes
 praxis view assign machines/wishes px-143
-praxis view trust --view sources --name "the cellist's wishes" machines/wishes
 praxis work px-143
 praxis view trust --name "the z3 solver" "$installed/smt-decides"
 praxis view assign "$installed/smt-decides" '(image (converse premise) *)'
-praxis view machine --view sources "$installed/smt-decides"
-praxis view trust --view sources --name "the z3 solver" "$installed/smt-decides"
-praxis view assign --view sources "$installed/smt-decides" '(image (converse premise) *)'
-"$installed/wardrobe" --key cellist --view sources
+"$installed/wardrobe" --key cellist

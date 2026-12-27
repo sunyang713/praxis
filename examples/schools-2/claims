@@ -3,7 +3,6 @@ set -eu
 set -o pipefail
 praxis init
 praxis key student
-praxis view trust --name "a student of philosophy" student
 praxis key psychological
 praxis key animalist
 praxis key reductionist
@@ -150,8 +149,3 @@ praxis view goal px-16 px-6
 praxis view trust --name "the psychological school" psychological
 praxis view trust --name "the animalist school" animalist
 praxis view trust --name "the school that identity is not what matters" reductionist
-praxis view trust --view schools --name "the z3 solver" "$installed/smt-decides"
-praxis view trust --view schools --name "the psychological school" psychological
-praxis view trust --view schools --name "the animalist school" animalist
-praxis view trust --view schools --name "the school that identity is not what matters" reductionist
-praxis view goal --view schools px-16 px-6

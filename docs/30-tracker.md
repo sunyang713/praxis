@@ -13,7 +13,7 @@ The log of each built store is the text that `praxis log` prints for it; `make d
 
 ## The project
 
-A team of two, Ana and Ben, works toward three goals, the goals of both named views: the team blog is live with its first three posts, px-1; the deploy docs move to the docs site, px-27; and the first issue of the newsletter reaches its subscribers, px-48. Each piece of work is a statement in [SMT-LIB](35-smt-lib.md) whose first line is its English and whose assertion gives it a short name in the vocabulary of work:
+A team of two, Ana and Ben, works toward three goals, the goals of the named view `default`: the team blog is live with its first three posts, px-1; the deploy docs move to the docs site, px-27; and the first issue of the newsletter reaches its subscribers, px-48. Each piece of work is a statement in [SMT-LIB](35-smt-lib.md) whose first line is its English and whose assertion gives it a short name in the vocabulary of work:
 
 ```smt2
 ; The blog's domain, blog.example.org, points at the web host.
@@ -28,7 +28,7 @@ The file writes the plan of each goal as the work reaches it, and runs each mach
 - **Revised.** px-3, the default theme, and px-6, the launch step that needs it, are set aside, and px-39, the company's theme, with px-42, the launch step that needs it, correct them.
 - **The NOT.** px-47 states that the launch day, px-43, Ana's leave, px-44, the review of each post by its author in the week before it is published, px-45, and the publication of the three posts on the launch day, px-46, cannot all be true, and the plan's reader is assigned it.
 
-The store has two named views, `default` and `sources`. Each has the goals px-1, px-27, and px-48 and sets px-3 and px-6 aside. The named view `default` trusts the planner's key, the two people's keys, and the four machines' keys, and assigns each machine its claims. The named view `sources` trusts the two people's keys and the four machines' keys and not the planner's key, so it shows where the work stands: a claim has an `accept` there only from Ana, from Ben, or from a machine.
+The store has one named view, `default`. It has the goals px-1, px-27, and px-48 and sets px-3 and px-6 aside. It trusts the two people's keys and the four machines' keys, and assigns each machine its claims. It does not trust the planner's key: a claim that the planner writes is signed and is an intent of what should be true. The view therefore shows where the work stands: a claim has an `accept` there only from Ana, from Ben, or from a machine.
 
 ## The machines
 
@@ -41,7 +41,7 @@ Four machines prove the tracker's claims, and none asks a model. Each proves a c
 
 ## The second project
 
-[`examples/tracker-2/claims`](../examples/tracker-2/claims) is a second store in the same vocabulary: Mira and Tom release version 2.0 of a command-line tool, `tally`, px-1, and publish its migration guide, px-18. The planner of the release writes every claim with the key `planner`, and Mira and Tom each sign their own judgements with the keys `mira` and `tom`. Two benchmarks are each assigned the speed of 2.0, px-4: the benchmark on Mira's laptop and the benchmark in CI. A step that built the macOS binaries without their notarization, px-11, is set aside, and px-16, which needs the notarization, corrects it. The store's two named views, `default` and `sources`, differ as the tracker's do: each has the goals px-1 and px-18 and sets px-11 aside, and `sources` trusts the keys of Mira, Tom, and the four machines and not the planner's key. The approach draws it unchanged, since it reads the vocabulary and not the store's name.
+[`examples/tracker-2/claims`](../examples/tracker-2/claims) is a second store in the same vocabulary: Mira and Tom release version 2.0 of a command-line tool, `tally`, px-1, and publish its migration guide, px-18. The planner of the release writes every claim with the key `planner`, and Mira and Tom each sign their own judgements with the keys `mira` and `tom`. Two benchmarks are each assigned the speed of 2.0, px-4: the benchmark on Mira's laptop and the benchmark in CI. A step that built the macOS binaries without their notarization, px-11, is set aside, and px-16, which needs the notarization, corrects it. The store's one named view, `default`, has the goals px-1 and px-18 and sets px-11 aside, and it trusts the keys of Mira, Tom, and the four machines and not the planner's key, as the tracker's does. The approach draws it unchanged, since it reads the vocabulary and not the store's name.
 
 Its four machines read a claim as the tracker's do, by the whole text of each statement. `tests`, the test suite, gives the steps px-9 and px-22, and `release`, the release job, gives the step px-10. `bench-laptop`, the benchmark on Mira's laptop, gives px-4, the statement that `tally` 2.0 sums the file in under 4 seconds. `bench-ci`, the benchmark in CI, gives one statement, the 4.3 seconds that it measured, which the store does not hold, so it exits 1 on px-4.
 

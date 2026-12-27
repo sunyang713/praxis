@@ -3,7 +3,6 @@ set -eu
 set -o pipefail
 praxis init
 praxis key planner
-praxis view trust --name "the planner of the projects" planner
 praxis key ana
 praxis key ben
 praxis view machine machines/reader
@@ -170,11 +169,3 @@ praxis sign --key ben px-31 0
 praxis sign --key ana px-22 0
 praxis view trust --name "Ana" ana
 praxis view trust --name "Ben" ben
-praxis view trust --view sources --name "Ana" ana
-praxis view trust --view sources --name "Ben" ben
-praxis view trust --view sources --name "the plan's reader" machines/reader
-praxis view trust --view sources --name "the feed validator" machines/feed-check
-praxis view trust --view sources --name "the site's check" machines/site-check
-praxis view trust --view sources --name "the publish job" machines/publish
-praxis view goal --view sources px-1 px-27 px-48
-praxis view aside --view sources px-3 px-6
