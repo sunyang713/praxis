@@ -1,4 +1,10 @@
 #!/usr/bin/env sh
-echo "The bench test, which measured the figure on the bench and found less than the datasheet states." >&2
-cat >/dev/null
-exit 1
+echo "The bench test, which measured 205 Wh in the pack, less than the datasheet states, and proves the statement of the figure that it measured, by the whole text of the statement, and proves no other claim." >&2
+awk '
+BEGIN { RS = "\001"; count = split(ARGV[1], given, "\n\n"); ARGV[1] = "" }
+{ claim = claim $0 }
+END { for (i = 1; i <= count; i++) if (claim == "statement " length(given[i]) "\n" given[i]) exit 0; exit 1 }' "; The 6S 10000 mAh pack holds 205 Wh.
+(declare-sort Part 0)
+(declare-const |the 6S 10000 mAh pack| Part)
+(declare-fun energy (Part) Real)
+(assert (= (energy |the 6S 10000 mAh pack|) 205))"

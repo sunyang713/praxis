@@ -1,4 +1,6 @@
 #!/usr/bin/env sh
-echo "The benchmark in CI sums the 1 GB file in 4.3 seconds." >&2
-cat >/dev/null
-exit 1
+echo "The benchmark in CI, which sums the 1 GB file in 4.3 seconds and proves the statement of that time, by the whole text of the statement, and proves no other claim." >&2
+awk '
+BEGIN { RS = "\001"; count = split(ARGV[1], given, "\n\n"); ARGV[1] = "" }
+{ claim = claim $0 }
+END { for (i = 1; i <= count; i++) if (claim == "statement " length(given[i]) "\n" given[i]) exit 0; exit 1 }' "The benchmark in CI sums a 1 GB CSV file with tally 2.0 in 4.3 seconds."

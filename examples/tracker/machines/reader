@@ -1,7 +1,97 @@
 #!/usr/bin/env sh
-echo "The plan's reader proves a step of the plan whose premises imply its conclusion, and a set of statements that cannot all be true." >&2
-read -r kind _
-case "$kind" in
-  statement) exit 1 ;;
-esac
-exit 0
+echo "The plan's reader, which read the plan and proves the three steps that conclude a milestone from its parts and the one set of four facts that cannot all be true, by the whole text of each statement, and proves no other claim." >&2
+awk '
+function judged() {
+  if (!other && !missing && want["premise"] == count["premise"] && want["conclusion"] == count["conclusion"]) proved = 1
+  missing = 0
+  want["premise"] = 0
+  want["conclusion"] = 0
+  kind = "premise"
+}
+BEGIN { RS = "\001"; parts = split(ARGV[1], given, "\n\n"); ARGV[1] = "" }
+{ rest = rest $0 }
+END {
+  while (rest != "") {
+    cut = index(rest, "\n")
+    split(substr(rest, 1, cut - 1), head, " ")
+    if (cut == 0 || head[2] !~ /^[0-9]+$/) { other = 1; break }
+    if (head[1] != "premise" && head[1] != "conclusion") other = 1
+    said[head[1], substr(rest, cut + 1, head[2])] = 1
+    count[head[1]]++
+    rest = substr(rest, cut + 1 + head[2])
+  }
+  kind = "premise"
+  for (i = 1; i <= parts; i++) {
+    if (given[i] == "therefore") kind = "conclusion"
+    else if (given[i] == "or") judged()
+    else { want[kind]++; if (!((kind, given[i]) in said)) missing = 1 }
+  }
+  judged()
+  exit !proved
+}' "; The post 'Why we write claims' is published on the blog.
+(declare-fun done (String) Bool)
+(assert (= (done \"claims post\") true))
+
+; The post 'A week with the work page' is published on the blog.
+(declare-fun done (String) Bool)
+(assert (= (done \"work page post\") true))
+
+; The post 'Contradictions in our deploy docs' is published on the blog.
+(declare-fun done (String) Bool)
+(assert (= (done \"deploy docs post\") true))
+
+therefore
+
+; The blog's first three posts are published.
+(declare-fun done (String) Bool)
+(assert (= (done \"first three posts\") true))
+
+or
+
+; The blog's feed, blog.example.org/feed.xml, is well-formed XML.
+(declare-fun done (String) Bool)
+(assert (= (done \"feed\") true))
+
+; The blog's home page links to its feed.
+(declare-fun done (String) Bool)
+(assert (= (done \"feed link\") true))
+
+; The blog's home page has a title.
+(declare-fun done (String) Bool)
+(assert (= (done \"home page title\") true))
+
+therefore
+
+; The blog's site passes its checks.
+(declare-fun done (String) Bool)
+(assert (= (done \"site checks\") true))
+
+or
+
+; docs.example.org serves the docs folder of the team's repository.
+(declare-fun done (String) Bool)
+(assert (= (done \"docs site\") true))
+
+; Every link in the ported deploy pages resolves.
+(declare-fun done (String) Bool)
+(assert (= (done \"links\") true))
+
+; The wiki's deploy page points to docs.example.org.
+(declare-fun done (String) Bool)
+(assert (= (done \"wiki pointer\") true))
+
+therefore
+
+; The deploy docs live on docs.example.org, and the wiki's deploy page points there.
+(declare-fun done (String) Bool)
+(assert (= (done \"docs move\") true))
+
+or
+
+The team blog launches on Friday, 18 December 2026.
+
+Ana, who wrote 'Contradictions in our deploy docs', is on leave from 7 December 2026 to 4 January 2027 and reviews no post while she is on leave.
+
+Each post on the blog is reviewed by its author in the week before it is published.
+
+All three of the blog's first posts, 'Contradictions in our deploy docs' among them, are published on the day the blog launches."

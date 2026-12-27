@@ -1,29 +1,63 @@
 #!/usr/bin/env sh
-echo "The later law, by a list: a part of the Constitution and the amendment that superseded or repealed it cannot both be in force." >&2
-exec awk '
-BEGIN {
-  RS = "\001"
-  pair["Article II, section 1, clause 3|Amendment XII"] = 1
-  pair["Article IV, section 2, clause 3|Amendment XIII, section 1"] = 1
-  pair["Article I, section 2, clause 3|Amendment XIV, section 2"] = 1
-  pair["Article I, section 3, clause 1|Amendment XVII"] = 1
-  pair["Article I, section 4, clause 2|Amendment XX, section 2"] = 1
-  pair["Amendment XVIII, section 1|Amendment XXI, section 1"] = 1
+echo "The later law, by a list of pairs: a part of the Constitution and the amendment that superseded or repealed it cannot both be in force. It proves a NOT of the two parts of one pair, by the whole text of both statements, and proves no other claim." >&2
+awk '
+function judged() {
+  if (!other && !missing && want["premise"] == count["premise"] && want["conclusion"] == count["conclusion"]) proved = 1
+  missing = 0
+  want["premise"] = 0
+  want["conclusion"] = 0
+  kind = "premise"
 }
-{ s = s $0 }
+BEGIN { RS = "\001"; parts = split(ARGV[1], given, "\n\n"); ARGV[1] = "" }
+{ rest = rest $0 }
 END {
-  n = 0
-  while (length(s) > 0) {
-    nl = index(s, "\n")
-    split(substr(s, 1, nl - 1), h, " ")
-    body = substr(s, nl + 1, h[2])
-    s = substr(s, nl + 1 + h[2])
-    if (h[1] != "premise") exit 1
-    p = index(body, " (")
-    if (p == 0) exit 1
-    n++; L[n] = substr(body, 1, p - 1)
+  while (rest != "") {
+    cut = index(rest, "\n")
+    split(substr(rest, 1, cut - 1), head, " ")
+    if (cut == 0 || head[2] !~ /^[0-9]+$/) { other = 1; break }
+    if (head[1] != "premise" && head[1] != "conclusion") other = 1
+    said[head[1], substr(rest, cut + 1, head[2])] = 1
+    count[head[1]]++
+    rest = substr(rest, cut + 1 + head[2])
   }
-  if (n != 2) exit 1
-  if ((L[1] "|" L[2]) in pair || (L[2] "|" L[1]) in pair) exit 0
-  exit 1
-}'
+  kind = "premise"
+  for (i = 1; i <= parts; i++) {
+    if (given[i] == "therefore") kind = "conclusion"
+    else if (given[i] == "or") judged()
+    else { want[kind]++; if (!((kind, given[i]) in said)) missing = 1 }
+  }
+  judged()
+  exit !proved
+}' "Article II, section 1, clause 3 (1788): each elector votes for two persons, the person with the most votes is President, and the person with the next most is Vice President.
+
+Amendment XII (1804): each elector votes in one ballot for President and in a distinct ballot for Vice President.
+
+or
+
+Article IV, section 2, clause 3 (1788): a person held to service or labour in one state who escapes into another state is delivered up to the party to whom the service or labour is due.
+
+Amendment XIII, section 1 (1865): neither slavery nor involuntary servitude exists in the United States, except as a punishment for a crime of which the party is duly convicted.
+
+or
+
+Article I, section 2, clause 3 (1788): representatives are apportioned among the states by a count of the free persons and three fifths of all other persons in each state.
+
+Amendment XIV, section 2 (1868): representatives are apportioned among the states by a count of the whole number of persons in each state, excluding Indians not taxed.
+
+or
+
+Article I, section 3, clause 1 (1788): the legislature of each state chooses the state's two senators.
+
+Amendment XVII (1913): the people of each state elect the state's two senators.
+
+or
+
+Article I, section 4, clause 2 (1788): Congress assembles at least once in every year, on the first Monday in December unless it appoints a different day by law.
+
+Amendment XX, section 2 (1933): Congress assembles at least once in every year, at noon on 3 January unless it appoints a different day by law.
+
+or
+
+Amendment XVIII, section 1 (1919): the manufacture, sale, and transportation of intoxicating liquors for beverage purposes within the United States is prohibited.
+
+Amendment XXI, section 1 (1933): Amendment XVIII is repealed."

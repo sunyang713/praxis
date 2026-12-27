@@ -21,8 +21,8 @@ The Constitution is an example store in which a law changes over time: parts of 
 
 A student of the Constitution writes every claim with the key `student`, and after each claim a line `praxis work` runs the machine that the claim is assigned to. Neither machine asks a model.
 
-- `ratified` is assigned each statement; it proves a statement of its list and no other statement.
-- `supersedes` is assigned each NOT; it proves a NOT of two parts that its list pairs, a part and the amendment that superseded or repealed it, and it exits 1 on any other claim.
+- `ratified` is assigned each statement; it proves a statement whose whole text is one of the 17 parts of its list, and it exits 1 on any other claim.
+- `supersedes` is assigned each NOT; it proves a NOT whose two premises are, each by its whole text, the two parts of one of the six pairs of its list, a part and the amendment that superseded or repealed it, and it exits 1 on any other claim.
 
 The store has two named views, `default` and `every-text`. Each trusts the student's key and the keys of both machines and names each in the store's words: a student of the Constitution, the record of ratification, and the later law. Neither named view has a goal. The named view `default` sets aside the superseded parts, px-2, px-3, px-4, px-5, px-6, and px-17, so it shows the Constitution as amended. The named view `every-text` sets nothing aside, so it shows every part of the log, each superseded part beside the amendment that superseded or repealed it.
 
@@ -36,4 +36,4 @@ Earlier builds drew the Constitution as its text with a slider over the years, f
 
 ## The tests
 
-`make check` builds the store from nothing by running its file `claims`, runs `praxis verify` on it, and runs `praxis log` on it. No test reads the store's claims or its two named views. `make demo` builds the store and writes its log for the site.
+`make demo` builds the store from nothing by running its file `claims`, runs `praxis verify` on it, and writes its log for the site. The check does not build the store, and no test reads the store's claims or its two named views.

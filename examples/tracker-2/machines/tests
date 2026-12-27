@@ -1,7 +1,51 @@
 #!/usr/bin/env sh
-echo "The test suite runs tally's tests at the commit that the claim names." >&2
-read -r kind _
-case "$kind" in
-  statement) exit 1 ;;
-esac
-exit 0
+echo "The test suite, which ran tally's tests at v2.0.0-rc1 and the examples of the migration guide under tally 2.0, and proves the two steps that those runs decide, by the whole text of each statement, and proves no other claim." >&2
+awk '
+function judged() {
+  if (!other && !missing && want["premise"] == count["premise"] && want["conclusion"] == count["conclusion"]) proved = 1
+  missing = 0
+  want["premise"] = 0
+  want["conclusion"] = 0
+  kind = "premise"
+}
+BEGIN { RS = "\001"; parts = split(ARGV[1], given, "\n\n"); ARGV[1] = "" }
+{ rest = rest $0 }
+END {
+  while (rest != "") {
+    cut = index(rest, "\n")
+    split(substr(rest, 1, cut - 1), head, " ")
+    if (cut == 0 || head[2] !~ /^[0-9]+$/) { other = 1; break }
+    if (head[1] != "premise" && head[1] != "conclusion") other = 1
+    said[head[1], substr(rest, cut + 1, head[2])] = 1
+    count[head[1]]++
+    rest = substr(rest, cut + 1 + head[2])
+  }
+  kind = "premise"
+  for (i = 1; i <= parts; i++) {
+    if (given[i] == "therefore") kind = "conclusion"
+    else if (given[i] == "or") judged()
+    else { want[kind]++; if (!((kind, given[i]) in said)) missing = 1 }
+  }
+  judged()
+  exit !proved
+}' "; tally 2.0 reads CSV files whose quoted fields hold newlines.
+(declare-fun done (String) Bool)
+(assert (= (done \"csv parser\") true))
+
+therefore
+
+; tally's test suite passes at the commit tagged v2.0.0-rc1.
+(declare-fun done (String) Bool)
+(assert (= (done \"tests at rc1\") true))
+
+or
+
+; The migration guide lists each flag that tally 2.0 renames or removes.
+(declare-fun done (String) Bool)
+(assert (= (done \"breaking changes\") true))
+
+therefore
+
+; Every example in the migration guide runs under tally 2.0.
+(declare-fun done (String) Bool)
+(assert (= (done \"guide examples\") true))"

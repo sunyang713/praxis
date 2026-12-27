@@ -1,8 +1,8 @@
 #!/usr/bin/env sh
-echo "The site's check fetches blog.example.org and finds no link to the feed on its home page." >&2
-read -r kind _
-case "$kind" in
-  statement) ;;
-  *) exit 1 ;;
-esac
-awk '/home page/ { page = 1 } /"feed link"/ { link = 1 } END { exit (page ? link : 1) }'
+echo "The site's check, which fetches blog.example.org and finds a title and no link to the feed on its home page, and proves the statement of the title, by the whole text of the statement, and proves no other claim." >&2
+awk '
+BEGIN { RS = "\001"; count = split(ARGV[1], given, "\n\n"); ARGV[1] = "" }
+{ claim = claim $0 }
+END { for (i = 1; i <= count; i++) if (claim == "statement " length(given[i]) "\n" given[i]) exit 0; exit 1 }' "; The blog's home page has a title.
+(declare-fun done (String) Bool)
+(assert (= (done \"home page title\") true))"

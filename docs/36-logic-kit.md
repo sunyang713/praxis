@@ -8,7 +8,7 @@ The kit reads each statement of a view with `praxis_machines::smt::statement`, t
 
 ## The relations
 
-| Relation | Relates a statement to | The Sudoku's px-23 |
+| Relation | Relates a statement to | The Sudoku's px-130 |
 |---|---|---|
 | `declares` | Each symbol that it declares with `declare-sort`, `declare-const`, or `declare-fun`: the method `declared` of the parser | `cell` |
 | `uses` | Each symbol that it declares and that an assertion names outside the scope of a variable of the same name that `forall`, `exists`, or `let` binds: the method `used` of the parser | `cell` |
@@ -50,11 +50,11 @@ The web interface adds the logic kit's relations to every view that it reads, so
 
 | Query | Answer |
 |---|---|
-| `(image (converse cell-1) "3")` | Every claim about row 3: the 9 statements px-9 to px-12, the four cells that the puzzle prints, and px-59, px-61, px-63, px-65, and px-67, the five that the strategy deduces |
-| `(image premise (image (converse conclusion) (intersect (image (converse cell-1) "3") (image (converse cell-2) "4"))))` | The claims that the step for the cell at row 3, column 4 used: the 7 premises of px-62, which are the rule px-1, the printed cells px-13, px-23, px-29, and px-32, and the deduced cells px-39 and px-51 |
-| `(image (converse uses) "cell")` | The 83 statements that use the symbol `cell`: the rule px-1, the 81 cells, and the goal px-36 |
-| `(intersect (image (converse uses) "cell") (image (converse cell) (image cell *)))` | The 81 cells: px-2 to px-35, and the odd numbers from px-37 to px-129. The rule and the goal use the symbol `cell` and assert no equation of it |
-| `(image cell "px-23")` | The value `3` |
+| `(image (converse cell-1) "3")` | The 9 statements that give a cell of row 3 its digit: px-116 to px-119, the four cells that the puzzle prints, and the five that the strategy deduces |
+| `(image premise (image (converse conclusion) (intersect (image (converse cell-1) "2") (image (converse cell-2) "1"))))` | The premises of the step for the cell at row 2, column 1, the first cell that the strategy deduces: px-10, the statement that the cell holds a digit from 1 to 9, and the eight statements that exclude a digit from the cell |
+| `(image (converse uses) "cell")` | Every statement of the store, since each declares the symbol `cell` and asserts with it: the 108 statements of the rule, px-1 to px-108, the 81 cells, the exclusions, and the goal px-143 |
+| `(intersect (image (converse uses) "cell") (image (converse cell) (image cell *)))` | The 81 cells: px-109 to px-142, and the 47 that the strategy deduces. The statements of the rule, the exclusions, and the goal use the symbol `cell` and assert no ground equation of it |
+| `(image cell "px-130")` | The value `3` |
 | `(image declares "px-1")` | The value `cell` |
 
 ## The tests

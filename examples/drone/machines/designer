@@ -1,8 +1,52 @@
 #!/usr/bin/env sh
-echo "The designer's choice, which makes a part the drone's by choosing it." >&2
-read -r kind _
-case "$kind" in
-  statement) ;;
-  *) exit 1 ;;
-esac
-awk '/^\(assert \(= [a-z-]+ \|/ { found = 1 } END { exit (found ? 0 : 1) }'
+echo "The designer's choice, which makes a part the drone's by choosing it, and proves each choice that the two designers made, by the whole text of the statement, and proves no other claim." >&2
+awk '
+BEGIN { RS = "\001"; count = split(ARGV[1], given, "\n\n"); ARGV[1] = "" }
+{ claim = claim $0 }
+END { for (i = 1; i <= count; i++) if (claim == "statement " length(given[i]) "\n" given[i]) exit 0; exit 1 }' "; The drone's frame is the 5-inch frame.
+(declare-sort Part 0)
+(declare-const |the 5-inch frame| Part)
+(declare-const frame Part)
+(assert (= frame |the 5-inch frame|))
+
+; The drone's motors are the 2004 1700 kV motor.
+(declare-sort Part 0)
+(declare-const |the 2004 1700 kV motor| Part)
+(declare-const motors Part)
+(assert (= motors |the 2004 1700 kV motor|))
+
+; The drone's propellers are the 5-inch tri-blade propeller.
+(declare-sort Part 0)
+(declare-const |the 5-inch tri-blade propeller| Part)
+(declare-const propellers Part)
+(assert (= propellers |the 5-inch tri-blade propeller|))
+
+; The drone's battery is the 4S 1500 mAh pack.
+(declare-sort Part 0)
+(declare-const |the 4S 1500 mAh pack| Part)
+(declare-const battery Part)
+(assert (= battery |the 4S 1500 mAh pack|))
+
+; The drone's flight controller is the F4 flight stack.
+(declare-sort Part 0)
+(declare-const |the F4 flight stack| Part)
+(declare-const controller Part)
+(assert (= controller |the F4 flight stack|))
+
+; The drone's camera is the HD camera.
+(declare-sort Part 0)
+(declare-const |the HD camera| Part)
+(declare-const camera Part)
+(assert (= camera |the HD camera|))
+
+; The drone's payload is the gas sensor.
+(declare-sort Part 0)
+(declare-const |the gas sensor| Part)
+(declare-const payload Part)
+(assert (= payload |the gas sensor|))
+
+; The drone's battery is the 6S 1300 mAh pack.
+(declare-sort Part 0)
+(declare-const |the 6S 1300 mAh pack| Part)
+(declare-const battery Part)
+(assert (= battery |the 6S 1300 mAh pack|))"

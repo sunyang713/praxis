@@ -1,8 +1,8 @@
 #!/usr/bin/env sh
-echo "The feed validator reads blog.example.org/feed.xml as XML." >&2
-read -r kind _
-case "$kind" in
-  statement) ;;
-  *) exit 1 ;;
-esac
-awk '/feed\.xml/ { found = 1 } END { exit (found ? 0 : 1) }'
+echo "The feed validator, which reads blog.example.org/feed.xml as XML and proves the statement that the feed is well-formed, by the whole text of the statement, and proves no other claim." >&2
+awk '
+BEGIN { RS = "\001"; count = split(ARGV[1], given, "\n\n"); ARGV[1] = "" }
+{ claim = claim $0 }
+END { for (i = 1; i <= count; i++) if (claim == "statement " length(given[i]) "\n" given[i]) exit 0; exit 1 }' "; The blog's feed, blog.example.org/feed.xml, is well-formed XML.
+(declare-fun done (String) Bool)
+(assert (= (done \"feed\") true))"

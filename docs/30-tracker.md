@@ -30,9 +30,20 @@ The file writes the plan of each goal as the work reaches it, and runs each mach
 
 The store has two named views, `default` and `sources`. Each has the goals px-1, px-27, and px-48 and sets px-3 and px-6 aside. The named view `default` trusts the planner's key, the two people's keys, and the four machines' keys, and assigns each machine its claims. The named view `sources` trusts the two people's keys and the four machines' keys and not the planner's key, so it shows where the work stands: a claim has an `accept` there only from Ana, from Ben, or from a machine.
 
+## The machines
+
+Four machines prove the tracker's claims, and none asks a model. Each proves a claim when its statements, each by its whole text with its line of English, are the statements of a claim that the machine's source gives, and exits 1 on any other claim.
+
+- `reader`, the plan's reader, gives three steps that conclude a milestone from its parts, px-10, px-14, and px-38, and the NOT px-47 of the four facts. A claim with one premise more or fewer, or with another conclusion, is another claim, and the reader exits 1 on it.
+- `feed-check`, the feed validator, gives px-11, the statement that the feed is well-formed XML.
+- `site-check`, the site's check, gives px-13, the statement that the home page has a title. It is assigned px-12 as well, the statement that the home page links to the feed, and exits 1 on it, since the check found no such link.
+- `publish`, the publish job, gives px-24, the step from Ben's approval of 'Why we write claims' to the published post.
+
 ## The second project
 
 [`examples/tracker-2/claims`](../examples/tracker-2/claims) is a second store in the same vocabulary: Mira and Tom release version 2.0 of a command-line tool, `tally`, px-1, and publish its migration guide, px-18. The planner of the release writes every claim with the key `planner`, and Mira and Tom each sign their own judgements with the keys `mira` and `tom`. Two benchmarks are each assigned the speed of 2.0, px-4: the benchmark on Mira's laptop and the benchmark in CI. A step that built the macOS binaries without their notarization, px-11, is set aside, and px-16, which needs the notarization, corrects it. The store's two named views, `default` and `sources`, differ as the tracker's do: each has the goals px-1 and px-18 and sets px-11 aside, and `sources` trusts the keys of Mira, Tom, and the four machines and not the planner's key. The approach draws it unchanged, since it reads the vocabulary and not the store's name.
+
+Its four machines read a claim as the tracker's do, by the whole text of each statement. `tests`, the test suite, gives the steps px-9 and px-22, and `release`, the release job, gives the step px-10. `bench-laptop`, the benchmark on Mira's laptop, gives px-4, the statement that `tally` 2.0 sums the file in under 4 seconds. `bench-ci`, the benchmark in CI, gives one statement, the 4.3 seconds that it measured, which the store does not hold, so it exits 1 on px-4.
 
 ## In the web interface
 
@@ -40,4 +51,4 @@ The tracker and its second project open on [the approach](23-web-interface.md#th
 
 ## The tests
 
-`make check` builds each of the two stores from nothing by running its file `claims`, runs `praxis verify` on it, and runs `praxis log` on it. No test reads a store's claims or its named views. `make demo` builds each store and writes its log for the site.
+`make demo` builds each of the two stores from nothing by running its file `claims`, runs `praxis verify` on it, and writes its log for the site. The check builds neither store, and no test reads a store's claims or its named views.

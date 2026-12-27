@@ -1,8 +1,92 @@
 #!/usr/bin/env sh
-echo "The engineer's handbook: how a drone's figures follow from its parts, and which parts go together." >&2
-read -r kind _
-case "$kind" in
-  statement) ;;
-  *) exit 1 ;;
-esac
-awk '/\|/ { named = 1 } /^\(declare-sort Part 0\)$/ { sorted = 1 } END { exit (sorted && !named ? 0 : 1) }'
+echo "The engineer's handbook, which proves each of its nine rules, how a drone's figures follow from its parts and which parts go together, by the whole text of the statement, and proves no other claim." >&2
+awk '
+BEGIN { RS = "\001"; count = split(ARGV[1], given, "\n\n"); ARGV[1] = "" }
+{ claim = claim $0 }
+END { for (i = 1; i <= count; i++) if (claim == "statement " length(given[i]) "\n" given[i]) exit 0; exit 1 }' "; The drone's all-up mass in grams is the mass of its frame, battery, flight controller, camera and payload, and of a motor and a propeller on each arm.
+(declare-sort Part 0)
+(declare-fun mass (Part) Real)
+(declare-fun arms (Part) Real)
+(declare-const frame Part)
+(declare-const motors Part)
+(declare-const propellers Part)
+(declare-const battery Part)
+(declare-const controller Part)
+(declare-const camera Part)
+(declare-const payload Part)
+(declare-const all-up-mass Real)
+(assert (= (+ (mass frame) (* (arms frame) (+ (mass motors) (mass propellers))) (mass battery) (mass controller) (mass camera) (mass payload)) all-up-mass))
+
+; The drone's parts cost the price of its frame, battery, flight controller, camera and payload, and of a motor and a propeller for each arm.
+(declare-sort Part 0)
+(declare-fun price (Part) Real)
+(declare-fun arms (Part) Real)
+(declare-const frame Part)
+(declare-const motors Part)
+(declare-const propellers Part)
+(declare-const battery Part)
+(declare-const controller Part)
+(declare-const camera Part)
+(declare-const payload Part)
+(declare-const total-price Real)
+(assert (= (+ (price frame) (* (arms frame) (+ (price motors) (price propellers))) (price battery) (price controller) (price camera) (price payload)) total-price))
+
+; The drone's full thrust is the thrust of one motor with its propeller times the frame's arms.
+(declare-sort Part 0)
+(declare-fun arms (Part) Real)
+(declare-fun thrust (Part Part) Real)
+(declare-const frame Part)
+(declare-const motors Part)
+(declare-const propellers Part)
+(declare-const full-thrust Real)
+(assert (= (* (arms frame) (thrust motors propellers)) full-thrust))
+
+; The drone's peak current is the current of one motor with its propeller times the frame's arms.
+(declare-sort Part 0)
+(declare-fun arms (Part) Real)
+(declare-fun current (Part Part) Real)
+(declare-const frame Part)
+(declare-const motors Part)
+(declare-const propellers Part)
+(declare-const peak-current Real)
+(assert (= (* (arms frame) (current motors propellers)) peak-current))
+
+; In a hover, the drone's power in watts times the grams that its motors lift for each watt is its all-up mass.
+(declare-sort Part 0)
+(declare-fun efficiency (Part Part) Real)
+(declare-const motors Part)
+(declare-const propellers Part)
+(declare-const hover-power Real)
+(declare-const all-up-mass Real)
+(assert (= (* hover-power (efficiency motors propellers)) all-up-mass))
+
+; The drone flies on 80 percent of its pack's energy, so its flight time in minutes times its hover power in watts is 48 times the pack's watt-hours.
+(declare-sort Part 0)
+(declare-fun energy (Part) Real)
+(declare-const battery Part)
+(declare-const flight-time Real)
+(declare-const hover-power Real)
+(assert (= (* flight-time hover-power) (* 48 (energy battery))))
+
+; The battery's full voltage is at most the voltage for which the motors are rated.
+(declare-sort Part 0)
+(declare-fun voltage (Part) Real)
+(declare-fun rated-voltage (Part) Real)
+(declare-const battery Part)
+(declare-const motors Part)
+(assert (<= (voltage battery) (rated-voltage motors)))
+
+; The drone's peak current is at most the current that its battery gives without a pause.
+(declare-sort Part 0)
+(declare-fun max-current (Part) Real)
+(declare-const battery Part)
+(declare-const peak-current Real)
+(assert (<= peak-current (max-current battery)))
+
+; The propellers are at most as wide as the largest propeller that the frame takes.
+(declare-sort Part 0)
+(declare-fun diameter (Part) Real)
+(declare-fun largest-propeller (Part) Real)
+(declare-const propellers Part)
+(declare-const frame Part)
+(assert (<= (diameter propellers) (largest-propeller frame)))"
