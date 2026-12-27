@@ -287,13 +287,11 @@ fn counted(count: usize, noun: &str) -> String {
 fn standing(states: &[&str]) -> String {
     let has = |state: &str| states.contains(&state);
     [
-        (has("unborn"), "Not in the log at this position."),
         (has("contradiction"), "In a conflict."),
         (has("aside"), "Set aside."),
         (has("contested"), "Contested."),
         (has("derived"), "Derived."),
         (has("accepted") && !has("derived"), "Accepted."),
-        (has("open") && !has("aside"), "Not yet accepted."),
     ]
     .into_iter()
     .filter_map(|(holds, words)| holds.then_some(words))
@@ -775,20 +773,17 @@ impl<'a> Map<'a> {
             .and_then(|entry| entry.conclusion.as_deref())
     }
 
-    fn upheld(&self, id: &str) -> Option<&'a Claim> {
-        let read = self.context.read;
-        self.context
-            .end
-            .view
-            .claims
-            .get(id)
-            .filter(|entry| {
-                read.accepted.contains(id)
-                    && entry
-                        .premises
-                        .iter()
-                        .all(|premise| read.accepted.contains(premise))
-            })
+    fn said(&self, id: &str) -> String {
+        let states = self.context.read.states(id);
+        let lead = match (states.contains(&"unborn"), states.contains(&"open")) {
+            (true, _) => "not in the log at this position: ",
+            (false, true) => "not yet proved: ",
+            (false, false) => "",
+        };
+        capitalised(&match self.rules.get(id) {
+            Some(word) => format!("{lead}the rule of {word}: {}", (self.context.reading)(id)),
+            None => format!("{lead}{}.", self.phrase(id)),
+        })
     }
 
     fn sources(&self, pairs: &BTreeSet<(String, String)>, id: &str) -> Vec<String> {
@@ -862,12 +857,9 @@ impl<'a> Map<'a> {
 
     fn titled(&self, id: &str) -> String {
         let standing = standing(&self.context.read.states(id));
-        match self.rules.get(id) {
-            Some(word) => format!(
-                "The rule of {word}: {} {standing}",
-                (self.context.reading)(id)
-            ),
-            None => format!("{}. {standing}", capitalised(&self.phrase(id))),
+        match standing.as_str() {
+            "" => self.said(id),
+            _ => format!("{} {standing}", self.said(id)),
         }
     }
 
@@ -1125,6 +1117,7 @@ impl<'a> Map<'a> {
                 )
             })
             .collect();
+        let upheld = self.context.read.upheld();
         located
             .iter()
             .enumerate()
@@ -1138,9 +1131,11 @@ impl<'a> Map<'a> {
                 let [x, y] = site
                     .and_then(|site| self.spots.get(site).copied())
                     .unwrap_or([RING, RING]);
-                let base = self
-                    .upheld(not)
-                    .map_or("conflict", |_| "conflict contradiction");
+                let base = if upheld.contains(*not) {
+                    "conflict contradiction"
+                } else {
+                    "conflict"
+                };
                 self.shown("button", base, not)
                     .place([x - radius, y - radius, 2.0 * radius, 2.0 * radius])
                     .with([item("span", "bottom").text("⊥")])
@@ -1249,6 +1244,7 @@ impl<'a> Map<'a> {
     }
 
     fn proofs(&self) -> Vec<Item> {
+        let upheld = self.context.read.upheld();
         self.steps(Fact::Reaches)
             .into_iter()
             .filter(|step| self.logged(step).is_some())
@@ -1260,7 +1256,7 @@ impl<'a> Map<'a> {
                 let [x1, y1] = self.origin(step)?;
                 let class = [
                     "proof",
-                    self.upheld(step).map_or("", |_| " live"),
+                    if upheld.contains(step) { " live" } else { "" },
                     if self
                         .subject
                         .is_some_and(|subject| subject.step == Some(step))
@@ -1749,11 +1745,7 @@ impl<'a> Map<'a> {
                     })
                     .collect()
             });
-        let head = match self.rules.get(claim) {
-            Some(word) => format!("The rule of {word}: {}", (self.context.reading)(claim)),
-            None => format!("{}.", capitalised(&self.phrase(claim))),
-        };
-        std::iter::once(head)
+        std::iter::once(self.said(claim))
             .chain((!proved.is_empty()).then(|| format!("Proved by {}.", listed(&proved))))
             .chain(
                 (!doubted.is_empty())
@@ -1848,18 +1840,23 @@ impl<'a> Map<'a> {
             .iter()
             .filter(|premise| !read.accepted.contains(**premise))
             .count();
-        let how = match (read.accepted.contains(step), missing) {
-            (true, 0) => format!(
-                " {} proved it from {}, each accepted here.",
+        let how = match (read.upheld().contains(step), read.accepted.contains(step)) {
+            (true, _) => format!(
+                "{because} {} proved it from {}, each accepted here.",
                 capitalised(&listed(&proved)),
                 counted(premises.len(), "statement")
             ),
-            (true, count) => format!(
-                " {} proved that it follows, but {count} of its {} are not accepted here.",
+            (false, true) => format!(
+                " {} proved that it follows from {}, but {missing} of them {} not accepted here.",
                 capitalised(&listed(&proved)),
-                counted(premises.len(), "premise")
+                counted(premises.len(), "statement"),
+                if missing == 1 { "is" } else { "are" }
             ),
-            (false, _) => " No trusted machine has proved this derivation.".to_owned(),
+            (false, false) => format!(
+                " A derivation of it from {} is in the log, and no trusted machine has proved the \
+                 derivation yet.",
+                counted(premises.len(), "statement")
+            ),
         };
         let others = self
             .ordered
@@ -1876,10 +1873,7 @@ impl<'a> Map<'a> {
             1 => " One other derivation of it is not proved here.".to_owned(),
             count => format!(" {count} other derivations of it are not proved here."),
         };
-        format!(
-            "{}.{because}{how}{elsewhere}",
-            capitalised(&self.phrase(claim))
-        )
+        format!("{}{how}{elsewhere}", self.said(claim))
     }
 
     fn conflicted(&self, not: &str) -> String {
@@ -1890,10 +1884,19 @@ impl<'a> Map<'a> {
             .map(|premise| self.phrase(premise))
             .collect();
         let proved = self.sources(&read.view.accept, not);
-        let verdict = match (read.accepted.contains(not), self.upheld(not)) {
-            (true, Some(_)) => "Every one of them is accepted here, so they are in a conflict.",
-            (true, None) => "Not all of them are accepted here, so they are in no conflict.",
-            (false, _) => "No trusted machine has proved that they cannot all be true.",
+        let (claimed, verdict) = match (read.accepted.contains(not), read.upheld().contains(not)) {
+            (true, true) => (
+                "these cannot all be true",
+                "Every one of them is accepted here, so they are in a conflict.",
+            ),
+            (true, false) => (
+                "these cannot all be true",
+                "Not all of them are accepted here, so they are in no conflict.",
+            ),
+            (false, _) => (
+                "not yet proved that these cannot all be true",
+                "No trusted machine has proved it here.",
+            ),
         };
         let by = if proved.is_empty() {
             String::new()
@@ -1901,7 +1904,7 @@ impl<'a> Map<'a> {
             format!(", as {} proved", listed(&proved))
         };
         format!(
-            "{}: these cannot all be true{by}. {verdict}",
+            "{}: {claimed}{by}. {verdict}",
             capitalised(&listed(&parts))
         )
     }

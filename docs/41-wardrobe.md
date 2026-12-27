@@ -4,6 +4,8 @@ The wardrobe is an example store that decides what the wearer wears on each day 
 
 The logs of the built stores, <a href="../../logs/wardrobe.txt">of the first wardrobe</a> and <a href="../../logs/wardrobe-2.txt">of the second</a>, are the text that `praxis log` prints for each; `make demo` writes that text into the site, and no file of the tree contains it.
 
+Both weeks, with their forecasts, garments, calendars, and rules, are invented for the examples.
+
 ## The store
 
 [`examples/wardrobe/claims`](../examples/wardrobe/claims) is the whole example: one file of `praxis` commands, which one rule of the root `Makefile` runs in a copy of the folder `examples/wardrobe` before it runs `praxis verify` on the store. No step of the build asks a model. Its first lines make the key `wearer`, the wearer's key, and trust it in the named view `default`, and the file writes every statement with that key. Each statement is [SMT-LIB](35-smt-lib.md) with its line of English in a comment on its first line, and the statements declare the sort `Garment`, the functions `top`, `bottom` and `shoes` from a day to a garment, and each fact of a garment as a function of the garment, identically wherever they use them:

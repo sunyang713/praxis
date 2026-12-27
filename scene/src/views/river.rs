@@ -224,7 +224,6 @@ fn capitalised(text: &str) -> String {
 fn spoken(states: &[&str]) -> String {
     let has = |state: &str| states.contains(&state);
     [
-        ("unborn", "It is not in the log at this position."),
         ("contradiction", "It is in a contradiction."),
         ("aside", "It is set aside."),
         ("contested", "It is contested."),
@@ -232,20 +231,26 @@ fn spoken(states: &[&str]) -> String {
     .into_iter()
     .filter(|(state, _)| has(state))
     .map(|(_, words)| words)
-    .chain(
-        match (
-            has("derived"),
-            has("accepted"),
-            has("open") && !has("aside"),
-        ) {
-            (true, ..) => Some("It is derived."),
-            (false, true, _) => Some("It is accepted."),
-            (false, false, true) => Some("It is not yet accepted."),
-            (false, false, false) => None,
-        },
-    )
+    .chain(match (has("derived"), has("accepted")) {
+        (true, _) => Some("It is derived."),
+        (false, true) => Some("It is accepted."),
+        (false, false) => None,
+    })
     .collect::<Vec<&str>>()
     .join(" ")
+}
+
+fn told(states: &[&str], reading: &str) -> String {
+    let lead = match (states.contains(&"unborn"), states.contains(&"open")) {
+        (true, _) => "Not in the log at this position: ",
+        (false, true) => "Not yet proved: ",
+        (false, false) => "",
+    };
+    let state = spoken(states);
+    match state.as_str() {
+        "" => format!("{lead}{reading}"),
+        _ => format!("{lead}{reading} {state}"),
+    }
 }
 
 fn placing(kinds: &BTreeSet<Measure>) -> Option<Place> {
@@ -361,6 +366,7 @@ fn rested<'a>(
     depths: &BTreeMap<String, usize>,
     sheet: &Sheet<'a>,
     number: &dyn Fn(&String) -> usize,
+    sound: &BTreeSet<String>,
 ) -> BTreeMap<&'a String, BTreeSet<&'a String>> {
     sheet
         .key
@@ -371,25 +377,25 @@ fn rested<'a>(
         .fold(
             BTreeMap::<&'a String, BTreeSet<&'a String>>::new(),
             |bases, (_, _, id)| {
-                let basis: BTreeSet<&'a String> = end
+                let basis: BTreeSet<&'a String> = match end
                     .conclusion
                     .iter()
-                    .filter(|(_, concluded)| concluded == id)
+                    .filter(|(step, concluded)| concluded == id && sound.contains(step))
                     .map(|(step, _)| step)
                     .min_by_key(|step| number(step))
-                    .and_then(|step| end.claims.get(step))
-                    .map_or_else(
-                        || BTreeSet::from([id]),
-                        |entry| {
-                            entry
-                                .premises
-                                .iter()
-                                .filter_map(|premise| bases.get(premise))
-                                .flatten()
-                                .copied()
-                                .collect()
-                        },
-                    );
+                {
+                    Some(step) => match end.claims.get(step) {
+                        Some(entry) => entry
+                            .premises
+                            .iter()
+                            .filter_map(|premise| bases.get(premise))
+                            .flatten()
+                            .copied()
+                            .collect(),
+                        None => BTreeSet::from([id]),
+                    },
+                    None => BTreeSet::from([id]),
+                };
                 bases.into_iter().chain([(id, basis)]).collect()
             },
         )
@@ -585,7 +591,9 @@ fn draw(context: &Context<'_>) -> Result<Item, String> {
             .unwrap_or(usize::MAX)
     };
     let sheet = &tabled(end, &number);
-    let bases = &rested(end, context.depths, sheet, &number);
+    let sound = read.upheld();
+    let bases = &rested(end, context.depths, sheet, &number, &context.end.upheld());
+    let grounds = &rested(end, context.depths, sheet, &number, &sound);
     let focus = (context.id)(&context.state.focus);
     let world = &chosen(
         sheet,
@@ -618,15 +626,7 @@ fn draw(context: &Context<'_>) -> Result<Item, String> {
     let subject: Option<&String> = picked.map(|id| outcome(end, id));
     let current: Option<&String> = now.map(|id| outcome(end, id));
     let present = |id: &String| read.view.claims.contains_key(id);
-    let live = |id: &String| {
-        read.accepted.contains(id)
-            && end.claims.get(id).is_some_and(|entry| {
-                entry
-                    .premises
-                    .iter()
-                    .all(|premise| read.accepted.contains(premise))
-            })
-    };
+    let live = |id: &String| sound.contains(id);
     let worldly: BTreeSet<&String> = world.values().copied().collect();
     let step: Option<&String> = subject.and_then(|claim| {
         picked
@@ -976,11 +976,7 @@ fn draw(context: &Context<'_>) -> Result<Item, String> {
         } else {
             format!(" {}.", capitalised(&said.join("; ")))
         };
-        format!(
-            "{} {}{by}",
-            (context.reading)(id),
-            spoken(&read.states(id))
-        )
+        format!("{}{by}", told(&read.states(id), &(context.reading)(id)))
     };
     let celled = |placed: &Placed<'_>| -> Item {
         let id = placed.id;
@@ -988,9 +984,10 @@ fn draw(context: &Context<'_>) -> Result<Item, String> {
         let forked = placed.chosen
             && states.contains(&"derived")
             && !states.contains(&"contested")
-            && bases
-                .get(id)
-                .is_some_and(|basis| basis.iter().any(|input| contested.contains(*input)));
+            && match grounds.get(id) {
+                Some(basis) => basis.iter().any(|input| contested.contains(*input)),
+                None => false,
+            };
         let classes = [
             "cell",
             placed.key.measure.class(),
@@ -1010,14 +1007,14 @@ fn draw(context: &Context<'_>) -> Result<Item, String> {
             .place(placed.rect)
     };
     let labelled = |side: &str, rect: [f64; 4], text: &str, rule: Option<&String>| -> Item {
-        rule.map_or_else(
-            || {
+        match rule {
+            None => {
                 item("span", &format!("label {side}"))
                     .key(&format!("{side} {text}"))
                     .text(text)
                     .place(rect)
-            },
-            |rule| {
+            }
+            Some(rule) => {
                 let classes = ["label", side]
                     .into_iter()
                     .chain(read.states(rule))
@@ -1028,14 +1025,13 @@ fn draw(context: &Context<'_>) -> Result<Item, String> {
                     .key(rule)
                     .text(&format!("{text} ƒ"))
                     .title(&format!(
-                        "The formula of {text}: {} {}",
-                        (context.reading)(rule),
-                        spoken(&read.states(rule))
+                        "The formula of {text}: {}",
+                        told(&read.states(rule), &(context.reading)(rule))
                     ))
                     .to(&focusing(rule))
                     .place(rect)
-            },
-        )
+            }
+        }
     };
     let first = months.first().copied().unwrap_or(1);
     let leftward: Vec<(f64, (String, Option<&String>))> = centred(&cash_at(opening), &placed)
@@ -1183,9 +1179,8 @@ fn draw(context: &Context<'_>) -> Result<Item, String> {
             item("button", &classes)
                 .key(id)
                 .title(&format!(
-                    "The check: {} {}",
-                    (context.reading)(id),
-                    spoken(&read.states(id))
+                    "The check: {}",
+                    told(&read.states(id), &(context.reading)(id))
                 ))
                 .to(&focusing(id))
                 .place(rect)
@@ -1200,11 +1195,7 @@ fn draw(context: &Context<'_>) -> Result<Item, String> {
                     .find(|placed| placed.id == premise)
                     .map(|placed| placed.rect)
             })?;
-            let broken = read.accepted.contains(*not)
-                && entry
-                    .premises
-                    .iter()
-                    .all(|premise| read.accepted.contains(premise));
+            let broken = sound.contains(*not);
             let classes = std::iter::once("breach")
                 .chain(read.states(not))
                 .chain(broken.then_some("broken"))
@@ -1221,7 +1212,12 @@ fn draw(context: &Context<'_>) -> Result<Item, String> {
                     .key(not)
                     .text("⊥")
                     .title(&format!(
-                        "These cannot all hold together: {}",
+                        "{}: {}",
+                        if read.accepted.contains(*not) {
+                            "These cannot all hold together"
+                        } else {
+                            "Not yet proved that these cannot all hold together"
+                        },
                         joined(&readings)
                     ))
                     .to(&focusing(not))
@@ -1284,16 +1280,20 @@ fn draw(context: &Context<'_>) -> Result<Item, String> {
             })
             .map(|action| format!("{} proved", (context.named)(&action.key)))
             .collect();
-        match (live(step), read.accepted.contains(step)) {
-            (true, _) => format!(", a step that {}", joined(&provers)),
-            (false, true) => ", a step whose premises are not all accepted here".to_owned(),
-            (false, false) => ", a step that no trusted machine has proved here".to_owned(),
+        format!(", a step that {}", joined(&provers))
+    };
+    let waits = |step: &String| -> &'static str {
+        if read.accepted.contains(step) {
+            "the premises of the step are not all accepted here"
+        } else {
+            "the step is not yet proved here"
         }
     };
-    let caption: String = subject.map_or_else(String::new, |claim| {
+    let caption: String = match subject {
+        None => String::new(),
+        Some(claim) => {
         let states = read.states(claim);
-        let reading = (context.reading)(claim);
-        let state = spoken(&states);
+        let said = told(&states, &(context.reading)(claim));
         let ordered: Vec<&String> = lit
             .iter()
             .filter_map(|premise| {
@@ -1314,12 +1314,11 @@ fn draw(context: &Context<'_>) -> Result<Item, String> {
             nots.iter()
                 .filter(|(not, entry)| {
                     entry.premises.contains(claim)
-                        && read.accepted.contains(*not)
-                        && (!broken
-                            || entry
-                                .premises
-                                .iter()
-                                .all(|premise| read.accepted.contains(premise)))
+                        && if broken {
+                            sound.contains(*not)
+                        } else {
+                            read.accepted.contains(*not)
+                        }
                 })
                 .flat_map(|(_, entry)| {
                     entry
@@ -1336,13 +1335,14 @@ fn draw(context: &Context<'_>) -> Result<Item, String> {
         } else {
             format!(" It cannot hold together with: {}.", joined(&clashes))
         };
-        let rests: Vec<String> = bases
-            .get(claim)
-            .into_iter()
-            .flatten()
-            .filter(|input| **input != claim && contested.contains(**input))
-            .map(|input| (context.reading)(input))
-            .collect();
+        let rests: Vec<String> = match grounds.get(claim) {
+            Some(basis) => basis
+                .iter()
+                .filter(|input| **input != claim && contested.contains(**input))
+                .map(|input| (context.reading)(input))
+                .collect(),
+            None => Vec::new(),
+        };
         let rest = if rests.is_empty() {
             String::new()
         } else {
@@ -1353,15 +1353,55 @@ fn draw(context: &Context<'_>) -> Result<Item, String> {
             .get(claim)
             .is_some_and(|entry| !entry.premises.is_empty() && entry.conclusion.is_none());
         match (states.contains(&"unborn"), not, sheet.key.get(claim), step) {
-            (true, ..) => format!("{reading} {state}"),
-            (false, true, ..) => format!(
-                "These cannot all hold together: {}. {state}",
-                joined(
+            (false, true, ..) => {
+                let state = spoken(&states);
+                let head = if read.accepted.contains(claim) {
+                    "These cannot all hold together"
+                } else {
+                    "Not yet proved that these cannot all hold together"
+                };
+                let readings = joined(
                     &lit.iter()
                         .map(|premise| (context.reading)(premise))
-                        .collect::<Vec<String>>()
-                )
-            ),
+                        .collect::<Vec<String>>(),
+                );
+                match state.as_str() {
+                    "" => format!("{head}: {readings}."),
+                    _ => format!("{head}: {readings}. {state}"),
+                }
+            }
+            (false, false, None, _) => match (
+                defines.contains_key(claim),
+                checks.iter().any(|(id, _)| *id == claim),
+            ) {
+                (true, _) => format!("The formula: {said}{lost}"),
+                (false, true) => {
+                    let failing = against(false);
+                    let cells = lit
+                        .iter()
+                        .filter(|premise| sheet.key.contains_key(**premise))
+                        .count();
+                    match (failing.is_empty(), step) {
+                        (false, _) => format!(
+                            "The check: {said} It fails: it cannot hold together with {}.{lost}",
+                            joined(&failing)
+                        ),
+                        (true, Some(step)) => match live(step) {
+                            true => format!(
+                                "The check: {said} It follows from {cells} cells{}.{lost}",
+                                stepped(step)
+                            ),
+                            false => format!(
+                                "The check: {said} A step concludes it from {cells} cells, and \
+                                 {}.{lost}",
+                                waits(step)
+                            ),
+                        },
+                        (true, None) => format!("The check: {said}{lost}"),
+                    }
+                }
+                (false, false) => said,
+            },
             (false, false, Some(key), Some(step)) => {
                 let (minus, plus): (Vec<&String>, Vec<&String>) =
                     ordered.iter().copied().partition(|id| {
@@ -1379,53 +1419,38 @@ fn draw(context: &Context<'_>) -> Result<Item, String> {
                     Measure::Total => "the year's totals".to_owned(),
                     Measure::Earned | Measure::Spent | Measure::Rate => key.line.clone(),
                 };
-                let made = if minus.is_empty() {
-                    format!("It rests on {}", words(&plus))
+                let basis = if minus.is_empty() {
+                    words(&plus)
                 } else {
-                    format!("It is {}, less {}", words(&plus), words(&minus))
+                    format!("{}, less {}", words(&plus), words(&minus))
                 };
-                format!(
-                    "{reading} {state} {made}, by the formula of {formula}{}.{rest}{clash}{lost}",
-                    stepped(step)
-                )
+                let made = if live(step) {
+                    format!(
+                        "{} {basis}, by the formula of {formula}{}.",
+                        if minus.is_empty() { "It rests on" } else { "It is" },
+                        stepped(step)
+                    )
+                } else {
+                    format!(
+                        "A step takes it from {basis}, by the formula of {formula}, and {}.",
+                        waits(step)
+                    )
+                };
+                format!("{said} {made}{rest}{clash}{lost}")
             }
             (false, false, Some(_), None) => {
-                let said = sourced(claim);
-                let by = if said.is_empty() {
+                let signed = sourced(claim);
+                let by = if signed.is_empty() {
                     " No source has signed it.".to_owned()
                 } else {
-                    format!(" {}.", capitalised(&said.join("; ")))
+                    format!(" {}.", capitalised(&signed.join("; ")))
                 };
-                format!("{reading} {state}{by}{clash}{lost}")
+                format!("{said}{by}{clash}{lost}")
             }
-            (false, false, None, _) => match (
-                defines.contains_key(claim),
-                checks.iter().any(|(id, _)| *id == claim),
-            ) {
-                (true, _) => format!("The formula: {reading} {state}{lost}"),
-                (false, true) => {
-                    let failing = against(false);
-                    let cells = lit
-                        .iter()
-                        .filter(|premise| sheet.key.contains_key(**premise))
-                        .count();
-                    match (failing.is_empty(), step) {
-                        (false, _) => format!(
-                            "The check: {reading} {state} It fails: it cannot hold together with \
-                             {}.{lost}",
-                            joined(&failing)
-                        ),
-                        (true, Some(step)) => format!(
-                            "The check: {reading} {state} It follows from {cells} cells{}.{lost}",
-                            stepped(step)
-                        ),
-                        (true, None) => format!("The check: {reading} {state}{lost}"),
-                    }
-                }
-                (false, false) => format!("{reading} {state}"),
-            },
+            (true, ..) => said,
         }
-    });
+        }
+    };
     let strip: Option<Item> = subject.zip(step).and_then(|(claim, step)| {
         let key = sheet.key.get(claim)?;
         let value = sheet.value.get(claim).copied()?;

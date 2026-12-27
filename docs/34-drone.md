@@ -2,6 +2,8 @@
 
 The drone is an example store of a configurator: the parts of a small camera drone with their figures, the rules that join the figures, the parts that two designers chose, and what follows from each choice, with each step proved by z3 through `smt-decides`. [`examples/drone/claims`](../examples/drone/claims) is the whole example: one file of `praxis` commands that calls no model. A reader with `praxis` installed runs the file line by line in a copy of the folder `examples/drone`, which contains the example's five machines, and one rule of the root `Makefile` runs the file and then runs `praxis verify` on the store. <a href="../../logs/drone.txt">The log of the built store</a> is the text that `praxis log` prints for it; `make demo` writes that text into the site, and no file of the tree contains it. [The web interface](23-web-interface.md) opens it on [the airframe](23-web-interface.md#the-airframe), which draws the drone from above to scale from the parts chosen.
 
+The parts, their figures, and the briefs of both drones are invented for the examples.
+
 ## The store
 
 Every statement is SMT-LIB with its English as its first line, so [the logic kit](36-logic-kit.md) relates each statement to its symbols and its values: `(assert (= (mass |the 5-inch frame|) 110))` relates to `the 5-inch frame` by `mass-1` and to `110` by `mass`, and `(assert (= battery |the 4S 1500 mAh pack|))` relates to `the 4S 1500 mAh pack` by `battery`.

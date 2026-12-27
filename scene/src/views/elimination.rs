@@ -424,10 +424,10 @@ fn capitalised(text: &str) -> String {
 }
 
 fn status(states: &[&str]) -> &'static str {
-    STATUS
-        .iter()
-        .find(|(state, _)| states.contains(state))
-        .map_or("not yet accepted", |(_, words)| words)
+    match STATUS.iter().find(|(state, _)| states.contains(state)) {
+        Some((_, words)) => words,
+        None => "not yet proved",
+    }
 }
 
 fn joined<'w>(parts: impl IntoIterator<Item = &'w str>) -> String {
@@ -461,6 +461,7 @@ fn draw(context: &Context<'_>) -> Result<Item, String> {
     let case = case(end);
     let count = case.hypotheses.len();
     let items = case.evidence.len();
+    let sound = read.upheld();
     let accepted = |id: &String| read.accepted.contains(id);
     let born = |id: &String| read.view.claims.contains_key(id);
     let present: Vec<bool> = case
@@ -491,27 +492,21 @@ fn draw(context: &Context<'_>) -> Result<Item, String> {
         })
         .collect();
     let stand = |at: usize| standing.get(at).copied().unwrap_or(Standing::Stands);
-    let live = |cut: &Cut<'_>| {
-        accepted(cut.step)
-            && end
-                .claims
-                .get(cut.step)
-                .is_some_and(|entry| entry.premises.is_subset(&read.accepted))
-    };
+    let live = |cut: &Cut<'_>| sound.contains(cut.step);
     let orbit = if count > CROWD { ORBITS[1] } else { ORBITS[0] };
     let centre = |at: usize| match stand(at) {
         Standing::Concluded => [SIDE / 2.0, SIDE / 2.0],
         Standing::Stands => polar(home(at, count), orbit),
         Standing::Fallen => polar(home(at, count), ORBITS[2]),
     };
-    let weight = |item: &String| {
+    let cutting = |item: &String, held: bool| {
         case.cuts
             .iter()
-            .filter(|cut| cut.evidence == Some(item))
+            .filter(|cut| cut.evidence == Some(item) && born(cut.step) && live(cut) == held)
             .map(|cut| cut.hypothesis)
             .collect::<BTreeSet<usize>>()
-            .len()
     };
+    let weight = |item: &String| cutting(item, true).len();
     let size = |item: &String| MARK[0] + MARK[1] * real(weight(item).min(3));
     let angle = |item: &String| {
         case.evidence
@@ -683,6 +678,13 @@ fn draw(context: &Context<'_>) -> Result<Item, String> {
         )
     };
     let quoted = |id: &String| format!("“{}”", (context.reading)(id));
+    let told = |id: &String| {
+        let state = status(&read.states(id));
+        match accepted(id) {
+            true => format!("{} It is {state}.", (context.reading)(id)),
+            false => format!("{}: {}", capitalised(state), (context.reading)(id)),
+        }
+    };
     let machine = |hash: &String| (context.named)(hash);
     let sources = |id: &String| {
         voices(read, id, &|action| praxis_log::exit(action.exit, || vec![action], Vec::new))
@@ -962,12 +964,17 @@ fn draw(context: &Context<'_>) -> Result<Item, String> {
             .iter()
             .filter(|(not, held)| born(not) && held.contains(&id))
             .flat_map(|(not, held)| {
-                let clash = accepted(not) && held.iter().all(|other| accepted(other));
+                let clash = sound.contains(*not);
                 held.iter()
                     .filter(|other| **other != id)
                     .map(|other| {
                         format!(
-                            "It cannot be true together with {} from {}{}.",
+                            "{} {} from {}{}.",
+                            if accepted(not) {
+                                "It cannot be true together with"
+                            } else {
+                                "Not yet proved here: that it cannot be true together with"
+                            },
                             quoted(other),
                             listed(&sources(other)),
                             if clash {
@@ -1045,31 +1052,39 @@ fn draw(context: &Context<'_>) -> Result<Item, String> {
         ]
     };
     let conflict_said = |at: usize| {
-        case.conflicts.get(at).map_or_else(Vec::new, |(not, held)| {
-            let clash = accepted(not) && held.iter().all(|id| accepted(id));
+        match case.conflicts.get(at) {
+            None => Vec::new(),
+            Some((not, held)) => {
+            let clash = sound.contains(*not);
             let pairs: Vec<String> = held
                 .iter()
                 .map(|id| format!("{} from {}", quoted(id), listed(&sources(id))))
                 .collect();
             vec![
                 format!(
-                    "{} cannot {} be true.",
+                    "{}{} cannot {} be true.",
+                    if accepted(not) { "" } else { "Not yet proved here: that " },
                     listed(&pairs),
                     if held.len() == 2 { "both" } else { "all" }
                 ),
-                match clash {
-                    true => "All are accepted here: a contradiction, which setting one aside, or \
-                             not trusting its source, ends."
+                match (clash, accepted(not)) {
+                    (true, _) => "All are accepted here: a contradiction, which setting one \
+                                  aside, or not trusting its source, ends."
                         .to_owned(),
-                    false => {
+                    (false, true) => {
                         "They are not all accepted here, so no contradiction stands.".to_owned()
+                    }
+                    (false, false) => {
+                        "No trusted machine has proved it here, so no contradiction stands."
+                            .to_owned()
                     }
                 },
             ]
-        })
+            }
+        }
     };
     let exhausted_said = |not: &String| {
-        let clash = accepted(not) && premises_of(not).iter().all(|id| accepted(id));
+        let clash = sound.contains(not);
         vec![
             "If every hypothesis were refuted, none would stand, against the rule of one cause."
                 .to_owned(),
@@ -1157,7 +1172,7 @@ fn draw(context: &Context<'_>) -> Result<Item, String> {
             let pieces = (1..=60)
                 .find(|pieces| (to - from) / real(*pieces) <= STEP)
                 .unwrap_or(60);
-            let clash = accepted(not) && held.iter().all(|id| accepted(id));
+            let clash = sound.contains(*not);
             let classes = joined(
                 [
                     Some("arc"),
@@ -1225,18 +1240,16 @@ fn draw(context: &Context<'_>) -> Result<Item, String> {
         many => format!("{many} stand"),
     };
     let under = standing.contains(&Standing::Concluded);
-    let hub = case
-        .exhausted
-        .map_or_else(
-            || {
+    let hub = match case.exhausted {
+            None => {
                 item(
                     "span",
                     &joined(std::iter::once("hub").chain(under.then_some("under"))),
                 )
                 .key("hub")
-            },
-            |not| {
-                let clash = accepted(not) && premises_of(not).iter().all(|id| accepted(id));
+            }
+            Some(not) => {
+                let clash = sound.contains(not);
                 item(
                     "button",
                     &joined(
@@ -1255,8 +1268,8 @@ fn draw(context: &Context<'_>) -> Result<Item, String> {
                     status(&read.states(not))
                 ))
                 .to(&focused(not))
-            },
-        )
+            }
+        }
         .text(&words)
         .place([SIDE / 2.0 - HUB / 2.0, SIDE / 2.0 - HUB / 2.0, HUB, HUB]);
     let top = polar(0.0, RIM);
@@ -1268,11 +1281,7 @@ fn draw(context: &Context<'_>) -> Result<Item, String> {
             let shift = (real(at) - real(case.rules.len().saturating_sub(1)) / 2.0) * (RULE + 6.0);
             item("button", &classed("rule", rule, None))
                 .key(rule)
-                .title(&format!(
-                    "{} It is {}.",
-                    (context.reading)(rule),
-                    status(&read.states(rule))
-                ))
+                .title(&told(rule))
                 .to(&focused(rule))
                 .place([top[0] + shift - RULE / 2.0, top[1] - RULE / 2.0, RULE, RULE])
         })
@@ -1290,9 +1299,21 @@ fn draw(context: &Context<'_>) -> Result<Item, String> {
                     "{}. It is {}. {}",
                     reported(id),
                     status(&read.states(id)),
-                    match weight(id) {
-                        0 => "It fits every hypothesis.".to_owned(),
-                        cuts => format!("It refutes {}.", plural(cuts)),
+                    match (
+                        weight(id),
+                        cutting(id, false).difference(&cutting(id, true)).count(),
+                    ) {
+                        (0, 0) => "It refutes no hypothesis here.".to_owned(),
+                        (cuts, 0) => format!("It refutes {}.", plural(cuts)),
+                        (0, waits) => format!(
+                            "Its refutation of {} is not yet proved here.",
+                            plural(waits)
+                        ),
+                        (cuts, waits) => format!(
+                            "It refutes {}. Its refutation of {} is not yet proved here.",
+                            plural(cuts),
+                            plural(waits)
+                        ),
                     }
                 ))
                 .to(&focused(id))
@@ -1376,11 +1397,7 @@ fn draw(context: &Context<'_>) -> Result<Item, String> {
                         &classed("facet", fact, broken.contains(fact).then_some("cut")),
                     )
                     .key(fact)
-                    .title(&format!(
-                        "{} It is {}.{contradicted}",
-                        (context.reading)(fact),
-                        status(&read.states(fact))
-                    ))
+                    .title(&format!("{}{contradicted}", told(fact)))
                     .to(&focused(fact))
                     .place([
                         across - FACET / 2.0,
@@ -1390,22 +1407,14 @@ fn draw(context: &Context<'_>) -> Result<Item, String> {
                     ])
                 })
                 .collect();
-            let core = hypothesis
-                .denial
-                .map_or_else(
-                    || item("span", "core").key("core"),
-                    |denial| {
-                        item("button", &classed("core", denial, None))
-                            .key(denial)
-                            .title(&format!(
-                                "{} It is {}.",
-                                (context.reading)(denial),
-                                status(&read.states(denial))
-                            ))
-                            .to(&focused(denial))
-                    },
-                )
-                .place([SHAPE[0] - CORE / 2.0, SHAPE[1] - CORE / 2.0, CORE, CORE]);
+            let core = match hypothesis.denial {
+                None => item("span", "core").key("core"),
+                Some(denial) => item("button", &classed("core", denial, None))
+                    .key(denial)
+                    .title(&told(denial))
+                    .to(&focused(denial)),
+            }
+            .place([SHAPE[0] - CORE / 2.0, SHAPE[1] - CORE / 2.0, CORE, CORE]);
             let verdict = match stand(at) {
                 Standing::Concluded => "It alone stands, and it is concluded.",
                 Standing::Fallen => "It is refuted.",

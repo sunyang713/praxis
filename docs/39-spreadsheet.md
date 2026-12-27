@@ -4,6 +4,8 @@ The spreadsheet is an example store in which a small financial model, a bakery's
 
 <a href="../../logs/spreadsheet.txt">The log of the built store</a> is the text that `praxis log` prints for it; `make demo` writes that text into the site, and no file of the tree contains it.
 
+Both budgets and every figure in them are invented for the examples.
+
 ## The store
 
 [`examples/spreadsheet/claims`](../examples/spreadsheet/claims) is the whole example: one file of `praxis` commands, which one rule of the root `Makefile` runs in a copy of the folder `examples/spreadsheet` before it runs `praxis verify` on the store. No step of the build asks a model. Its first lines make the key `manager`, the key of the bakery's manager, and trust it in the named view `default`, and the file writes every statement with that key. Each statement is [SMT-LIB](35-smt-lib.md) with its line of English in a comment on its first line, and the statements declare the sort `Line` and the functions `earned`, `spent`, `cash`, `rate` and `total` identically wherever they use them:

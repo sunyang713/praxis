@@ -2,6 +2,8 @@
 
 The targets of [`sample/Makefile`](../sample/Makefile) write a fleet's claims into an empty store and then correct the fleet's size from 100 nodes to 10, and the store then shows what the correction costs: the fleet's capacity and the claim that the fleet serves its peak load are no longer accepted. A store is a folder `.praxis` that contains claims and a log of the actions written to the store, and a claim is something true or false written to a store.
 
+The fleet and every figure of it are invented for the sample.
+
 ## The store
 
 The `store` target writes nine claims, which the store numbers px-1 to px-9 in the order that they are written:

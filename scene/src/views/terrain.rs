@@ -184,12 +184,16 @@ fn nots(whole: &View) -> Vec<&String> {
         .collect()
 }
 
-fn denial<'a>(whole: &'a View, disputes: &[&'a String], goal: &str) -> Option<&'a String> {
+fn denial<'a>(
+    whole: &'a View,
+    disputes: &[&'a String],
+    goal: &str,
+) -> Option<(&'a String, &'a String)> {
     disputes
         .iter()
         .find_map(|not| match premises(whole, not).as_slice() {
-            [one, other] if one.as_str() == goal => Some(*other),
-            [one, other] if other.as_str() == goal => Some(*one),
+            [one, other] if one.as_str() == goal => Some((*not, *other)),
+            [one, other] if other.as_str() == goal => Some((*not, *one)),
             _ => None,
         })
 }
@@ -500,6 +504,7 @@ fn draw(context: &Context<'_>) -> Result<Item, String> {
     let (placed, sets) = places(&debate);
     let present = signed(&read.view.actions);
     let disputes = nots(whole);
+    let sound = read.upheld();
     let born = |id: &str| read.view.claims.contains_key(id);
     let held = |id: &str| read.accepted.contains(id);
     let aside = |id: &str| read.view.aside.contains(id);
@@ -565,12 +570,7 @@ fn draw(context: &Context<'_>) -> Result<Item, String> {
                     .filter(|id| chosen.contains(*id))
                     .collect()
             });
-    let live = |not: &str| {
-        held(not)
-            && premises(whole, not)
-                .into_iter()
-                .all(|premise| held(premise))
-    };
+    let live = |not: &str| sound.contains(not);
     let near = |not: &str| {
         subject.is_some_and(|id| {
             id.as_str() == not
@@ -1188,29 +1188,47 @@ fn draw(context: &Context<'_>) -> Result<Item, String> {
         .copied()
         .filter(|id| goals.contains(*id))
         .map(|goal| {
-            let opposite = denial(whole, &disputes, goal);
-            let (class, answer) = match (held(goal), opposite.is_some_and(|other| held(other))) {
-                (true, true) => (
+            let proved: Vec<&String> = disputes
+                .iter()
+                .copied()
+                .filter(|not| held(not))
+                .collect();
+            let opposite = denial(whole, &proved, goal);
+            let (class, answer) = match (
+                match opposite {
+                    Some((not, _)) => live(not),
+                    None => false,
+                },
+                held(goal),
+                match opposite {
+                    Some((_, other)) => held(other),
+                    None => false,
+                },
+            ) {
+                (true, ..) => (
                     "both",
                     "In a contradiction here, for it and its denial are both accepted",
                 ),
-                (true, false) => ("yes", "Accepted here"),
-                (false, true) => ("no", "Denied here, for its denial is accepted"),
-                (false, false) => ("open", "Open here"),
+                (false, true, _) => ("yes", "Accepted here"),
+                (false, false, true) => ("no", "Denied here, for its denial is accepted"),
+                (false, false, false) => ("open", "Open here"),
             };
             item("button", &joined(["question", class]))
                 .key(goal)
                 .text(&format!("{answer}: {}", quoted(goal)))
-                .title(&opposite.map_or_else(
-                    || "No statement of the store is its denial.".to_owned(),
-                    |other| {
-                        format!(
-                            "Its denial: {} {}",
-                            quoted(other),
-                            worded(&read.states(other))
-                        )
-                    },
-                ))
+                .title(&match (opposite, denial(whole, &disputes, goal)) {
+                    (Some((_, other)), _) => format!(
+                        "Its denial: {} {}",
+                        quoted(other),
+                        worded(&read.states(other))
+                    ),
+                    (None, Some((_, other))) => format!(
+                        "Not yet proved to be its denial: {} {}",
+                        quoted(other),
+                        worded(&read.states(other))
+                    ),
+                    (None, None) => "No statement of the store is its denial.".to_owned(),
+                })
                 .to(&(context.to)(&format!("focus {}", (context.label)(goal))))
         })
         .collect();

@@ -2,6 +2,8 @@
 
 The tracker is an example store of a team's project: three goals over time, two people's judgements, four machines, a correction, and a NOT of four facts. The store is written in the vocabulary of work, so [the web interface](23-web-interface.md) opens it on its own view, [the approach](23-web-interface.md#the-approach). A second store states a second project in the same vocabulary. Each store is read-only, and each example is one file `claims` of `praxis` commands, one command to a line: a reader with `praxis` installed runs the file line by line in a copy of the example's folder, which contains the example's machines, and one rule of the root `Makefile` runs the file and then runs `praxis verify` on the store. SPEC is the design: the page states of a claim only what the view determines, and each control is a viewing control over the store.
 
+Both projects, with their people and their dates, are invented for the examples.
+
 ## The stores
 
 The log of each built store is the text that `praxis log` prints for it; `make demo` writes that text into the site, and no file of the tree contains it.

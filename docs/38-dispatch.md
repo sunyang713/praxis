@@ -2,6 +2,8 @@
 
 The fleet is an example store of one morning of a delivery operation: four electric vans of the Fenmore district, six places on its map, five deliveries, the dispatcher's six assignments, and what follows from them. Its statements are [SMT-LIB](35-smt-lib.md); named sources prove the facts, and the machine `smt-decides` proves each derivation with z3 and asks no model. The view `dispatch` of [the web interface](23-web-interface.md) draws the store as a map of the district from the coordinates that the store states. The log is in the order of the day, so the timeline is the operation's clock: a van moves when its position is reported, its range shrinks, the dispatcher's routes appear, and each conflict is drawn where it happens. A second text, [`examples/fleet-2`](../examples/fleet-2/claims), states three courier drones over the Saltmarsh estuary in the same vocabulary, and the view draws it unchanged.
 
+Both operations, with their districts, vehicles, and deliveries, are invented for the examples.
+
 ## The vocabulary
 
 Each statement of the two fleets declares the sorts `Vehicle` and `Place` that it uses and holds one `assert`. A fact asserts one ground equation, which [the logic kit](36-logic-kit.md) relates to the equation's value and its arguments under the function's name, and the view recognises a fleet by those names. A time is a minute of the day, so 450 is 07:30, and a coordinate is a count of kilometres east or north of the area's south-west corner.

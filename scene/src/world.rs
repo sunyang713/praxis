@@ -205,6 +205,22 @@ impl Read {
     }
 }
 
+impl Read {
+    pub(crate) fn upheld(&self) -> BTreeSet<String> {
+        query(
+            &self.view,
+            &<Term as std::str::FromStr>::from_str(
+                "(minus (intersect (image (converse premise) *) accepted) (image (converse \
+                 premise) (minus (image premise *) accepted)))",
+            )
+            .unwrap(),
+        )
+        .unwrap()
+        .into_iter()
+        .collect()
+    }
+}
+
 pub fn glyph(states: &[&str]) -> &'static str {
     [
         ("unborn", "·"),
