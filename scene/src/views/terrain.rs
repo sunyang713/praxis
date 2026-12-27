@@ -894,19 +894,6 @@ fn draw(context: &Context<'_>) -> Result<Item, String> {
         Some(Shape::Not) => opposed(id),
         None => String::new(),
     });
-    let contours: Vec<Item> = (1..=count)
-        .map(|level| {
-            let reach = RADIUS * real(count + 1 - level) / real(count);
-            item("div", "contour")
-                .key(&format!("contour {level}"))
-                .place([
-                    MIDDLE[0] - reach,
-                    MIDDLE[1] - reach,
-                    2.0 * reach,
-                    2.0 * reach,
-                ])
-        })
-        .collect();
     let spokes: Vec<Item> = schools
         .iter()
         .copied()
@@ -1276,15 +1263,12 @@ fn draw(context: &Context<'_>) -> Result<Item, String> {
         .key("field")
         .place([0.0, 0.0, WIDE, HIGH])
         .with(
-            contours
-                .into_iter()
-                .chain([ground])
+            std::iter::once(ground)
                 .chain(decorations)
                 .chain(labels)
                 .chain(marks),
         );
-    Ok(item("div", "debate").with([
-        field,
+    Ok(crate::draw::staged("debate", field, [
         item("div", "questions").key("questions").with(questions),
         item("p", "subject").key("subject").text(&heading),
         item("p", "verdict").key("verdict").text(&verdict),

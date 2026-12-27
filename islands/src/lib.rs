@@ -517,6 +517,13 @@ fn shown(app: &Rc<App>, before: &State) -> Done {
     if let Some(readout) = app.document.query_selector(".readout")? {
         readout.set_text_content(None);
     }
+    let moved = {
+        let now = app.state.borrow();
+        (&before.view, before.hood) != (&now.view, now.hood)
+    };
+    if moved {
+        app.camera.set(None);
+    }
     if chosen(app, before) == chosen(app, &app.state.borrow()) {
         draw(app, Some(before))
     } else {
@@ -748,24 +755,21 @@ fn wheeled(app: &Rc<App>, event: &WheelEvent) -> Done {
                 f64::from(event.client_x()) - around.left(),
                 f64::from(event.client_y()) - around.top(),
             );
-            app.camera
-                .set(Some(if event.ctrl_key() || event.meta_key() {
-                    camera::zoomed(
-                        at,
-                        pointer,
-                        camera::clamp(
-                            camera::FAR,
-                            camera::NEAR,
-                            at.s * (-camera::clamp(-25.0, 25.0, event.delta_y()) * 0.01).exp(),
-                        ),
-                    )
-                } else {
-                    Camera {
-                        x: at.x + event.delta_x() / at.s,
-                        y: at.y + event.delta_y() / at.s,
-                        s: at.s,
-                    }
-                }));
+            let rate = if event.ctrl_key() || event.meta_key() {
+                0.01
+            } else {
+                0.002
+            };
+            let turned = event.delta_y() * if event.delta_mode() == 1 { 16.0 } else { 1.0 };
+            app.camera.set(Some(camera::zoomed(
+                at,
+                pointer,
+                camera::clamp(
+                    camera::FAR,
+                    camera::NEAR,
+                    at.s * (-camera::clamp(-60.0, 60.0, turned) * rate).exp(),
+                ),
+            )));
             frame(app)
         }
         _ => Ok(()),

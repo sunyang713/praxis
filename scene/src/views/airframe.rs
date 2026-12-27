@@ -1318,8 +1318,7 @@ fn draw(context: &Context<'_>) -> Result<Item, String> {
                 .collect::<Vec<Item>>()
         })
         .collect();
-    Ok(item("div", "craft").with([
-        field,
+    Ok(crate::draw::staged("craft", field, [
         item("div", "card").key("card").with(card),
         item("p", "title").key("title").text(&heading),
         item("p", "verdict").key("verdict").text(&verdict),

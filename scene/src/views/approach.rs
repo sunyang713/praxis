@@ -1686,9 +1686,8 @@ fn draw(context: &Context<'_>) -> Result<Item, String> {
                 ])
                 .chain(made),
         );
-    Ok(item("div", "approach").with([
+    Ok(crate::draw::staged("approach", field, [
         item("p", "caption").key("caption").text(&caption),
-        field,
         item("p", "legend").key("legend").text(LEGEND),
     ]))
 }

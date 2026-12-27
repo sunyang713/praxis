@@ -69,6 +69,7 @@ pub fn acted(world: &World, state: &State, act: &str) -> State {
     match verb {
         "store" => State {
             store: rest.to_owned(),
+            order: state.order,
             ..State::default()
         },
         "view" => State {
@@ -664,15 +665,21 @@ fn pane(
         ],
     };
     Ok(item("aside", "pane").key("pane").with(
-        reading
-            .into_iter()
-            .chain([item("p", "state").text(&sentence(&worded(&states)))])
-            .chain(why)
-            .chain(against)
-            .chain(rests)
-            .chain(moment)
-            .chain(back)
-            .chain(under),
+        std::iter::once(
+            item("button", "close")
+                .key("close")
+                .text("close")
+                .title("close the pane; the claim leaves the focus")
+                .to(&to(&format!("focus {}", world.label(id)))),
+        )
+        .chain(reading)
+        .chain([item("p", "state").text(&sentence(&worded(&states)))])
+        .chain(why)
+        .chain(against)
+        .chain(rests)
+        .chain(moment)
+        .chain(back)
+        .chain(under),
     ))
 }
 
@@ -727,9 +734,15 @@ pub fn scene(
         named: &named,
     };
     let surface = match (lifted, own) {
-        (false, Some(own)) => item("section", &format!("surface own {}", own.name))
+        (false, Some(own)) => {
+            let drawn = (own.draw)(&context)?;
+            item(
+                "section",
+                &format!("surface own {} {}", own.name, drawn.class),
+            )
             .key(own.name)
-            .with([(own.draw)(&context)?]),
+            .with(drawn.children)
+        }
         _ => item("section", "surface hood")
             .key("hood")
             .with([hood::draw(&context)?]),
@@ -981,8 +994,8 @@ pub fn scene(
                 .key("order")
                 .text(&format!("order: {}", state.order.word()))
                 .title(
-                    "the order of the actions: the log's, or by derivation, each premise \
-                     before the claims that rest on it",
+                    "the order of the actions: by derivation, each premise before the claims \
+                     that rest on it, or the log's",
                 )
                 .to(&to("order")),
             item("span", "count").text(&format!("{} of {total}", basis.count)),

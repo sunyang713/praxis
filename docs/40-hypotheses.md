@@ -159,12 +159,12 @@ The store has two named views, `default` and `sources`. The named view `default`
 
 The classic presentation of the method is a matrix of every item against every hypothesis, most of whose cells say that an item is consistent, which decides nothing. The view `elimination` draws no matrix: it draws only what the store proves, the refutations, and it draws each where its geometry carries its meaning.
 
-- **The space of possibility.** The hypotheses are mutually exclusive and exhaustive, so they share one disc. Each is a body at its own angle; a body whose denial is not accepted stands on the inner circle, and a refuted body falls to the outer one. When exactly one stands and the elimination concludes it, it moves to the centre. The distance from the centre is therefore a hypothesis's standing, readable at a glance, and the figure contracts to its answer as the log plays.
+- **The space of possibility.** The hypotheses are mutually exclusive and exhaustive, so they share one disc. Each is a body at its own angle; a body whose denial is not accepted stands at the inner radius, and a refuted body falls to the outer radius. When exactly one stands and the elimination concludes it, it moves to the centre. The distance from the centre is therefore a hypothesis's standing, readable at a glance, and the figure contracts to its answer as the log plays.
 - **A body is what it entails.** A body's shape is a polygon with a side for each fact that the hypothesis entails, so a hypothesis that commits to more facts offers more sides to cut. A refutation breaks the side of the fact that failed, with a slash.
 - **The clock.** The rim is the investigation's clock: each item has a mark at its place in the order of the whole log, clockwise from the top, and the rules sit at the top, where the investigation began. A short hand outside the rim points at the item of the action at the position.
 - **Diagnostic evidence is larger.** An item's mark grows with the number of hypotheses that it refutes, from a dot for an item that fits them all to the largest mark for an item that separates them. The view counts refutations that the store holds and scores nothing.
-- **Each cut traces to its source.** A line runs from an item to the side that it breaks. Not trusting a source, or setting an item aside, takes its cuts away and returns what they cut to the inner circle, with the motion of the change.
-- **The focus explains itself.** With a claim in focus, the lines under the dial say why, in the store's words: which items cut a hypothesis, from which source, against which fact, and which machine proved the cut; what a standing hypothesis has survived; what the conclusion rests on, and which source, not trusted, would let another hypothesis stand again, which the probe computes. The premises of the subject are ringed and the rest is dimmed.
+- **Each cut traces to its source.** A line runs from an item to the side that it breaks. Not trusting a source, or setting an item aside, takes its cuts away and returns what they cut to the inner radius, with the motion of the change.
+- **The focus explains itself.** With a claim in focus, the lines under the dial say why, in the store's words: which items cut a hypothesis, from which source, against which fact, and which machine proved the cut; what a standing hypothesis has survived; what the conclusion rests on, and which source, not trusted, would let another hypothesis stand again, which the probe computes. The premises of the subject are ringed, and the focus changes no other mark.
 
 The view's codes, each a shape as well as a colour:
 
@@ -177,11 +177,11 @@ The view's codes, each a shape as well as a colour:
 | An item in a contradiction | A 3 px ring in `--no` |
 | A cut | A 1.5 px line in `--ink`, and its side broken with a slash; a cut whose item is contested is dashed in `--mixed`; a cut that is not live is a dashed 1 px line in `--faint`, and its side stays whole |
 | Two items that cannot both be true | An arc outside the rim, dotted in `--faint`, and 2 px in `--no` while both are accepted |
-| A hypothesis that stands | A dashed frame in `--faint` on the inner circle |
+| A hypothesis that stands | A dashed frame in `--faint` at the inner radius |
 | A hypothesis concluded | A 2 px frame in `--ink`, 5 px at its left, at the centre, its text bold |
-| A hypothesis refuted | No frame, on the outer circle, its text in `--muted`, its denial a solid disc at the centre of its shape |
+| A hypothesis refuted | No frame, at the outer radius, its text in `--muted`, its denial a solid disc at the centre of its shape |
 | The hub | The NOT of all the denials and the rule of one cause, counting the hypotheses that stand: dashed while unproved, solid when accepted, in `--no` in a contradiction, and hidden under a concluded hypothesis |
-| The focus | A 2 px ring in `--focus`; each premise of the subject ringed in `--ink`; every other line and text in `--faint` |
+| The focus | A 1 px ring in `--focus`; each premise of the subject ringed in `--muted` |
 
 A body moves to its circle over `--enter`, eased out, and a cut that becomes live is drawn from its item to its body over `--enter`; under `prefers-reduced-motion` both are instant, and the rings of the marks of a change still fade, as [Colour and motion](37-colour-and-motion.md#the-applications-palette) states.
 
@@ -189,7 +189,7 @@ A body moves to its circle over `--enter`, eased out, and a cut that becomes liv
 
 `make check` builds each investigation's store from nothing by running its file `claims`, runs `praxis verify` on it, and runs `praxis log` on it. No test reads the claims of either investigation. `make demo` builds both stores and writes their logs for the site.
 
-No test draws the view in a browser. A person reads the layout, the size of the dial in a window 1,000 pixels wide with the pane open, the motion, the order in which the keyboard reaches the buttons, forced colours, and the greyscale rendering.
+No test draws the view in a browser. A person reads the layout, the size of the dial on its stage, the motion, the order in which the keyboard reaches the buttons, forced colours, and the greyscale rendering.
 
 ---
 

@@ -837,8 +837,7 @@ fn draw(context: &Context<'_>) -> Result<Item, String> {
                         .with(rays)]),
                 )]),
         );
-    Ok(item("div", "puzzle").with([
-        field,
+    Ok(crate::draw::staged("puzzle", field, [
         item("p", "caption").key("caption").text(&caption),
         item("p", "legend").key("legend").text(LEGEND),
     ]))

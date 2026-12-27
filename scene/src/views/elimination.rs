@@ -1103,14 +1103,6 @@ fn draw(context: &Context<'_>) -> Result<Item, String> {
         None => summary(),
     };
     let focused = |id: &String| (context.to)(&format!("focus {}", (context.label)(id)));
-    let orbits = [("orbit-standing", orbit), ("orbit-fallen", ORBITS[2])].map(|(key, radius)| {
-        item("span", "orbit").key(key).place([
-            SIDE / 2.0 - radius,
-            SIDE / 2.0 - radius,
-            2.0 * radius,
-            2.0 * radius,
-        ])
-    });
     let blades: Vec<Item> = case
         .cuts
         .iter()
@@ -1473,19 +1465,18 @@ fn draw(context: &Context<'_>) -> Result<Item, String> {
         .key("field")
         .place([0.0, 0.0, SIDE, SIDE])
         .with(
-            orbits
-                .into_iter()
-                .chain([item("svg", "blades")
+            std::iter::once(
+                item("svg", "blades")
                     .key("blades")
                     .place([0.0, 0.0, SIDE, SIDE])
-                    .with(blades.into_iter().chain(arcs).chain([hand]))])
-                .chain([hub])
-                .chain(rules)
-                .chain(marks)
-                .chain(bodies),
+                    .with(blades.into_iter().chain(arcs).chain([hand])),
+            )
+            .chain([hub])
+            .chain(rules)
+            .chain(marks)
+            .chain(bodies),
         );
-    Ok(item("div", "trial").with([
-        field,
+    Ok(crate::draw::staged("trial", field, [
         item("div", "why").key("why").with(
             said.iter()
                 .enumerate()

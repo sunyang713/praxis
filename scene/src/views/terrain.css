@@ -1,7 +1,4 @@
-.debate { display: grid; justify-items: center; align-content: start; gap: calc(var(--u) / 2); padding: calc(var(--u) / 2); }
-.debate .field { position: relative; }
 .debate button, .debate button:hover { height: auto; padding: 0; background: none; box-shadow: none; }
-.debate .contour { position: absolute; z-index: 0; border: 1px solid var(--rule); border-radius: 50%; pointer-events: none; }
 .debate .ground { position: absolute; z-index: 1; overflow: visible; pointer-events: none; }
 .debate .fault, .debate .span { overflow: visible; }
 .debate .spoke { stroke: var(--rule); stroke-width: 1; stroke-dasharray: 2 4; transition: stroke var(--enter) ease-out; }
@@ -17,8 +14,8 @@
 .debate .span.valid .cable { stroke-dasharray: 4 3; }
 .debate .span.valid .cable.held { stroke: var(--ink); stroke-width: 1.5; stroke-dasharray: none; animation: spanned var(--enter) ease-out; }
 .debate .unborn, .debate .unborn .crack, .debate .unborn .cable { opacity: 0; visibility: hidden; pointer-events: none; }
-.debate .halo { position: absolute; z-index: 2; border: 1.5px solid var(--ink); border-radius: 50%; pointer-events: none; }
-.debate .halo.conclusion { border: 3px double var(--ink); }
+.debate .halo { position: absolute; z-index: 2; border: 1px solid var(--muted); border-radius: 50%; pointer-events: none; }
+.debate .halo.conclusion { border: 3px double var(--muted); }
 .debate .target { position: absolute; z-index: 2; border: 1px dashed var(--muted); border-radius: 50%; pointer-events: none; }
 .debate .fall { position: absolute; z-index: 5; border-style: solid; border-width: 0 0 8px 8px; border-color: transparent transparent var(--ink) transparent; pointer-events: none; }
 .debate .now { position: absolute; z-index: 5; border-top: 2px solid var(--ink); pointer-events: none; }
@@ -26,9 +23,11 @@
 .debate .school.east { text-align: left; }
 .debate .school.west { text-align: right; }
 .debate .school.on { color: var(--ink); font-weight: 600; text-decoration: underline 2px solid var(--ink); }
-.debate .school:hover, .debate .school:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.debate .school:hover { outline: 1px solid var(--faint); outline-offset: 2px; }
+.debate .school:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .debate .mark { position: absolute; z-index: 4; border-radius: 50%; background: var(--surface); border: 1px dashed var(--faint); cursor: pointer; transition: border-color var(--enter) ease-out, border-width var(--enter) ease-out, border-radius var(--enter) ease-out, transform var(--enter) ease-out, opacity var(--enter) ease-out, visibility var(--enter); }
-.debate .mark:hover, .debate .mark:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+.debate .mark:hover { outline: 1px solid var(--faint); outline-offset: 3px; }
+.debate .mark:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
 .debate .mark.accepted { border: 7px solid var(--ink); }
 .debate .mark.derived { border: 2px solid var(--ink); }
 .debate .mark.derived::after { content: ""; position: absolute; left: 50%; top: 50%; width: 0; height: 0; margin: -2px 0 0 -2px; border: 2px solid var(--ink); border-radius: 50%; }
@@ -37,13 +36,14 @@
 .debate .mark.contested { border: 2px dashed var(--mixed); background-image: linear-gradient(90deg, var(--tint) 50%, transparent 50%); }
 .debate .mark.contradiction { border-radius: 0; border-style: solid; border-color: var(--no); background-image: none; transform: rotate(45deg); }
 .debate .mark.contradiction.derived::after { border-color: var(--no); }
-.debate .mark.focus { outline: 2px solid var(--focus); outline-offset: 4px; }
+.debate .mark.focus { outline: 1px solid var(--focus); outline-offset: 4px; }
 .debate .mark.unborn { opacity: 0; visibility: hidden; pointer-events: none; }
 .debate .questions, .debate .routes { display: grid; gap: 2px; width: 100%; max-width: 64ch; }
 .debate .question, .debate .route { min-height: var(--u); text-align: left; }
 .debate .question { white-space: normal; }
 .debate .route { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.debate .question:hover, .debate .question:focus-visible, .debate .route:hover, .debate .route:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.debate .question:hover, .debate .route:hover { outline: 1px solid var(--faint); outline-offset: 2px; }
+.debate .question:focus-visible, .debate .route:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .debate .question::before { content: "○ "; }
 .debate .question.yes::before { content: "✓ "; }
 .debate .question.no::before { content: "¬ "; }

@@ -32,10 +32,13 @@ button:hover, select:hover, input:hover { box-shadow: inset 0 0 0 1px var(--ink)
 .trust .deed { flex: none; }
 .strip.aside .switch, .strip.goal .switch { height: auto; min-height: var(--u); white-space: normal; overflow-wrap: anywhere; }
 .readout { height: var(--u); line-height: var(--u); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.middle { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: minmax(0, 1fr); min-height: 0; }
-.surface { position: relative; min-width: 0; min-height: 0; overflow: auto; }
-.middle > .leaving { position: absolute; inset: 0; }
-.pane { width: 46ch; min-height: 0; overflow: auto; padding: var(--u); background: var(--surface); box-shadow: inset 1px 0 var(--rule); display: grid; grid-auto-rows: max-content; gap: 4px; align-content: start; }
+.middle { position: relative; min-height: 0; overflow: hidden; }
+.surface { position: absolute; inset: 0; z-index: 0; overflow: auto; }
+.surface.own { display: grid; grid-template-columns: minmax(0, 40ch) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); overflow: hidden; }
+.surface.own > .notes { display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-rows: max-content; align-content: start; justify-items: start; gap: calc(var(--u) / 2); min-height: 0; overflow: auto; padding: var(--u); border-right: 1px solid var(--rule); }
+.surface.own > .notes > * { max-width: 100%; }
+.pane { position: absolute; top: 0; right: 0; bottom: 0; z-index: 1; width: min(46ch, 100%); overflow: auto; padding: var(--u); background: var(--surface); box-shadow: inset 1px 0 var(--rule); display: grid; grid-auto-rows: max-content; gap: 4px; align-content: start; }
+.pane .close { justify-self: end; }
 .pane pre { font-family: var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; max-height: calc(12 * var(--u)); overflow: auto; padding: calc(var(--u) / 2); box-shadow: inset 0 0 0 1px var(--rule); }
 .pane h3 { font-weight: 400; margin-top: calc(var(--u) / 2); }
 .pane .reading { font-weight: 600; }
@@ -58,7 +61,8 @@ button:hover, select:hover, input:hover { box-shadow: inset 0 0 0 1px var(--ink)
 .tick.past::before { border-color: var(--ink); color: var(--ink); }
 .tick.now::after { content: ""; position: absolute; top: 0; bottom: 0; right: 0; width: 0; border-right: 2px solid var(--ink); }
 .tick.hit { box-shadow: inset 0 -3px var(--ink); }
-.stage { position: absolute; inset: 0; overflow: hidden; cursor: grab; touch-action: none; user-select: none; }
+.stage { position: relative; min-width: 0; min-height: 0; overflow: hidden; cursor: grab; touch-action: none; user-select: none; }
+.surface.hood > .stage { position: absolute; inset: 0; }
 .stage:active { cursor: grabbing; }
 .stage .plane { position: absolute; transform-origin: 0 0; transition: none; }
 .wires { position: absolute; overflow: visible; pointer-events: none; }
@@ -67,11 +71,10 @@ button:hover, select:hover, input:hover { box-shadow: inset 0 0 0 1px var(--ink)
 .wire.live { stroke: var(--ink); stroke-width: 1.5; }
 .wire.unborn { opacity: 0; transition-duration: var(--leave); transition-timing-function: ease-in; }
 .node { position: absolute; isolation: isolate; display: grid; grid-template-columns: 2ch auto minmax(0, 1fr); grid-template-rows: 1fr 1fr; gap: 0 .75ch; align-items: center; padding: 0 .75ch; box-shadow: none; transition: opacity var(--enter) ease-out, color var(--enter) ease-out; }
-.node:hover { box-shadow: none; outline: 1px solid var(--focus); outline-offset: 6px; }
+.node:hover { box-shadow: none; outline: 1px solid var(--faint); outline-offset: 4px; }
 .node .signs { grid-column: 1 / -1; display: flex; gap: 1ch; overflow: hidden; white-space: nowrap; font-family: var(--mono); color: var(--muted); }
 .node.rule { border-radius: 22px; }
 :where(.node)::before { content: ""; position: absolute; inset: 0; z-index: -1; border: 1px solid var(--ink); border-radius: inherit; outline: 0 solid var(--ink); outline-offset: -4px; background-clip: padding-box; pointer-events: none; transition: border-color var(--enter) ease-out, outline-color var(--enter) ease-out; }
-:where(.stage.focused .node:not(.path):not(.near):not(.focus):not(.unborn))::before { border-color: var(--faint); outline-color: var(--faint); }
 .node.not::before { outline-width: 1px; }
 .node.open::before { border-style: dashed; outline-style: dashed; border-color: var(--faint); outline-color: var(--faint); }
 .node.contested::before { border-width: 2px; border-style: dashed; outline-style: dashed; border-color: var(--mixed); outline-color: var(--mixed); background-image: linear-gradient(90deg, var(--tint) 50%, transparent 50%); }
@@ -80,11 +83,9 @@ button:hover, select:hover, input:hover { box-shadow: inset 0 0 0 1px var(--ink)
 .node.derived::before { border-left-width: 4px; }
 .node.aside { color: var(--muted); }
 .node.unborn { opacity: 0; pointer-events: none; transition-duration: var(--leave); transition-timing-function: ease-in; }
-.node.focus { outline: 2px solid var(--focus); outline-offset: 6px; }
+.node.focus { outline: 1px solid var(--focus); outline-offset: 4px; }
 .node.now::after { content: ""; position: absolute; left: 0; right: 0; top: calc(100% + 3px); height: 0; border-top: 2px solid var(--ink); }
-.stage.focused .node:not(.path):not(.near):not(.focus):not(.unborn), .stage.focused .node:not(.path):not(.near):not(.focus):not(.unborn) .signs { color: var(--faint); }
-.stage.focused .wire:not(.path) { stroke: var(--faint); }
-.stage.focused .wire.path { stroke: var(--ink); stroke-width: 2; }
+.wire.path { stroke: var(--ink); stroke-width: 2; }
 main.failed { padding: calc(2 * var(--u)); }
 .entering, .leaving { opacity: 0 !important; }
 .leaving { pointer-events: none; transition-duration: var(--leave); transition-timing-function: ease-in; }

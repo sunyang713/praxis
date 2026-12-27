@@ -101,10 +101,9 @@ impl State {
             store: value("store").to_owned(),
             view: value("view").to_owned(),
             at: value("at").parse().ok(),
-            order: if value("order") == "derivation" {
-                Order::Derivation
-            } else {
-                Order::Log
+            order: match value("order") {
+                "log" => Order::Log,
+                _ => Order::Derivation,
             },
             add: listed(value("add")),
             drop: listed(value("drop")),
@@ -129,8 +128,8 @@ impl fmt::Display for State {
             (
                 "order",
                 match self.order {
-                    Order::Log => String::new(),
-                    Order::Derivation => "derivation".to_owned(),
+                    Order::Log => "log".to_owned(),
+                    Order::Derivation => String::new(),
                 },
             ),
             ("add", joined(&self.add)),

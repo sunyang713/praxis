@@ -88,7 +88,9 @@ pub const COMMANDS: [(&str, &str, &str); 20] = [
          The whole state of the page is the query of its address, such as \
          ?store=NAME&at=24&focus=px-7&hood=1. store names the store by its folder's name. view \
          names the store's own view. at names the position in the log, and without it the page \
-         shows the end of the log and follows it. order is log or derivation. add and drop \
+         shows the end of the log and follows it. order=log reads the actions in the log's \
+         order, and without it the page reads them in the order of derivation, each premise \
+         before the claims that rest on it. add and drop \
          change the keys trusted, as key:KEY. aside and restore \
          change the claims set aside. goal and ungoal change the goals. focus names the claim in \
          focus. q holds a query. hood=1 lifts the hood. A change of the trust, of the claims set \
@@ -102,10 +104,14 @@ pub const COMMANDS: [(&str, &str, &str); 20] = [
          Dragging along the timeline redraws the page at each \
          position, and play, a step, and the arrow keys move along it. A query in the search \
          box marks each position at which its answer is not empty, and lists its answer. A \
-         click on a claim puts the focus on it, and the pane at the right says, in the store's \
+         click on a claim puts the focus on it, and a pane over the right side of the view \
+         says, in the store's \
          words, why the claim is accepted or is not: the keys that signed exit 0 on it, \
          by their names, or the premises that it follows from, what rests on it, and the action \
-         at which it became accepted. Every store has the hood: the graph of \
+         at which it became accepted. The pane's button close closes the pane. A view's \
+         drawing fills the window beside the view's text, and a drag off its marks pans it, \
+         the wheel or a pinch on a trackpad zooms it, and a double click off its marks \
+         returns it to the whole. Every store has the hood: the graph of \
          its claims, their premises and conclusions, and their sign actions, in the words of \
          SPEC. A store whose statements a view reads opens on that view, as the Sudoku opens on \
          its deduction, and lifting the hood keeps the position, the focus, the trust, and the claims \
@@ -122,7 +128,7 @@ pub const COMMANDS: [(&str, &str, &str); 20] = [
          the marks of the change from that address, and with --probe CHANGE, such as --probe \
          'aside px-3' or --probe 'trust KEY', the marks that the change would cause. \
          With --room WIDTHxHEIGHT beside --scene, such as --room 1000x580, it also prints the \
-         camera at which the hood opens on a stage of that many CSS pixels. \
+         camera at which the stage of that scene opens at that many CSS pixels. \
          With --measure, it prints for each store the longest time that a scene takes at any \
          position.\n\n  \
          praxis wui\n\n\

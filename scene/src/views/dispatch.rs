@@ -872,9 +872,8 @@ impl<'a> Map<'a> {
     }
 
     fn drawn(&self) -> Item {
-        item("div", "dispatch").with([
+        crate::draw::staged("dispatch", self.field(), [
             self.clock(),
-            self.field(),
             self.legend(),
             item("p", "caption").key("caption").text(&self.caption()),
             item("p", "key").key("key").text(LEGEND),

@@ -1,13 +1,11 @@
-.approach { display: grid; justify-items: center; align-content: start; gap: calc(var(--u) / 2); padding: var(--u); }
-.approach .caption { width: 560px; min-height: calc(3 * var(--u)); }
-.approach .legend { width: 560px; color: var(--muted); }
-.approach .field { position: relative; }
+.approach .caption { min-height: calc(3 * var(--u)); }
+.approach .legend { color: var(--muted); }
 .approach .frame { position: absolute; }
 .approach .frame > * { position: absolute; }
 .approach .head, .approach .empty, .approach .figures { color: var(--muted); line-height: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .approach .figures { font-size: 13px; text-align: right; }
 .approach .lane { background: var(--surface); }
-.approach .line { border-left: 2px solid var(--ink); }
+.approach .line { border-left: 1px solid var(--rule); }
 .approach .goal { height: 20px; padding: 0 4px; font-weight: 600; background: none; box-shadow: none; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .approach .goal:hover { box-shadow: inset 0 -2px var(--ink); }
 .approach .bar { min-width: 0; height: auto; padding: 0; background: none; box-shadow: none; border-left: 3px solid var(--faint); }
@@ -43,7 +41,8 @@
 .approach .conflict .verb { color: var(--no); }
 .approach .shelved .block, .approach .dot.shelved { border: 1px dashed var(--faint); }
 .approach .shelved .call { color: var(--muted); text-decoration: line-through 1px var(--muted); }
-.approach .item.between { outline: 1px dashed var(--ink); outline-offset: 2px; }
-.approach .item.support { outline: 1px solid var(--ink); outline-offset: 2px; }
-.approach .item.focus, .approach .item:focus-visible, .approach .goal:focus-visible, .approach .bar:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.approach .item.between { outline: 1px dashed var(--muted); outline-offset: 2px; }
+.approach .item.support { outline: 1px solid var(--muted); outline-offset: 2px; }
+.approach .item.focus { outline: 1px solid var(--focus); outline-offset: 2px; }
+.approach .item:focus-visible, .approach .goal:focus-visible, .approach .bar:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .approach .leaving { transition-duration: var(--leave); transition-timing-function: ease-in; }

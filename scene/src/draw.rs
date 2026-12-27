@@ -23,6 +23,17 @@ pub fn real(count: usize) -> f64 {
     u32::try_from(count).map_or(f64::MAX, f64::from)
 }
 
+pub(crate) fn staged(name: &str, field: Item, notes: impl IntoIterator<Item = Item>) -> Item {
+    item("div", name).with([
+        item("div", "notes").key("notes").with(notes),
+        item("div", "stage").key("stage").with([Item {
+            key: "plane".to_owned(),
+            class: format!("{} plane", field.class),
+            ..field
+        }]),
+    ])
+}
+
 impl Item {
     pub fn key(self, key: &str) -> Self {
         Self {

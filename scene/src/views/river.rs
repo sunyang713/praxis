@@ -60,6 +60,8 @@ const RATED: f64 = 1.5;
 
 const BAR: f64 = 16.0;
 
+const SHARES: f64 = GAP + 3.0 * (BAR + 2.0);
+
 const INSET: f64 = 3.0;
 
 const MARK: f64 = 12.0;
@@ -1527,7 +1529,7 @@ fn draw(context: &Context<'_>) -> Result<Item, String> {
     });
     let field = item("div", "field")
         .key("field")
-        .place([0.0, 0.0, wide, high])
+        .place([0.0, 0.0, wide, high + SHARES])
         .with(
             headed
                 .into_iter()
@@ -1548,12 +1550,14 @@ fn draw(context: &Context<'_>) -> Result<Item, String> {
                 .chain([item("svg", "rays")
                     .key("rays")
                     .place([0.0, 0.0, wide, high])
-                    .with(rays)]),
+                    .with(rays)])
+                .chain(match strip {
+                    Some(shares) => vec![shares.place([0.0, high + GAP, wide, SHARES - GAP])],
+                    None => Vec::new(),
+                }),
         );
-    Ok(item("div", "river").with(
-        std::iter::once(field).chain(strip).chain([
-            item("p", "caption").key("caption").text(&caption),
-            item("p", "legend").key("legend").text(LEGEND),
-        ]),
-    ))
+    Ok(crate::draw::staged("river", field, [
+        item("p", "caption").key("caption").text(&caption),
+        item("p", "legend").key("legend").text(LEGEND),
+    ]))
 }

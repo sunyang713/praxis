@@ -1,4 +1,4 @@
-use crate::camera::Camera;
+use crate::camera::{Camera, FAR, NEAR, clamp};
 use crate::draw::{Item, item, real};
 use crate::views::Context;
 use crate::world::glyph;
@@ -45,10 +45,10 @@ pub fn opening(items: &[Item], room: (f64, f64)) -> Option<Camera> {
     let fit = ((room.0 - 2.0 * PAD) / width.max(1.0))
         .min((room.1 - 2.0 * PAD) / height.max(1.0));
     let legible = LEAST / TEXT;
-    let (s, [x, y]) = if fit >= legible {
-        (fit.min(1.0), middle([0.0, 0.0, width, height]))
-    } else {
-        (legible, middle(aim))
+    let (s, [x, y]) = match (node("statement"), node("rule"), node("not"), fit >= legible) {
+        (None, None, None, _) => (clamp(FAR, NEAR, fit), middle([0.0, 0.0, width, height])),
+        (_, _, _, true) => (fit.min(1.0), middle([0.0, 0.0, width, height])),
+        (_, _, _, false) => (legible, middle(aim)),
     };
     Some(Camera {
         x: x - room.0 / 2.0 / s,
@@ -108,13 +108,6 @@ pub fn draw(context: &Context<'_>) -> Result<Item, String> {
     let path: BTreeSet<&String> = held
         .rests
         .iter()
-        .flat_map(|(from, to)| [from, to])
-        .collect();
-    let near: BTreeSet<&String> = whole
-        .premise
-        .iter()
-        .chain(&whole.conclusion)
-        .filter(|(from, to)| *from == focus || *to == focus)
         .flat_map(|(from, to)| [from, to])
         .collect();
     let supports = |rule: &String| {
@@ -201,7 +194,6 @@ pub fn draw(context: &Context<'_>) -> Result<Item, String> {
                     (**id == focus).then_some("focus"),
                     (now == Some(*id)).then_some("now"),
                     path.contains(*id).then_some("path"),
-                    near.contains(*id).then_some("near"),
                 ]
                 .into_iter()
                 .flatten(),
@@ -222,16 +214,10 @@ pub fn draw(context: &Context<'_>) -> Result<Item, String> {
                 item("span", "signs").with(signs(id)),
             ])
     });
-    Ok(item(
-        "div",
-        if whole.claims.contains_key(&focus) {
-            "stage focused"
-        } else {
-            "stage"
-        },
-    )
-    .key("stage")
-    .with([item("div", "plane").key("plane").place(extent).with(
-        std::iter::once(item("svg", "wires").key("wires").place(extent).with(wires)).chain(nodes),
-    )]))
+    Ok(item("div", "stage")
+        .key("stage")
+        .with([item("div", "plane").key("plane").place(extent).with(
+            std::iter::once(item("svg", "wires").key("wires").place(extent).with(wires))
+                .chain(nodes),
+        )]))
 }

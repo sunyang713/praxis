@@ -1,5 +1,4 @@
-.craft { display: grid; justify-items: center; align-content: start; gap: calc(var(--u) / 2); padding: calc(var(--u) / 2); }
-.craft .field { position: relative; font-size: 11px; line-height: 12px; }
+.craft .field { font-size: 11px; line-height: 12px; }
 .craft button, .craft button:hover { height: auto; min-height: 0; padding: 0; background: none; box-shadow: none; }
 .craft .field .part, .craft .station, .craft .gauge, .craft .labels, .craft .values, .craft .minutes, .craft .heading, .craft .unit { position: absolute; }
 .craft .station, .craft .labels { pointer-events: none; }
@@ -16,6 +15,11 @@
 .craft .rotor, .craft .reach, .craft .motor, .craft .push, .craft .bezel { border-radius: 50%; }
 .craft .reach.part, .craft .push.part, .craft .bezel.part { border-width: 1px; }
 .craft .case { border-radius: 3px; }
+.craft .limit.part { border-width: 1px 0 0; }
+.craft .limit.part.derived { border-top: 3px double var(--muted); }
+.craft .case.part.accepted { border-width: 1px; }
+.craft .case.part.derived { border-width: 1px 1px 1px 4px; }
+.craft .limit.part.accepted, .craft .case.part.accepted, .craft .case.part.derived, .craft .bezel.part.accepted, .craft .bezel.part.derived { border-color: var(--muted); }
 .craft .chip { text-align: center; white-space: nowrap; overflow: hidden; background: var(--surface); }
 .craft .label, .craft .value { font-size: 10px; line-height: 11px; text-align: center; white-space: nowrap; background: var(--surface); }
 .craft .rule { text-align: center; }
@@ -36,9 +40,10 @@
 .craft svg.part.focus line { stroke-width: 6; }
 .craft svg.part.falls line { stroke-dasharray: 2 2; }
 .craft svg.part.unborn line { pointer-events: none; }
-.craft .part.premise { outline: 2px solid var(--ink); outline-offset: 2px; }
-.craft .part.subject { outline: 3px double var(--ink); outline-offset: 3px; }
-.craft .part.focus, .craft .part:focus-visible { outline: 2px solid var(--focus); outline-offset: 4px; }
+.craft .part.premise { outline: 1px solid var(--muted); outline-offset: 2px; }
+.craft .part.subject { outline: 3px double var(--muted); outline-offset: 3px; }
+.craft .part.focus { outline: 1px solid var(--focus); outline-offset: 4px; }
+.craft .part:focus-visible { outline: 2px solid var(--focus); outline-offset: 4px; }
 .craft .part.now { box-shadow: 0 3px 0 0 var(--ink); }
 .craft .part.falls::after { content: ""; position: absolute; right: -3px; top: -3px; width: 0; height: 0; border-style: solid; border-width: 0 8px 8px 0; border-color: transparent var(--ink) transparent transparent; pointer-events: none; }
 .craft .card, .craft .premises, .craft .acts { display: flex; flex-wrap: wrap; gap: 4px; width: 100%; max-width: 64ch; }
@@ -48,4 +53,5 @@
 .craft .verdict { max-width: 64ch; }
 .craft .legend { max-width: 64ch; color: var(--muted); }
 .craft .act { border: 1px solid var(--ink); }
-.craft .act:hover, .craft .act:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.craft .act:hover { outline: 1px solid var(--faint); outline-offset: 2px; }
+.craft .act:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
