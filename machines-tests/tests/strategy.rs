@@ -60,6 +60,94 @@ fn listed(scratch: &Scratch, args: &[&str]) -> Vec<String> {
 }
 
 #[test]
+fn sudoku_reads_no_cell_from_a_statement_that_excludes_a_digit() {
+    let made = scratch(
+        "praxis-strategy-sudoku-exclusion",
+        &std::env::var_os("PATH").unwrap(),
+    );
+    [
+        &["init"][..],
+        &["key", "me"],
+        &["view", "trust", "--name", "the player", "me"],
+    ]
+    .iter()
+    .for_each(|args| assert_eq!(ran(&made, "praxis", args).0, Some(0)));
+    (1..=9_u8)
+        .flat_map(|row| (1..=9_u8).map(move |column| (row, column)))
+        .skip(1)
+        .for_each(|(row, column)| {
+            assert_eq!(
+                ran(
+                    &made,
+                    "praxis",
+                    &[
+                        "claim",
+                        "--key",
+                        "me",
+                        "--",
+                        &format!(
+                            "; The cell at row {row}, column {column} of the puzzle holds 1.\n\
+                             (declare-fun cell (Int Int) Int)\n\
+                             (assert (= (cell {row} {column}) 1))"
+                        ),
+                    ],
+                )
+                .0,
+                Some(0)
+            )
+        });
+    assert_eq!(
+        ran(&made, "sudoku", &["--key", "me"]).0,
+        Some(1),
+        "80 cells leave one cell empty, and no statement forces its digit"
+    );
+    assert_eq!(
+        ran(
+            &made,
+            "praxis",
+            &[
+                "claim",
+                "--key",
+                "me",
+                "--",
+                "; The cell at row 1, column 1 of the puzzle does not hold 1.\n\
+                 (declare-fun cell (Int Int) Int)\n\
+                 (assert (not (= (cell 1 1) 1)))",
+            ],
+        )
+        .0,
+        Some(0)
+    );
+    assert_eq!(
+        ran(&made, "sudoku", &["--key", "me"]).0,
+        Some(1),
+        "an exclusion is no cell that holds a digit, so the cell stays empty"
+    );
+    assert_eq!(
+        ran(
+            &made,
+            "praxis",
+            &[
+                "claim",
+                "--key",
+                "me",
+                "--",
+                "; The cell at row 1, column 1 of the puzzle holds 1.\n\
+                 (declare-fun cell (Int Int) Int)\n\
+                 (assert (= (cell 1 1) 1))",
+            ],
+        )
+        .0,
+        Some(0)
+    );
+    assert_eq!(
+        ran(&made, "sudoku", &["--key", "me"]).0,
+        Some(0),
+        "a statement that a cell holds a digit fills the cell, and the grid is full"
+    );
+}
+
+#[test]
 fn a_level_writes_the_claims_that_its_sets_lack_and_its_check_lists_those_sets() {
     let made = scratch("praxis-strategy-level", &std::env::var_os("PATH").unwrap());
     [&["init"][..], &["key", "me"]].iter().for_each(|args| {

@@ -330,6 +330,26 @@ fn draw(context: &Context<'_>) -> Result<Item, String> {
     let premises: BTreeSet<&String> = step
         .and_then(|step| end.claims.get(step))
         .map_or_else(BTreeSet::new, |entry| entry.premises.iter().collect());
+    let concluding: BTreeMap<&String, &String> = end
+        .conclusion
+        .iter()
+        .map(|(step, concluded)| (concluded, step))
+        .collect();
+    let premises: BTreeSet<&String> = premises
+        .iter()
+        .flat_map(|premise| {
+            match (
+                board.spot.contains_key(*premise),
+                concluding.get(*premise),
+            ) {
+                (false, Some(step)) => match end.claims.get(*step) {
+                    Some(entry) => entry.premises.iter().collect::<Vec<&String>>(),
+                    None => vec![*premise],
+                },
+                (true, _) | (false, None) => vec![*premise],
+            }
+        })
+        .collect();
     let reach = |premise: &String| -> Option<Unit> {
         here.zip(board.spot.get(premise).copied())
             .and_then(|(at, there)| unit(side, at, there))
@@ -622,12 +642,6 @@ fn draw(context: &Context<'_>) -> Result<Item, String> {
             })
             .collect()
     });
-    let stepped: BTreeSet<&String> = end
-        .conclusion
-        .iter()
-        .filter(|(_, concluded)| board.spot.contains_key(concluded))
-        .map(|(step, _)| step)
-        .collect();
     let bare = |id: &String| -> bool {
         !board.spot.contains_key(id)
             && end
@@ -635,11 +649,26 @@ fn draw(context: &Context<'_>) -> Result<Item, String> {
                 .get(id)
                 .is_some_and(|entry| entry.premises.is_empty())
     };
-    let rule: Option<&String> = end.order.iter().filter(|id| bare(id)).find(|id| {
-        end.premise
-            .iter()
-            .any(|(step, premise)| premise == *id && stepped.contains(step))
-    });
+    let supposed: BTreeSet<&String> = end.premise.iter().map(|(_, premise)| premise).collect();
+    let ended: BTreeSet<&String> = end
+        .conclusion
+        .iter()
+        .map(|(_, concluded)| concluded)
+        .collect();
+    let rules: Vec<&String> = end
+        .order
+        .iter()
+        .filter(|id| bare(id) && supposed.contains(*id) && !ended.contains(*id))
+        .collect();
+    let rule: Option<&String> = match rules
+        .iter()
+        .filter(|id| premises.contains(**id))
+        .chain(&rules)
+        .next()
+    {
+        Some(id) => Some(*id),
+        None => None,
+    };
     let goals = read.view.sets.get("goals");
     let goal: Option<&String> = end.order.iter().filter(|id| bare(id)).find(|id| {
         Some(*id) != rule
@@ -662,28 +691,37 @@ fn draw(context: &Context<'_>) -> Result<Item, String> {
             .collect::<Vec<&str>>()
             .join(" ")
     };
-    let ruled = rule.filter(|_| side > 0).map(|id| {
-        let downs = (1..board.columns.len() / side).map(|count| {
-            item("span", "seam down")
-                .key(&format!("seam down {count}"))
-                .place([real(count * side) * SIDE - SEAM / 2.0, 0.0, SEAM, high])
-        });
-        let acrosses = (1..board.rows.len() / side).map(|count| {
-            item("span", "seam across")
-                .key(&format!("seam across {count}"))
-                .place([0.0, real(count * side) * SIDE - SEAM / 2.0, wide, SEAM])
-        });
-        item("button", &framed(id, "rule"))
-            .key(id)
-            .title(&format!(
-                "The rule: {} {}",
-                (context.reading)(id),
-                worded(&read.states(id))
-            ))
-            .to(&(context.to)(&format!("focus {}", (context.label)(id))))
-            .place([0.0, 0.0, wide, high])
-            .with(downs.chain(acrosses))
-    });
+    let ruled: Vec<Item> = match (rule, side > 0) {
+        (Some(id), true) => {
+            let downs = (1..board.columns.len() / side).map(|count| {
+                item("span", "seam down")
+                    .key(&format!("seam down {count}"))
+                    .place([real(count * side) * SIDE - SEAM / 2.0, 0.0, SEAM, high])
+            });
+            let acrosses = (1..board.rows.len() / side).map(|count| {
+                item("span", "seam across")
+                    .key(&format!("seam across {count}"))
+                    .place([0.0, real(count * side) * SIDE - SEAM / 2.0, wide, SEAM])
+            });
+            vec![
+                item("button", &framed(id, "rule"))
+                    .key(id)
+                    .title(&format!(
+                        "The rule{}: {} {}",
+                        match rules.as_slice() {
+                            [_] => "",
+                            _ => ", of which this is one statement",
+                        },
+                        (context.reading)(id),
+                        worded(&read.states(id))
+                    ))
+                    .to(&(context.to)(&format!("focus {}", (context.label)(id))))
+                    .place([0.0, 0.0, wide, high])
+                    .with(downs.chain(acrosses)),
+            ]
+        }
+        (Some(_), false) | (None, _) => Vec::new(),
+    };
     let framing = goal.map(|id| {
         item("button", &framed(id, "goal"))
             .key(id)
@@ -717,10 +755,13 @@ fn draw(context: &Context<'_>) -> Result<Item, String> {
             )
         }
     };
-    let uses_rule = rule.is_some_and(|id| premises.contains(id));
-    let others = premises
-        .len()
-        .saturating_sub(cells_used + usize::from(uses_rule));
+    let rules_used = rules.iter().filter(|id| premises.contains(**id)).count();
+    let uses_rule = rules_used > 0;
+    let others = premises.len().saturating_sub(cells_used + rules_used);
+    let rule: Option<&String> = match rules.as_slice() {
+        [only] => Some(*only),
+        _ => None,
+    };
     let by: Vec<String> = [
         uses_rule.then(|| "the rule".to_owned()),
         (cells_used > 0).then(|| counted(cells_used, "cell")),
