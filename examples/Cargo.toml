@@ -5,11 +5,6 @@ license = "AGPL-3.0-only"
 publish = false
 
 [[bin]]
-name = "sudoku"
-path = "sudoku/strategy.rs"
-test = false
-
-[[bin]]
 name = "recalculate"
 path = "spreadsheet/strategy.rs"
 test = false

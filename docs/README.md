@@ -59,7 +59,7 @@ A strategy is a program that decides which claims to write. The claims that it w
 
 Each demo is a read-only example store. The web interface opens a store on a view of its own where one applies to it, as the Sudoku opens on its deduction and the schools on their terrain, and every store has the hood under it: the graph of its claims in SPEC's words.
 
-- 28 [The Sudoku](28-sudoku.md): two puzzles that a strategy solves by asking z3 for one forced cell at a time, each step proved by a machine that computes, drawn as the board filling in with each cell opened on the cells that force it; <a href="../stores/?store=sudoku">the published puzzle</a> and <a href="../stores/?store=sudoku-2">the second</a>.
+- 28 [The Sudoku](28-sudoku.md): two puzzles that a Python script solves by two rules and by supposing a digit and refuting it, each step proved by a machine that computes, drawn as the board filling in with each cell opened on the cells that force it; <a href="../stores/?store=sudoku">the published puzzle</a> and <a href="../stores/?store=sudoku-2">the second</a>.
 
 - 30 [The tracker](30-tracker.md): a team's project of three goals over time, with two people's judgements, four machines, and a correction, drawn on the approach, a view of where the work stands and what to do next; <a href="../stores/?store=tracker">the published store</a> and <a href="../stores/?store=tracker-2">its second project</a>.
 

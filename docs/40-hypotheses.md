@@ -126,7 +126,7 @@ z3 finds no case in which the item, the fact, and the rule hold and hypothesis 4
 
 ## The strategy
 
-`refute` is a program of this repository, `examples/hypotheses/strategy.rs`, which `make site` alone builds, into `target/release/` beside `sudoku`; an install contains none of the examples' strategies. Like `sudoku`, it links z3, asks no model, and needs no trust, since a machine proves each claim that it writes. A run of `refute` takes turns until a turn writes nothing: after each turn it runs the loop of work on the claims that the turn wrote, by the function that `praxis work` runs, and reads the view again. Each turn has these steps:
+`refute` is a program of this repository, `examples/hypotheses/strategy.rs`, which `make site` alone builds, into `target/release/`; an install contains none of the examples' strategies. It links z3, asks no model, and needs no trust, since a machine proves each claim that it writes. A run of `refute` takes turns until a turn writes nothing: after each turn it runs the loop of work on the claims that the turn wrote, by the function that `praxis work` runs, and reads the view again. Each turn has these steps:
 
 1. It reads the store in the named view `default`, since its line of the file names no other view, through the core and reads the hypotheses, the denials, the facts, the items, and the rules by the relations above.
 2. For each hypothesis that no claim concludes, where every other hypothesis has a denial, it asks z3 whether the other denials and the rules imply it, and writes the claim of z3's minimal core: an elimination. Where no NOT holds the denials, it asks z3 whether they and the rules can all be true, and writes the NOT of the core.

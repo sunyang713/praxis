@@ -81,21 +81,6 @@ pub fn plural(count: usize, noun: &str) -> String {
     format!("{count} {noun}{}", if count == 1 { "" } else { "s" })
 }
 
-pub fn labels<'a>(read: &View, ids: impl IntoIterator<Item = &'a String>) -> String {
-    let labels: Vec<String> = ids
-        .into_iter()
-        .map(|id| (read.numbers.get(id), id))
-        .collect::<BTreeSet<_>>()
-        .into_iter()
-        .map(|(_, id)| label(read, id))
-        .collect();
-    if labels.is_empty() {
-        "—".to_owned()
-    } else {
-        labels.join(", ")
-    }
-}
-
 pub fn first_line(statement: &[u8]) -> String {
     let text = String::from_utf8_lossy(statement);
     text.trim_end().split_once('\n').map_or_else(
@@ -188,7 +173,21 @@ pub fn listed(read: &View, id: &str) -> String {
                     without(read, id)
                         .into_iter()
                         .map(|(which, claims)| {
-                            format!("not accepted without {which} {}", labels(read, &claims))
+                            let labels: Vec<String> = claims
+                                .iter()
+                                .map(|id| (read.numbers.get(id), id))
+                                .collect::<BTreeSet<_>>()
+                                .into_iter()
+                                .map(|(_, id)| label(read, id))
+                                .collect();
+                            format!(
+                                "not accepted without {which} {}",
+                                if labels.is_empty() {
+                                    "—".to_owned()
+                                } else {
+                                    labels.join(", ")
+                                }
+                            )
                         })
                         .collect(),
                     [

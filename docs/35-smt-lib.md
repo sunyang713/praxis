@@ -97,13 +97,13 @@ A run of `smt-decides` that z3 decides in 0.01 s takes about 0.4 s in all, most 
 
 ## The Sudoku's solve
 
-[The Sudoku](28-sudoku.md)'s strategy `sudoku` asks z3 which empty cell the accepted statements force, and `smt-decides` proves each step that the strategy writes. The strategy asks about one cell and one digit at a time: a digit that the statements do not force costs one satisfiable check, and the forced digit costs one unsatisfiable check and the minimization of its core. The figures are of an earlier build of the Sudoku, whose rule was one statement and whose strategy asked z3 at every turn; the rule is now 108 statements, and the strategy asks z3 only at a turn at which its two rules give no cell. The figures are of one check of the change that added the strategy, on an aarch64 Mac, with that build of the Sudoku timed alone:
+[The Sudoku](28-sudoku.md)'s strategy is a Python script that links no z3: it deduces each cell by two rules and by suppositions that it refutes, and `smt-decides` proves each step that the script writes. An earlier strategy of the Sudoku, a program `sudoku` that linked z3, asked z3 which empty cell the accepted statements force, about one cell and one digit at a time: a digit that the statements did not force cost one satisfiable check, and the forced digit cost one unsatisfiable check and the minimization of its core. The figures are of a build of that strategy, whose rule was one statement and which asked z3 at every turn; the rule is now 108 statements. The figures are of one check of the change that added that strategy, on an aarch64 Mac, with that build of the Sudoku timed alone:
 
 | Figure | Value | Measured by |
 |---|---|---|
 | That build of the Sudoku alone: 131 claims and 214 actions | 27.2 s | A timed build of `examples/sudoku` alone, in that check |
-| z3 in the strategy, for one cell: from reading the statements to the last check | 11.8 ms to 54.2 ms, in 1 to 9 checks; 1.08 s for the 47 cells | The line `z3 took … ms in … checks` that `sudoku` prints on standard error at each turn |
-| z3 in the strategy, for the goal | 95.3 ms | The same line, at the turn of the goal |
+| z3 in that strategy, for one cell: from reading the statements to the last check | 11.8 ms to 54.2 ms, in 1 to 9 checks; 1.08 s for the 47 cells | The line `z3 took … ms in … checks` that `sudoku` printed on standard error at each turn |
+| z3 in that strategy, for the goal | 95.3 ms | The same line, at the turn of the goal |
 | A run of `smt-decides` on one step, the run included | 11 ms to 37 ms, and 72 ms for the test's first run | A timed run of the built `smt-decides` on each step's context, in the same check |
 | A run of `smt-decides` on the goal's claim, of 81 premises | 107 ms | The same check |
 | The premises of a step | 7 to 23, and the rule and 8 cells in 37 of the 47 steps | The same check |
