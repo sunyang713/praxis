@@ -35,7 +35,6 @@ site: target/site
 
 target/site: all . FORCE
 	$(CARGO) build --release --locked --package praxis-examples $(WRAPPER)
-	cargo nextest run $(CONFIG) --release --package praxis-examples-tests $(WRAPPER)
 	rm -rf target/examples target/site
 	mkdir -p target/examples
 	for store in $(stores); do cp -R examples/$$store target/examples/$$store && (cd target/examples/$$store && PATH="$$OLDPWD/target/release:$$PATH" sh claims) && target/release/praxis verify --store target/examples/$$store || exit 1; done

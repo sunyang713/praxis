@@ -8,23 +8,6 @@ struct Scratch {
     path: OsString,
 }
 
-fn scratch(name: &str, path: &OsString) -> Scratch {
-    let target = std::fs::canonicalize("../target").expect("the target directory");
-    let home = target.join("tmp").join(name);
-    home.exists()
-        .then(|| std::fs::remove_dir_all(&home).unwrap());
-    std::fs::create_dir_all(&home).unwrap();
-    let release = target.join("release");
-    Scratch {
-        path: std::env::join_paths(
-            std::iter::once(release.clone()).chain(std::env::split_paths(path)),
-        )
-        .unwrap(),
-        home,
-        release,
-    }
-}
-
 fn ran(scratch: &Scratch, program: &str, args: &[&str]) -> (Option<i32>, Vec<String>) {
     let ran = Command::new(scratch.release.join(program))
         .args(args)
@@ -61,7 +44,23 @@ fn listed(scratch: &Scratch, args: &[&str]) -> Vec<String> {
 
 #[test]
 fn a_level_writes_the_claims_that_its_sets_lack_and_its_check_lists_those_sets() {
-    let made = scratch("praxis-strategy-level", &std::env::var_os("PATH").unwrap());
+    let target = std::fs::canonicalize(PathBuf::from("../target")).unwrap();
+    let home = target.join("tmp").join("praxis-strategy-level");
+    match home.exists() {
+        true => std::fs::remove_dir_all(&home).unwrap(),
+        false => (),
+    };
+    std::fs::create_dir_all(&home).unwrap();
+    let release = target.join("release");
+    let made = Scratch {
+        path: std::env::join_paths(
+            std::iter::once(release.clone())
+                .chain(std::env::split_paths(&std::env::var_os("PATH").unwrap())),
+        )
+        .unwrap(),
+        home,
+        release,
+    };
     [&["init"][..], &["key", "me"]].iter().for_each(|args| {
         praxis(&made, args);
     });
