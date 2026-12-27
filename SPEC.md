@@ -408,7 +408,9 @@ Writing a claim that the agent's key has written adds nothing, so the loop can r
 
 ### The loop of work
 
-The loop of work runs each assigned machine on the claims that the agent's goals need and that the machine's query selects. The goals *need* the least set of claims that contains each goal and, for each statement in the set, every claim that concludes the statement, together with that claim's premises. The *work left* is the runs that the goals still need: each pair of an assigned machine and a claim that the goals need, that the machine's query selects, and that is not set aside, where the machine's key has no `sign` on the claim.
+The loop of work runs each assigned machine on the claims that the agent's goals need and that the machine's query selects. The goals *need* the least set of claims that contains each goal, that contains, for each statement in the set, every claim that concludes the statement, together with that claim's premises, and that contains every NOT whose premises are all in the set. The *work left* is the runs that the goals still need: each pair of an assigned machine and a claim that the goals need, that the machine's query selects, and that is not set aside, where the machine's key has no `sign` on the claim.
+
+The goals need such a NOT whichever key wrote it, and whether or not a key that the agent trusts has a `sign` on it. The NOT has work left as any other claim that the goals need has: each assigned machine whose query selects the NOT runs on it, and the agent's trust decides whether a `sign` of exit 0 on the NOT counts. The agent's assign queries decide which of these NOTs the agent's machines check, so the agent limits by its queries the cost of checking the NOTs that many keys write.
 
 An agent assigns a machine the claims of a form that the machine checks, such as the claims with premises. A machine that runs on a claim of another form does not prove the claim, and its `reject` contests the claim where another machine proves it.
 
