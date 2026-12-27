@@ -23,24 +23,19 @@ wui:
 check: all
 	cargo nextest run $(CONFIG) --release --workspace $(if $(sccache),--config 'build.rustc-wrapper="$(sccache)"')
 	$(CARGO) deny --workspace check licenses
-	rm -rf target/examples
-	$(MAKE) $(stores)
-	$(MAKE) $(logs)
 
 SOURCE = https://github.com/sunyang713/praxis/blob/master
 
 stores = $(sort $(addprefix target/examples/,picnic decision dinner constitution music tracker tracker-2 hypotheses-2 schools-2 schools fleet-2 drone drone-2 fleet sudoku-2 spreadsheet-2 sudoku spreadsheet hypotheses wardrobe wardrobe-2))
 
-demo: all
+demo: all pages $(stores) $(patsubst target/examples/%,target/site/logs/%.txt,$(stores))
+	target/release/praxis wui --site target/site/stores $(foreach store,$(stores),--store $(store))
+
+pages: all
 	rm -rf target/site
 	target/release/site target/site $(SOURCE) docs/README.md docs/[0-9]*.md SPEC.md
-	$(MAKE) $(stores)
-	target/release/praxis wui --site target/site/stores $(foreach store,$(stores),--store $(store))
-	$(MAKE) $(logs)
 
-logs = $(patsubst target/examples/%,target/site/logs/%.txt,$(stores))
-
-target/site/logs/%.txt: target/examples/%
+target/site/logs/%.txt: target/examples/% pages
 	mkdir -p target/site/logs
 	target/release/praxis log --store target/examples/$* > $@
 
@@ -72,4 +67,4 @@ uninstall:
 clean:
 	cargo clean
 
-.PHONY: all wui check demo install installcheck uninstall clean
+.PHONY: all wui check demo pages install installcheck uninstall clean
