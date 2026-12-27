@@ -32,8 +32,12 @@ pub const VOCABULARY: [(&str, &str); 4] = [
     ),
     (
         "needed",
-        "(union goals (image (closure (union (converse conclusion) premise)) \
-         (minus goals (image (converse premise) *))))",
+        "(union (union goals (image (closure (union (converse conclusion) premise)) \
+         (minus goals (image (converse premise) *)))) \
+         (minus (minus (image (converse premise) *) (image (converse conclusion) *)) \
+         (image (converse premise) (minus * \
+         (union goals (image (closure (union (converse conclusion) premise)) \
+         (minus goals (image (converse premise) *))))))))",
     ),
 ];
 

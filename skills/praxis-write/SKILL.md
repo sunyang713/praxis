@@ -30,7 +30,7 @@ flowchart TD
    - For a proposition about a repository's code, name the repository's folder between backticks in the proposition, and write the proposition as the conclusion of a claim with premises whose one premise is the repository's commit.
    - A statement that only the person can judge rests on the person's key, which signed exit 0 on it when you wrote it.
    - Leave any other premise for step 1 to take.
-5. Make the person's own claim a goal of the session's named view, with `goal {claim: ["px-N"]}`. The goals need the claim, every claim that concludes it, those claims' premises, and so on down, and `query {query: "work-left"}` lists the needed claims on which an assigned machine still has to run.
+5. Make the person's own claim a goal of the session's named view, with `goal {claim: ["px-N"]}`. The goals need the claim, every claim that concludes it, those claims' premises, and so on down, with every NOT whose premises are all among them, and `query {query: "work-left"}` lists the needed claims on which an assigned machine still has to run.
 
 The loop ends when each premise that you wrote is a claim already in the store, a claim about a source, or a statement that only the person can judge. Then run the work with the skill `praxis-work`, and report to the person the claims you wrote, the claims that a machine did not prove, and the claims that rest on the person's judgement alone, each claim by its number and its own words, such as px-6, "Deploys to production run only on weekdays", and each machine by its name. Leave ids, hashes, traces, and the tools' replies out of the report.
 

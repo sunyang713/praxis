@@ -508,7 +508,8 @@ A name in the first column abbreviates its query in later rows.
 | Accepted without contested claims | `(accepted (minus * contested))` |
 | Accepted only with x | `(minus A (accepted (minus * "x")))` |
 | Premises of contradictions | `(image premise (minus (intersect N A) (image (converse premise) (minus * A))))` |
-| Needed by the goals | `(union goals (image (closure (union (converse conclusion) premise)) (minus goals P)))` |
+| `U`, the goals with the claims under them | `(union goals (image (closure (union (converse conclusion) premise)) (minus goals P)))` |
+| Needed by the goals | `(union U (minus N (image (converse premise) (minus * U))))` |
 | Derived with a `reject` | `(minus (intersect A (image (converse reject) (image reject *))) (image (converse accept) (image accept *)))` |
 | Work left for the assigned machine of the key k and the query q | `(minus (minus (intersect needed q) aside) (image (converse (union accept reject)) "k"))` |
 | Support of x | `(image premise (image (converse conclusion) "x"))` |

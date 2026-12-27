@@ -4,7 +4,7 @@ Work is one run of a machine on a claim. A machine, a program that proves a clai
 
 ## The loop of work
 
-The goals are the claims that you want accepted. The goals need the least set of claims that contains each goal and, for each statement in the set, every claim that concludes the statement, together with that claim's premises. The work left is the runs that the goals still need: each pair of an assigned machine and a claim that the goals need, that the machine's query selects, and that is not set aside, where the machine's key has no `sign` on the claim. `praxis query work-left` lists the claims that still have such a run.
+The goals are the claims that you want accepted. The goals need the least set of claims that contains each goal, that contains, for each statement in the set, every claim that concludes the statement, together with that claim's premises, and that contains every NOT whose premises are all in the set. The goals need such a NOT whichever key wrote it, and whether or not a key that you trust has a `sign` on it: each assigned machine whose query selects the NOT runs on it, and your trust decides whether a `sign` of exit 0 on the NOT counts. The work left is the runs that the goals still need: each pair of an assigned machine and a claim that the goals need, that the machine's query selects, and that is not set aside, where the machine's key has no `sign` on the claim. `praxis query work-left` lists the claims that still have such a run.
 
 ```sh
 praxis view goal px-3

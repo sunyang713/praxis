@@ -210,6 +210,126 @@ fn work_signs_each_run_with_its_machines_key_and_refuses_what_the_stores_folder_
 }
 
 #[test]
+fn the_goals_need_a_not_of_needed_premises_that_an_untrusted_key_wrote() {
+    let target = std::fs::canonicalize("../target").unwrap();
+    let dir = target.join("tmp/praxis-needed-not");
+    let praxis = |args: &[&str]| {
+        Command::new(target.join("release/praxis"))
+            .args(args)
+            .current_dir(&dir)
+            .output()
+            .unwrap()
+    };
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::remove_dir_all(&dir).unwrap();
+    std::fs::create_dir_all(&dir).unwrap();
+    let made = [
+        &["init"][..],
+        &["key", "me"],
+        &["key", "stranger"],
+        &["claim", "--key", "me", "It rains"],
+        &["claim", "--key", "me", "The street is wet"],
+        &[
+            "claim",
+            "--key",
+            "me",
+            "--premise",
+            "px-1",
+            "--conclusion",
+            "px-2",
+        ],
+        &[
+            "claim",
+            "--key",
+            "stranger",
+            "--premise",
+            "px-1",
+            "--premise",
+            "px-2",
+        ],
+        &["claim", "--key", "me", "The sun shines"],
+        &[
+            "claim",
+            "--key",
+            "stranger",
+            "--premise",
+            "px-1",
+            "--premise",
+            "px-5",
+        ],
+    ]
+    .map(praxis);
+    std::fs::write(dir.join("yes"), "#!/bin/sh\nexit 0\n").unwrap();
+    std::fs::set_permissions(dir.join("yes"), std::fs::Permissions::from_mode(0o700)).unwrap();
+    let [me, yes] = [
+        (0, &["key", "--public", "me"][..]),
+        (8, &["view", "machine", "yes"]),
+    ]
+    .map(|(before, args)| {
+        String::from_utf8(
+            praxis(args)
+                .stdout
+                .iter()
+                .skip(before)
+                .take(64)
+                .copied()
+                .collect(),
+        )
+        .unwrap()
+    });
+    let chosen = [
+        &["view", "trust", &me][..],
+        &["view", "assign", &yes, "*"],
+        &["view", "goal", "px-2"],
+    ]
+    .map(praxis);
+    let within = |found: &[u8], sought: &[u8]| -> usize {
+        found
+            .windows(sought.len())
+            .filter(|window| *window == sought)
+            .count()
+    };
+    let needed = praxis(&["query", "needed"]);
+    let left = praxis(&["query", "work-left"]);
+    let worked = praxis(&["work"]);
+    let apart = praxis(&["query", "contradiction"]);
+    let trusted = praxis(&["view", "trust", &yes]);
+    let together = praxis(&["query", "contradiction"]);
+    let proved = praxis(&["query", "(image accept px-4)"]);
+    let unworked = praxis(&["query", "(image accept px-6)"]);
+    let done = praxis(&["work"]);
+    assert!(
+        made.iter()
+            .chain(&chosen)
+            .chain([&trusted])
+            .all(|ran| ran.status.success())
+            && [&needed, &left].iter().all(|listed| {
+                listed.status.success()
+                    && within(&listed.stdout, b"\n") == 4
+                    && within(&listed.stdout, b"\npx-4 ") == 1
+                    && within(&listed.stdout, b"px-5") == 0
+                    && within(&listed.stdout, b"px-6") == 0
+            })
+            && worked.status.success()
+            && within(&worked.stdout, b": proved, and the sign does not count") == 4
+            && within(&worked.stdout, b"\n") == 4
+            && apart.status.success()
+            && apart.stdout.is_empty()
+            && within(&together.stdout, b"\n") == 2
+            && together.stdout.starts_with(b"px-1 ")
+            && within(&together.stdout, b"\npx-2 ") == 1
+            && proved.stdout == Vec::from(format!("key {yes}\n"))
+            && unworked.stdout.is_empty()
+            && done.stdout == b"nothing to work\n",
+        "the goals need a NOT whose premises they all need, though a key that the view does \
+         not trust wrote it, and not a NOT with a premise that they do not need; the NOT is \
+         work left, the assigned machine runs on it, and its proof makes a contradiction only \
+         once the view trusts the machine's key: {made:?} {chosen:?} {needed:?} {left:?} \
+         {worked:?} {apart:?} {trusted:?} {together:?} {proved:?} {unworked:?} {done:?}"
+    );
+}
+
+#[test]
 fn context_prints_the_bytes_that_a_machine_reads_on_standard_input_under_work() {
     let program = std::fs::canonicalize("../target/release/praxis").unwrap();
     let dir = std::fs::canonicalize("../target")

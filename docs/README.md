@@ -105,7 +105,7 @@ Each word has one meaning on every page, the meaning that [SPEC's terms](../SPEC
 - `accept`, `reject`: a `sign` of exit 0 and a `sign` of exit 1 that counts; a `reject` is no proof that the claim is false.
 - Accepted: not set aside, and with an `accept` or derived.
 - Contested: with an `accept` and a `reject`, and still accepted unless set aside.
-- Needed: each goal and, for each needed statement, every claim that concludes the statement, with that claim's premises.
+- Needed: each goal, for each needed statement, every claim that concludes the statement, with that claim's premises, and every NOT whose premises are all needed, whichever key wrote the NOT.
 - Work left: the runs that the goals still need, each pair of an assigned machine and a needed claim that the machine's query selects and that is not set aside, where the machine's key has no `sign` on the claim.
 - Correction: a new claim and the setting aside of the old one.
 - Diff: the claims that are worse in one view than in another.

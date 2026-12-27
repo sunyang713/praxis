@@ -384,8 +384,9 @@ pub const COMMANDS: [(&str, &str, &str); 20] = [
         "Adds claims to the goals of a named view, the claims that you want accepted, and \
          prints the named view's lines. With --remove it removes them.\n\n  \
          praxis view goal px-3\n\n\
-         The goals need each goal and, for each statement needed, every claim that concludes \
-         the statement, with that claim's premises. praxis work runs each assigned machine on \
+         The goals need each goal, for each statement needed, every claim that concludes \
+         the statement, with that claim's premises, and every NOT whose premises are all \
+         needed, whichever key wrote the NOT. praxis work runs each assigned machine on \
          the needed claims that its query selects and that are not set aside, and praxis \
          query work-left lists the needed \
          claims on which an assigned machine still has to run.",
