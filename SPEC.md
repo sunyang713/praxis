@@ -404,7 +404,7 @@ The loop of claiming writes the claims that its strategy calls for and that the 
 
 A strategy signs with its agent's key. The loop of claiming signs each claim that the strategy writes with the private key of the agent that runs the strategy, the private key that signs the agent's other writes. A view that trusts the agent's key therefore accepts each claim of the strategy as written, because the `sign` of exit 0 on the claim counts in that view. A strategy that searches reads the store through a named view that trusts the keys of the machines and leaves out the agent's key, so a claim that the strategy reads as accepted is a claim that a machine proved or a derived claim. In a view that does not trust the agent's key, a claim of the strategy is accepted only when a `sign` of exit 0 by a trusted machine names the claim or when the claim is derived. An error in a strategy can leave a useful claim unwritten, and in such a view the error makes no claim accepted.
 
-Writing a claim that the strategy's key has written adds nothing, so the loop can run again at any time.
+Writing a claim that the agent's key has written adds nothing, so the loop can run again at any time.
 
 ### The loop of work
 
