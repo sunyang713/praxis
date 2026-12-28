@@ -848,4 +848,4 @@ praxis view assign machines/wishes px-143
 praxis work px-143
 praxis view trust --name "the z3 solver" "$installed/smt-decides"
 praxis view assign "$installed/smt-decides" '(image (converse premise) *)'
-"$installed/wardrobe" --key cellist
+../wardrobe/strategy.py --key cellist

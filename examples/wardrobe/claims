@@ -897,9 +897,9 @@ praxis view assign machines/wishes '(union px-156 px-157)'
 praxis work px-156 px-157
 praxis view trust --name "the z3 solver" "$installed/smt-decides"
 praxis view assign "$installed/smt-decides" '(image (converse premise) *)'
-"$installed/wardrobe" --key wearer
+./strategy.py --key wearer
 praxis view trust --name "the airport station's update of Thursday" machines/airport-update
 praxis view assign machines/airport-update '(union (union (union (union (union px-64 px-65) px-66) px-67) px-68) px-69)'
 praxis work px-64 px-65 px-66 px-67 px-68 px-69
 praxis view aside px-50 px-51 px-52 px-53 px-55 px-56
-"$installed/wardrobe" --key wearer
+./strategy.py --key wearer
