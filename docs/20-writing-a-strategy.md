@@ -4,7 +4,7 @@ A strategy is a program that decides which claims to write, in the loop of claim
 
 | Form | Reads with | Writes with | Examples |
 |---|---|---|---|
-| A program | `praxis query` | `praxis claim` | `level`, and the `strategy.py` of the Sudoku, of the competing hypotheses, and of the spreadsheet |
+| A program | `praxis query` | `praxis claim` | `level`, and the `strategy.py` of the Sudoku, of the competing hypotheses, of the spreadsheet, and of the wardrobe |
 | A skill | The tool `query` of `praxis mcp`, or `praxis query` | The tool `claim` of `praxis mcp`, or `praxis claim` | `praxis-write`, `praxis-ingest` |
 
 ## A strategy as a program

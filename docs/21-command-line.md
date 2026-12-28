@@ -16,7 +16,7 @@ The `praxis` command writes claims to a store's log, runs machines and signs the
 | `praxis mcp` | A `sign` of exit 0 on each claim that a model's session writes, the `sign` actions of its tools `sign` and `work`, a store that its tool `init` makes, and a private key that its tool `key` makes | The file of the named view `default`, with the session's key trusted, where that named view has no file |
 | `praxis view mcp` | Nothing | What the five commands above write: the named view's file, with its goals, assigned machines, and machines, and its trust and claims set aside when you agree, and for the tool `machine` the program's bytes and the machine's private key |
 | `level` | A `sign` of exit 0 on each claim that it writes, through `praxis claim` | Nothing |
-| `examples/sudoku/strategy.py`, `examples/hypotheses/strategy.py`, and `examples/spreadsheet/strategy.py` | A `sign` of exit 0 on each claim that it writes, through `praxis claim`, and what `praxis work` writes for the runs that it starts | A lock file for each of those runs |
+| `examples/sudoku/strategy.py`, `examples/hypotheses/strategy.py`, `examples/spreadsheet/strategy.py`, and `examples/wardrobe/strategy.py` | A `sign` of exit 0 on each claim that it writes, through `praxis claim`, and what `praxis work` writes for the runs that it starts | A lock file for each of those runs |
 
 The log has one type of action, the `sign`. Every command reads the log in a named view, a file in the store's folder that names your four choices: the keys that you trust, the claims that you set aside, your goals, and your assigned machines. A change to a named view writes nothing to the log.
 
@@ -216,6 +216,14 @@ examples/spreadsheet/strategy.py [--store DIR] [--key NAME] [--view NAME]
 ```
 
 It runs `praxis` for every read and every write, as the other two scripts do, and it brings z3 as the second script does. Each turn runs `praxis query` in the named view for the statements in SMT-LIB, for the accepted claims, for the claims that have an `accept`, and for the claims set aside, and `praxis context` on each statement. It writes with `praxis claim` each cell that z3 computes from the accepted cells, with the claim that the cell's formula and the cells of z3's unsat core imply the cell, or, when z3 computes no cell, the claims of the checks, as [the spreadsheet](39-spreadsheet.md#the-strategy) describes, runs `praxis work` on the claims with premises that it wrote, and prints the line of each run. It exits 0 when a turn finds no cell to compute and no new claim of a check, exits 1 when it is stuck, and exits 2, with a line on standard error, when a `praxis` command fails.
+
+The strategy of [the wardrobe](41-wardrobe.md) is a fourth Python script of the examples, with the same three options:
+
+```text
+examples/wardrobe/strategy.py [--store DIR] [--key NAME] [--view NAME]
+```
+
+It runs `praxis` for every read and every write, as the other three scripts do, and it brings z3 as the second script does. [The wardrobe](41-wardrobe.md#the-strategy) describes what it asks z3 and what it writes.
 
 ## What a command opens
 
