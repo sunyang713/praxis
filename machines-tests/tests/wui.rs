@@ -216,6 +216,119 @@ fn the_score_draws_a_week_of_garments_at_each_focus_and_position() {
 }
 
 #[test]
+fn the_argument_draws_the_proof_tree_of_a_goal_under_each_trust() {
+    let made = scratch("praxis-wui-argument", &std::env::var_os("PATH").unwrap());
+    [
+        &["init"][..],
+        &["key", "surveyor"],
+        &["key", "checker"],
+        &["key", "clerk"],
+        &["claim", "--key", "clerk", "The lorry may cross the bridge."],
+        &["claim", "--key", "surveyor", "The bridge bears forty tonnes."],
+        &["claim", "--key", "surveyor", "The lorry weighs thirty tonnes."],
+        &[
+            "claim",
+            "--key",
+            "checker",
+            "--premise",
+            "px-2",
+            "--premise",
+            "px-3",
+            "--conclusion",
+            "px-1",
+        ],
+        &["claim", "--key", "clerk", "The bridge is closed for repair."],
+        &["claim", "--key", "clerk", "--premise", "px-1", "--premise", "px-5"],
+        &["view", "name", "surveyor", "the surveyor"],
+        &["view", "name", "checker", "the load checker"],
+        &["view", "name", "clerk", "the council clerk"],
+    ]
+    .iter()
+    .for_each(|line| {
+        let did = ran(&made, "praxis", line);
+        assert!(did.status.success(), "praxis {line:?}: {did:?}");
+    });
+    let scenes = [
+        &["view", "goal", "px-1"][..],
+        &["view", "trust", "surveyor", "checker"],
+        &["view", "trust", "clerk"],
+    ]
+    .map(|change| {
+        let changed = ran(&made, "praxis", change);
+        let drawn = ran(&made, "praxis", &["wui", "--scene", "view=argument"]);
+        assert!(
+            changed.status.success() && drawn.status.success(),
+            "praxis {change:?}: {changed:?} {drawn:?}"
+        );
+        drawn.stdout
+    });
+    let counts = |scene: &[u8]| -> Vec<usize> {
+        [
+            "title praxis-wui-argument · argument",
+            "h2.whose key=whose text=\"Whose word do you take?\"",
+            "button.statement.goal.open key=px-1",
+            "button.statement.goal.accepted",
+            "button.statement.goal.contradiction.accepted key=px-1",
+            "span.state text=\"not accepted\"",
+            "span.state text=\"accepted\"",
+            "span.state text=\"in a contradiction\"",
+            "div.figure.step.open key=px-4",
+            "div.figure.step.accepted.upheld key=px-4",
+            "div.figure.not.open key=px-6",
+            "div.figure.not.accepted.upheld key=px-6",
+            "text=\"□ the surveyor\"",
+            "text=\"■ the surveyor\"",
+            "text=\"□ the load checker\"",
+            "text=\"■ the load checker\"",
+            "text=\"□ the council clerk\"",
+            "text=\"■ the council clerk\"",
+            "button.switch.key.on key=",
+            "to=?view=argument&add=key:",
+            "to=?view=argument&drop=key:",
+            "span.absurd text=\"⊥ These cannot all be true.\"",
+        ]
+        .iter()
+        .map(|part| {
+            let sought = Vec::from(*part);
+            scene
+                .windows(sought.len())
+                .filter(|window| *window == sought.as_slice())
+                .count()
+        })
+        .collect()
+    };
+    scenes
+        .iter()
+        .zip([
+            (
+                "with no key trusted, the goal, the step, and the NOT are not accepted, each \
+                 name has □, no switch is on, and each of the three switches of the shell and \
+                 of the page adds its key's trust",
+                vec![1, 1, 1, 0, 0, 6, 0, 0, 1, 0, 1, 0, 2, 0, 1, 0, 5, 0, 0, 6, 0, 1],
+            ),
+            (
+                "with the premises' key and the step's key trusted, the goal is accepted by \
+                 the step, whose bar holds, the NOT is not accepted, and two switches of each \
+                 are on and remove their keys' trust",
+                vec![1, 1, 0, 1, 0, 1, 5, 0, 0, 1, 1, 0, 0, 2, 0, 1, 5, 0, 4, 2, 4, 1],
+            ),
+            (
+                "with every key trusted, the NOT holds, and the goal and the statement that \
+                 it cannot be true with are in a contradiction wherever the page draws them",
+                vec![1, 1, 0, 0, 1, 0, 2, 4, 0, 1, 0, 1, 0, 2, 0, 1, 0, 5, 6, 0, 6, 1],
+            ),
+        ])
+        .for_each(|(scene, (said, counted))| {
+            assert_eq!(
+                counts(scene),
+                counted,
+                "{said}:\n{}",
+                String::from_utf8_lossy(scene)
+            );
+        });
+}
+
+#[test]
 fn an_action_appended_to_a_served_store_reaches_the_stream() {
     let made = scratch("praxis-wui-live", &std::env::var_os("PATH").unwrap());
     assert!(ran(&made, "praxis", &["init"]).status.success());

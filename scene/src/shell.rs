@@ -1,3 +1,4 @@
+use crate::argument;
 use crate::draw::{Item, Scene, item};
 use crate::hood;
 use crate::state::{Order, State};
@@ -21,6 +22,7 @@ pub fn sheets() -> String {
     ]
     .into_iter()
     .chain(LIST.iter().map(|surface| surface.sheet.to_owned()))
+    .chain([argument::PAGE.sheet.to_owned()])
     .collect()
 }
 
@@ -704,6 +706,7 @@ pub fn scene(
     let offered: Vec<&Surface> = LIST
         .iter()
         .filter(|surface| matches!((surface.applies)(&base.view.relations), Applies::Yes))
+        .chain((!world.choices.goals.is_empty()).then_some(&argument::PAGE))
         .collect();
     let own = offered
         .iter()

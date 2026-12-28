@@ -35,7 +35,7 @@ The whole state of the page is the query of its address, and no path names a sta
 | Part | Value | Without it |
 |---|---|---|
 | `store` | A store's name | The first store |
-| `view` | The name of a view of the store's own | The first view that applies to the store |
+| `view` | The name of a view of the store's own, or `argument` | The first view that applies to the store, or else [the argument](#the-argument) where the named view has a goal |
 | `at` | A position: the count of the actions read | The end of the log, which the page follows as the log grows |
 | `order` | `log`: the actions in the order in which the store took them in | The order of derivation, `(sort (topo (union (converse premise) conclusion)) *)`, each premise before the claims that rest on it |
 | `add`, `drop` | Keys to trust and to stop trusting, as `key:<key>` | The trust of the view's file |
@@ -165,11 +165,25 @@ A view's colour and motion follow [Colour and motion for claim-store interfaces]
 
 ## The hood
 
-Every store has the hood, and a store with no view of its own opens on it. The hood is the Horn graph in SPEC's words. Each claim has a place that its depth and the log's order set: a statement is a box, a claim with a conclusion is a rounded box, and a NOT is a box with a double line, with a line from each premise to its claim and a dashed line from a claim to its conclusion. A claim's mark and its outline state whether it is accepted, derived, not accepted, contested, set aside, or in a contradiction. Each `sign` on a claim is under the claim's reading, with its key's name and the first 8 digits of the key, and a mark of its exit, and a `sign` that does not count is struck through. With a claim in focus, a 1 px ring in `--focus` surrounds its box and each line of its provenance is 2 px wide in `--ink`; the focus changes no other claim's mark. The hood is on [a stage](#the-stage).
+Every store has the hood, and a store with no view of its own and no [argument](#the-argument) opens on it. The hood is the Horn graph in SPEC's words. Each claim has a place that its depth and the log's order set: a statement is a box, a claim with a conclusion is a rounded box, and a NOT is a box with a double line, with a line from each premise to its claim and a dashed line from a claim to its conclusion. A claim's mark and its outline state whether it is accepted, derived, not accepted, contested, set aside, or in a contradiction. Each `sign` on a claim is under the claim's reading, with its key's name and the first 8 digits of the key, and a mark of its exit, and a `sign` that does not count is struck through. With a claim in focus, a 1 px ring in `--focus` surrounds its box and each line of its provenance is 2 px wide in `--ink`; the focus changes no other claim's mark. The hood is on [a stage](#the-stage).
 
 The hood opens at a camera that draws no text of a claim's box under 11 CSS pixels. The sheet of the crate `scene` sets every text of a box at 14 CSS pixels, from the constant that the camera reads, so the hood opens at a scale of 11/14 or more. A graph that fits its stage at that scale or larger, with a margin of 40 CSS pixels, is fitted to the stage and centred, up to scale 1. A graph that does not fit opens at scale 11/14, centred on the claim in focus, or, with no claim in focus, on the claim of the action at the current position, which a bar under its box marks. The person pans and zooms from there, and a double click on the stage returns to the opening camera. The camera holds the point of the graph at the stage's top-left corner, so a window that changes size moves nothing that the stage draws, and the pane lies over the stage and changes neither its size nor its camera.
 
 Lifting the hood changes `hood` alone: the position, the focus, the trust, and the claims set aside are the same on both surfaces.
+
+## The argument
+
+The argument, `scene/src/argument.rs` with its sheet `argument.css`, is the page of Praxis itself: it draws each goal of the view as the goal's proof tree, in every store, whatever bytes the store's statements are. The shell offers it under the name `argument`, after the views of `LIST`, in each store whose named view has at least one `goal` line, which is wherever the hood is offered for such a named view. A store with such a named view and no view of its own opens on the argument, and the hood's toggle lifts the hood over it. The argument reads the text of no claim and holds no state. Each state that it draws is the core's at the position: a claim's state is `read.states`, a step that supports its conclusion and a NOT that is a contradiction are the members of `read.upheld()`, the keys that signed a claim are the keys of the view's actions on it, and a key whose `sign` counts is a key of the view. It computes no acceptance and no contradiction.
+
+- **The question.** Each goal of the view that the log holds at the position stands at the top of its own tree, as its line of English at 20 CSS pixels, with its state in words under it: accepted, not accepted, or in a contradiction. The trees stand one under another in the order of the goals' numbers.
+- **The figure.** Each claim that concludes the goal is an inference figure of natural deduction: the step's premises in a row, a bar under them, and the conclusion under the bar. A premise that a step concludes is drawn as that step's figure, whose conclusion it is, so the figures stand on one another as the proof tree of the goal, and a statement that two steps conclude has the two figures side by side. A statement's steps are drawn at one place in a tree, the place nearest the goal. At each other place the statement is a leaf with a dotted underline, whose title says so, and a tree is finite where the steps form a cycle.
+- **Who said it.** Under each statement, and beside each bar, is the name of each key that signed the claim, as the view's file names it with a `name` line, with ■ before the name of a key that the view trusts and □ before the name of a key that it does not. A `sign` of exit 1 reads "not proved by" and the name. The page shows no digit of a key.
+- **The bar.** A bar is 2 px in `--ink` where `read.upheld()` answers its step, 1 px in `--muted` where the step is accepted and one of its premises is not, and 1 px dashed in `--faint` where the step is not accepted. The bar is a button that puts its step in focus, and its title says the same in words.
+- **The NOTs.** Under each tree, each NOT with a premise among the tree's statements is a figure of the same form: the statements that it names in a row, a bar that joins them, the name of each key that signed the NOT beside the bar, and under the bar the line "⊥ These cannot all be true." Where `read.upheld()` answers the NOT, its bar and its line are in `--no`.
+- **States.** A statement's state is one glyph and one colour, wherever the page draws the statement: ✓ in `--ink` for an accepted statement, ○ in `--muted` for one that is not accepted, and ⊥ in `--no`, with a 1 px outline in `--no`, for one in a contradiction.
+- **The switches.** At the left, under the question "Whose word do you take?", is one toggle for each key that signed a claim that the page draws, a person's key or a machine's, in the order of the keys' first actions, by the key's name. A toggle sends the event `trust <key>`, the event of the shell's own toggle of that key, so it adds the key's trust to the address or removes it, and it has the same probe. The page redraws from the view that results.
+- **The focus.** Each statement and each bar is a button that puts its claim in focus, with a 1 px ring in `--focus` on a statement, and the shell's pane says why the claim is accepted or is not.
+- **Size.** The argument is on no stage: its figures are laid out by their text, each statement at most 34 characters wide, and the page scrolls where a tree is wider or taller than the surface. No browser has drawn the argument yet: a test of `machines-tests/tests/wui.rs` has the built program draw its scene, and its sheet has been shown on no screen.
 
 ## The views
 
@@ -186,7 +200,7 @@ The list `LIST` of `scene/src/views.rs` holds each view of a store's own.
 | `airframe` | The logic kit's relations `frame`, `arms`, `arm-length`, `diameter`, `full-thrust`, and `all-up-mass` have members, as in [the drone and the second drone](34-drone.md) | The drone from above, to scale from the parts chosen, with each part where it sits in its state, an hour's dial of its flight times against the brief, four columns of lift, current, voltage, and price against their limits, a red line through the parts that cannot all be true, and the claim in focus explained from its step |
 | `score` | The logic kit's relations `date-1`, `temp-1`, `layer-1`, and `warmth-1` have members, as in [the wardrobe and the second wardrobe](41-wardrobe.md) | The week as a sheet of lines: each garment one line across the days, as heavy as its warmth, each piece of an outfit a mark on its garment's line in its day's column, the day's readings and appointments above the column, the laundry a bar, a wish a hollow mark with a flag, a day forked into a leaf for each of two keys that proved different readings of it, and the sign ⊥ joined to the statements that cannot all be true |
 
-Every other example store opens on the hood until a view of its own is written.
+Every other example store opens on the hood, or on [the argument](#the-argument) where its named view has a goal, until a view of its own is written.
 
 ### The deduction
 
@@ -337,6 +351,7 @@ The tests of `machines-tests/tests/wui.rs` read the built program on a store tha
 |---|---|
 | `an_action_appended_to_a_served_store_reaches_the_stream` | The served files, and the event of an action added |
 | `the_logic_kit_relates_each_smt_lib_statement_by_the_rules_of_its_page` | A query of each rule of the logic kit, drawn through the scene |
+| `the_argument_draws_the_proof_tree_of_a_goal_under_each_trust` | The argument of a store of six claims in English under three named keys: the goal's state, the step's figure, the NOT, the names, and the switches, with no key trusted, with the premises' key and the step's key trusted, and with every key trusted |
 
 No test reads an example store. `make site` builds the example stores for the site.
 

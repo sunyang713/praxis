@@ -1,3 +1,4 @@
+mod argument;
 pub mod camera;
 mod draw;
 mod hood;
