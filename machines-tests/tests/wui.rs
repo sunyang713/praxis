@@ -216,6 +216,63 @@ fn the_score_draws_a_week_of_garments_at_each_focus_and_position() {
 }
 
 #[test]
+fn the_panel_draws_its_lamps_and_switches_at_each_focus_and_position() {
+    let made = scratch("praxis-wui-panel", &std::env::var_os("PATH").unwrap());
+    [
+        vec!["init"],
+        vec!["key", "me"],
+        vec!["key", "other"],
+        vec![
+            "claim",
+            "--key",
+            "me",
+            "--",
+            "; The tests pass at commit 4f2a.\n(declare-fun pass (String) Bool)\n\
+             (assert (pass \"4f2a\"))",
+        ],
+        vec![
+            "claim",
+            "--key",
+            "me",
+            "--",
+            "; If the tests pass at commit 4f2a, release 12 may ship.\n\
+             (declare-fun pass (String) Bool)\n(declare-fun may-ship (Int) Bool)\n\
+             (assert (=> (pass \"4f2a\") (may-ship 12)))",
+        ],
+        vec![
+            "claim",
+            "--key",
+            "other",
+            "--",
+            "; Release 12 may ship.\n(declare-fun may-ship (Int) Bool)\n(assert (may-ship 12))",
+        ],
+        vec![
+            "claim",
+            "--key",
+            "me",
+            "--premise",
+            "px-1",
+            "--premise",
+            "px-2",
+            "--conclusion",
+            "px-3",
+        ],
+        vec!["wui", "--scene", "view=panel"],
+        vec!["wui", "--scene", "view=panel&focus=px-3"],
+        vec!["view", "trust", "--name", "the author", "me"],
+        vec!["wui", "--scene", "view=panel"],
+        vec!["wui", "--scene", "view=panel&focus=px-3"],
+        vec!["wui", "--scene", "view=panel&focus=px-1"],
+        vec!["wui", "--scene", "view=panel&focus=px-3&at=3&order=log"],
+    ]
+    .iter()
+    .for_each(|line| {
+        let did = ran(&made, "praxis", line);
+        assert!(did.status.success(), "praxis {line:?}: {did:?}");
+    });
+}
+
+#[test]
 fn an_action_appended_to_a_served_store_reaches_the_stream() {
     let made = scratch("praxis-wui-live", &std::env::var_os("PATH").unwrap());
     assert!(ran(&made, "praxis", &["init"]).status.success());
