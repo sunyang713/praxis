@@ -8,7 +8,7 @@ WRAPPER = $(if $(sccache),--config 'build.rustc-wrapper="$(sccache)"')
 programs = entails git-commit git-entails oracle smt-decides solver level
 built = $(addprefix target/release/,$(programs))
 
-stores = constitution drone drone-2 fleet fleet-2 hypotheses hypotheses-2 release schools schools-2 spreadsheet spreadsheet-2 sudoku sudoku-2 tracker tracker-2 wardrobe wardrobe-2
+stores = constitution drone drone-2 fleet fleet-2 hypotheses hypotheses-2 release schools schools-2 socrates spreadsheet spreadsheet-2 sudoku sudoku-2 tracker tracker-2 wardrobe wardrobe-2
 
 FORCE:
 

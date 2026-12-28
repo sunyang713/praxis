@@ -3,6 +3,7 @@ pub mod approach;
 pub mod deduction;
 pub mod dispatch;
 pub mod elimination;
+mod inference;
 mod panel;
 pub mod river;
 mod score;
@@ -46,7 +47,22 @@ pub struct Surface {
     pub draw: fn(&Context<'_>) -> Result<Item, String>,
 }
 
-pub static LIST: [Surface; 9] = [
+fn declares(relations: &Relations, symbols: [&str; 2]) -> Applies {
+    match relations.get("declares") {
+        Some(pairs) => {
+            let declared: BTreeSet<&str> =
+                pairs.iter().map(|(_, symbol)| symbol.as_str()).collect();
+            if symbols.iter().all(|symbol| declared.contains(symbol)) {
+                Applies::Yes
+            } else {
+                Applies::No
+            }
+        }
+        None => Applies::No,
+    }
+}
+
+pub static LIST: [Surface; 10] = [
     deduction::VIEW,
     approach::VIEW,
     dispatch::VIEW,
@@ -57,20 +73,26 @@ pub static LIST: [Surface; 9] = [
     Surface {
         name: "panel",
         sheet: include_str!("views/panel.css"),
-        applies: |relations| match relations.get("declares") {
-            Some(pairs) => {
-                let declared: BTreeSet<&str> =
-                    pairs.iter().map(|(_, symbol)| symbol.as_str()).collect();
-                if declared.contains("pass") && declared.contains("may-ship") {
-                    Applies::Yes
-                } else {
-                    Applies::No
-                }
-            }
-            None => Applies::No,
-        },
+        applies: |relations| declares(relations, ["pass", "may-ship"]),
         draw: |context| {
             Ok(Item::from(panel::Panel {
+                state: context.state,
+                read: context.read,
+                whole: context.whole,
+                to: context.to,
+                id: context.id,
+                label: context.label,
+                reading: context.reading,
+                named: context.named,
+            }))
+        },
+    },
+    Surface {
+        name: "inference",
+        sheet: include_str!("views/inference.css"),
+        applies: |relations| declares(relations, ["man", "mortal"]),
+        draw: |context| {
+            Ok(Item::from(inference::Inference {
                 state: context.state,
                 read: context.read,
                 whole: context.whole,

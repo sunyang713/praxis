@@ -29,7 +29,7 @@ const MARGIN: f64 = 24.0;
 
 const HEAD: f64 = 28.0;
 
-fn status(states: &[&str]) -> &'static str {
+pub(super) fn status(states: &[&str]) -> &'static str {
     match [
         ("unborn", "not in the log at this position"),
         ("contradiction", "in a contradiction"),
