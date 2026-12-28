@@ -11,19 +11,7 @@ END {
   getline record < "transcript"
   asked = "question: which door would the other guard call safe?\n"
   exit !(substr(record, 1, length(asked)) == asked && index(record, "\n" heard "\n") > 0)
-}' "; Asked which door the other guard would call safe, the left guard answers: the left door.
-(declare-sort Door 0)
-(declare-sort Guard 0)
-(declare-const left Door)
-(declare-const left-guard Guard)
-(declare-fun answers (Guard) Door)
-(assert (= (answers left-guard) left))
+}' "Asked which door the other guard would call safe, the left guard answers: the left door.
 
-; Asked which door the other guard would call safe, the right guard answers: the left door.
-(declare-sort Door 0)
-(declare-sort Guard 0)
-(declare-const left Door)
-(declare-const right-guard Guard)
-(declare-fun answers (Guard) Door)
-(assert (= (answers right-guard) left))" "left guard: the left door
+Asked which door the other guard would call safe, the right guard answers: the left door." "left guard: the left door
 right guard: the left door"

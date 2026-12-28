@@ -5,9 +5,7 @@ echo "The test run, which reads the file tests-4f2a in the folder where it runs,
 awk '
 BEGIN { RS = "\001"; count = split(ARGV[1], given, "\n\n"); ARGV[1] = "" }
 { claim = claim $0 }
-END { for (i = 1; i <= count; i++) if (claim == "statement " length(given[i]) "\n" given[i]) exit 0; exit 1 }' "; The tests pass at commit 4f2a.
-(declare-fun pass (String) Bool)
-(assert (pass \"4f2a\"))"
+END { for (i = 1; i <= count; i++) if (claim == "statement " length(given[i]) "\n" given[i]) exit 0; exit 1 }' "The tests pass at commit 4f2a."
 awk '
 NR == 1 { named = $0 == "commit 4f2a"; next }
 $1 == "pass" { passed++; next }

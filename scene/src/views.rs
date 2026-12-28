@@ -2,11 +2,7 @@ pub mod airframe;
 pub mod approach;
 pub mod deduction;
 pub mod dispatch;
-mod duck_rabbit;
 pub mod elimination;
-mod guards;
-mod inference;
-mod panel;
 pub mod river;
 mod score;
 pub mod terrain;
@@ -49,22 +45,7 @@ pub struct Surface {
     pub draw: fn(&Context<'_>) -> Result<Item, String>,
 }
 
-fn declares(relations: &Relations, symbols: [&str; 2]) -> Applies {
-    match relations.get("declares") {
-        Some(pairs) => {
-            let declared: BTreeSet<&str> =
-                pairs.iter().map(|(_, symbol)| symbol.as_str()).collect();
-            if symbols.iter().all(|symbol| declared.contains(symbol)) {
-                Applies::Yes
-            } else {
-                Applies::No
-            }
-        }
-        None => Applies::No,
-    }
-}
-
-pub static LIST: [Surface; 12] = [
+pub static LIST: [Surface; 8] = [
     deduction::VIEW,
     approach::VIEW,
     dispatch::VIEW,
@@ -72,73 +53,6 @@ pub static LIST: [Surface; 12] = [
     elimination::VIEW,
     terrain::VIEW,
     airframe::VIEW,
-    Surface {
-        name: "panel",
-        sheet: include_str!("views/panel.css"),
-        applies: |relations| declares(relations, ["pass", "may-ship"]),
-        draw: |context| {
-            Ok(Item::from(panel::Panel {
-                state: context.state,
-                read: context.read,
-                whole: context.whole,
-                to: context.to,
-                id: context.id,
-                label: context.label,
-                reading: context.reading,
-                named: context.named,
-            }))
-        },
-    },
-    Surface {
-        name: "inference",
-        sheet: include_str!("views/inference.css"),
-        applies: |relations| declares(relations, ["man", "mortal"]),
-        draw: |context| {
-            Ok(Item::from(inference::Inference {
-                state: context.state,
-                read: context.read,
-                whole: context.whole,
-                to: context.to,
-                id: context.id,
-                label: context.label,
-                reading: context.reading,
-                named: context.named,
-            }))
-        },
-    },
-    Surface {
-        name: "guards",
-        sheet: include_str!("views/guards.css"),
-        applies: |relations| declares(relations, ["safe", "answers"]),
-        draw: |context| {
-            Ok(Item::from(guards::Guards {
-                state: context.state,
-                read: context.read,
-                end: context.end,
-                whole: context.whole,
-                to: context.to,
-                id: context.id,
-                label: context.label,
-                reading: context.reading,
-                named: context.named,
-            }))
-        },
-    },
-    Surface {
-        name: "duck-rabbit",
-        sheet: include_str!("views/duck_rabbit.css"),
-        applies: |relations| declares(relations, ["duck", "rabbit"]),
-        draw: |context| {
-            Ok(Item::from(duck_rabbit::Figure {
-                read: context.read,
-                end: context.end,
-                whole: context.whole,
-                to: context.to,
-                reading: context.reading,
-                named: context.named,
-            }))
-        },
-    },
     Surface {
         name: "score",
         sheet: include_str!("views/score.css"),

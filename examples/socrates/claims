@@ -4,37 +4,14 @@ set -o pipefail
 praxis init
 praxis key plato
 praxis key skeptic
-praxis key scribe
+praxis key aristotle
 praxis view name plato "Plato"
 praxis view name skeptic "the skeptic"
-praxis view name scribe "the scribe"
-praxis help --machines > installed.folder
-read -r installed < installed.folder
-praxis view machine "$installed/smt-decides"
-praxis view name "$installed/smt-decides" "the z3 solver"
-praxis view assign "$installed/smt-decides" '(image (converse premise) *)'
-praxis claim --key plato "; Socrates is a man.
-(declare-sort Person 0)
-(declare-const socrates Person)
-(declare-fun man (Person) Bool)
-(assert (man socrates))"
-praxis claim --key plato "; All men are mortal.
-(declare-sort Person 0)
-(declare-fun man (Person) Bool)
-(declare-fun mortal (Person) Bool)
-(assert (forall ((x Person)) (=> (man x) (mortal x))))"
-praxis claim --key scribe "; Socrates is mortal.
-(declare-sort Person 0)
-(declare-const socrates Person)
-(declare-fun mortal (Person) Bool)
-(assert (mortal socrates))"
-praxis claim --key scribe --premise px-1 --premise px-2 --conclusion px-3
-praxis work px-4
-praxis claim --key skeptic "; Socrates is immortal.
-(declare-sort Person 0)
-(declare-const socrates Person)
-(declare-fun mortal (Person) Bool)
-(assert (not (mortal socrates)))"
-praxis claim --key scribe --premise px-3 --premise px-5
-praxis work px-6
+praxis view name aristotle "Aristotle"
+praxis claim --key plato "Socrates is a man."
+praxis claim --key plato "All men are mortal."
+praxis claim --key aristotle "Socrates is mortal."
+praxis claim --key aristotle --premise px-1 --premise px-2 --conclusion px-3
+praxis claim --key skeptic "Socrates is immortal."
+praxis claim --key aristotle --premise px-3 --premise px-5
 praxis view goal px-3
