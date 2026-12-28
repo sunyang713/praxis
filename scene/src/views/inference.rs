@@ -105,18 +105,7 @@ impl From<Inference<'_>> for Item {
             .filter(|(_, entry)| entry.premises.is_empty())
             .map(|(id, _)| id)
             .collect();
-        let keys: Vec<&String> = whole
-            .actions
-            .iter()
-            .map(|action| &action.key)
-            .chain(&read.view.keys)
-            .fold(Vec::new(), |seen: Vec<&String>, key| {
-                if seen.contains(&key) {
-                    seen
-                } else {
-                    seen.into_iter().chain([key]).collect()
-                }
-            });
+        let keys = super::panel::keys(whole, read);
         let signed: BTreeSet<(&String, &String)> = whole
             .actions
             .iter()

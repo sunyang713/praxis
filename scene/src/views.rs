@@ -3,6 +3,7 @@ pub mod approach;
 pub mod deduction;
 pub mod dispatch;
 pub mod elimination;
+mod guards;
 mod inference;
 mod panel;
 pub mod river;
@@ -62,7 +63,7 @@ fn declares(relations: &Relations, symbols: [&str; 2]) -> Applies {
     }
 }
 
-pub static LIST: [Surface; 10] = [
+pub static LIST: [Surface; 11] = [
     deduction::VIEW,
     approach::VIEW,
     dispatch::VIEW,
@@ -95,6 +96,24 @@ pub static LIST: [Surface; 10] = [
             Ok(Item::from(inference::Inference {
                 state: context.state,
                 read: context.read,
+                whole: context.whole,
+                to: context.to,
+                id: context.id,
+                label: context.label,
+                reading: context.reading,
+                named: context.named,
+            }))
+        },
+    },
+    Surface {
+        name: "guards",
+        sheet: include_str!("views/guards.css"),
+        applies: |relations| declares(relations, ["safe", "answers"]),
+        draw: |context| {
+            Ok(Item::from(guards::Guards {
+                state: context.state,
+                read: context.read,
+                end: context.end,
                 whole: context.whole,
                 to: context.to,
                 id: context.id,

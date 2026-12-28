@@ -1,0 +1,38 @@
+.guards button, .guards button:hover { background: none; box-shadow: none; }
+.guards button { position: absolute; display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-rows: max-content; align-content: start; justify-items: center; gap: 6px; height: auto; padding: 8px; overflow: hidden; text-align: center; white-space: normal; cursor: pointer; transition: opacity var(--enter) ease-out, visibility var(--enter); }
+.guards .field { background: var(--surface); border: 1px solid var(--rule); }
+.guards button:hover { outline: 1px solid var(--faint); outline-offset: 2px; }
+.guards button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.guards button.focus { outline: 1px solid var(--focus); outline-offset: 4px; }
+.guards button.unborn { opacity: 0; visibility: hidden; pointer-events: none; }
+.guards .frame { position: relative; width: 112px; height: 176px; border: 1px solid var(--muted); border-bottom-width: 3px; overflow: hidden; }
+.guards .leaf { position: absolute; left: 0; right: 0; top: 0; bottom: 0; background: var(--rule); border-right: 1px solid var(--muted); transform-origin: left center; transition: transform var(--enter) ease-out; }
+.guards .leaf::after { content: ""; position: absolute; right: 10px; top: 50%; width: 6px; height: 6px; margin-top: -4px; border: 1px solid var(--muted); border-radius: 50%; }
+.guards .door.accepted .leaf { transform: scaleX(0.24) skewY(-10deg); }
+.guards .mark { position: relative; width: 16px; height: 16px; border: 1px dashed var(--faint); border-radius: 50%; transition: border-color var(--enter) ease-out, border-width var(--enter) ease-out, border-radius var(--enter) ease-out, transform var(--enter) ease-out; }
+.guards .door.accepted .mark { border: 8px solid var(--ink); }
+.guards .door.derived .mark { border: 2px solid var(--ink); }
+.guards .door.derived .mark::after { content: ""; position: absolute; left: 50%; top: 50%; width: 0; height: 0; margin: -3px 0 0 -3px; border: 3px solid var(--ink); border-radius: 50%; }
+.guards .door.aside .mark { border: 1px dotted var(--faint); }
+.guards .door.aside .mark::after { content: ""; position: absolute; left: 2px; right: 2px; top: 50%; width: auto; height: 0; margin: -1px 0 0; border: 0 solid var(--muted); border-top-width: 2px; border-radius: 0; }
+.guards .door.contested .mark { border: 2px dashed var(--mixed); background-image: linear-gradient(90deg, var(--tint) 50%, transparent 50%); }
+.guards .door.contradiction .mark { border: 2px solid var(--no); border-radius: 0; background-image: none; transform: rotate(45deg) scale(0.72); }
+.guards .door.contested .mark::after, .guards .door.contradiction .mark::after { content: none; }
+.guards .text { max-height: 40px; overflow: hidden; }
+.guards .sign { display: block; padding: 0; color: var(--faint); font-size: 18px; line-height: 40px; transition: color var(--enter) ease-out; }
+.guards .sign.accepted { color: var(--ink); }
+.guards .sign.aside { color: var(--faint); }
+.guards .sign.contested { color: var(--mixed); }
+.guards .sign.live { color: var(--no); font-weight: 700; }
+.guards .guard .token { position: relative; width: 28px; height: 44px; }
+.guards .guard .token::before { content: ""; position: absolute; left: 7px; top: 0; width: 12px; height: 12px; border: 1px dashed var(--faint); border-radius: 50%; transition: border-color var(--enter) ease-out, background-color var(--enter) ease-out; }
+.guards .guard .token::after { content: ""; position: absolute; left: 0; bottom: 0; width: 26px; height: 26px; border: 1px dashed var(--faint); border-radius: 13px 13px 0 0; transition: border-color var(--enter) ease-out, background-color var(--enter) ease-out; }
+.guards .guard.on .token::before, .guards .guard.on .token::after { border: 1px solid var(--ink); background-color: var(--ink); }
+.guards .lever .token { position: relative; width: 44px; height: 22px; border: 1px dashed var(--faint); border-radius: 11px; transition: border-color var(--enter) ease-out; }
+.guards .lever .token::after { content: ""; position: absolute; top: 3px; left: 3px; width: 10px; height: 10px; border: 2px solid var(--muted); border-radius: 50%; transition: left var(--enter) ease-out, border-color var(--enter) ease-out; }
+.guards .lever.on .token { border: 2px solid var(--ink); }
+.guards .lever.on .token::after { top: 2px; left: 24px; width: 0; height: 0; border: 7px solid var(--ink); }
+.guards .holds, .guards .deed { color: var(--muted); font-size: 12px; line-height: 16px; }
+.guards .on .holds { color: var(--ink); font-weight: 600; }
+.guards .deed { max-height: 32px; overflow: hidden; }
+.guards .caption { max-width: 64ch; min-height: calc(3 * var(--u)); }

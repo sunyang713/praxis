@@ -46,6 +46,21 @@ pub(super) fn status(states: &[&str]) -> &'static str {
     }
 }
 
+pub(super) fn keys<'a>(whole: &'a View, read: &'a Read) -> Vec<&'a String> {
+    whole
+        .actions
+        .iter()
+        .map(|action| &action.key)
+        .chain(&read.view.keys)
+        .fold(Vec::new(), |seen: Vec<&String>, key| {
+            if seen.contains(&key) {
+                seen
+            } else {
+                seen.into_iter().chain([key]).collect()
+            }
+        })
+}
+
 fn band(count: usize, tall: f64) -> f64 {
     real(count.div_ceil(QUOTA)) * (tall + GAP)
 }

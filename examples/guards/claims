@@ -1,0 +1,61 @@
+#!/usr/bin/env sh
+set -eu
+set -o pipefail
+praxis init
+praxis key left-guard
+praxis key right-guard
+praxis key scribe
+praxis help --machines > installed.folder
+read -r installed < installed.folder
+praxis view machine machines/hearing
+praxis view machine "$installed/smt-decides"
+praxis view assign "$installed/smt-decides" '(image (converse premise) *)'
+praxis claim --key scribe "; Exactly one door is safe.
+(declare-sort Door 0)
+(declare-const left Door)
+(declare-const right Door)
+(declare-fun safe (Door) Bool)
+(assert (not (= (safe left) (safe right))))"
+praxis claim --key left-guard "; The left door is safe.
+(declare-sort Door 0)
+(declare-const left Door)
+(declare-fun safe (Door) Bool)
+(assert (= (safe left) true))"
+praxis claim --key right-guard "; The right door is safe.
+(declare-sort Door 0)
+(declare-const right Door)
+(declare-fun safe (Door) Bool)
+(assert (= (safe right) true))"
+praxis claim --key scribe --premise px-1 --premise px-2 --premise px-3
+praxis work px-4
+praxis claim --key scribe "; Asked which door the other guard would call safe, the left guard answers: the left door.
+(declare-sort Door 0)
+(declare-sort Guard 0)
+(declare-const left Door)
+(declare-const left-guard Guard)
+(declare-fun answers (Guard) Door)
+(assert (= (answers left-guard) left))"
+praxis claim --key scribe "; Asked which door the other guard would call safe, the right guard answers: the left door.
+(declare-sort Door 0)
+(declare-sort Guard 0)
+(declare-const left Door)
+(declare-const right-guard Guard)
+(declare-fun answers (Guard) Door)
+(assert (= (answers right-guard) left))"
+praxis view assign machines/hearing '(union px-5 px-6)'
+praxis work px-5
+praxis work px-6
+praxis claim --key scribe "; A guard asked which door the other guard would call safe always names the unsafe door, because exactly one of the two answers passes through a lie.
+(declare-sort Door 0)
+(declare-sort Guard 0)
+(declare-const left Door)
+(declare-const right Door)
+(declare-fun safe (Door) Bool)
+(declare-fun answers (Guard) Door)
+(assert (distinct left right))
+(assert (forall ((guard Guard) (door Door)) (= (safe door) (distinct door (answers guard)))))"
+praxis claim --key scribe --premise px-7 --premise px-5 --conclusion px-3
+praxis claim --key scribe --premise px-7 --premise px-6 --conclusion px-3
+praxis work px-8
+praxis work px-9
+praxis view goal px-3
