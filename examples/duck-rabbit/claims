@@ -1,0 +1,55 @@
+#!/usr/bin/env sh
+set -eu
+set -o pipefail
+praxis init
+praxis key first-viewer
+praxis key second-viewer
+praxis key scribe
+praxis help --machines > installed.folder
+read -r installed < installed.folder
+praxis view machine "$installed/smt-decides"
+praxis view assign "$installed/smt-decides" '(image (converse premise) *)'
+praxis claim --key first-viewer "; The two long shapes are a bill.
+(declare-sort Animal 0)
+(declare-sort Shape 0)
+(declare-const duck Animal)
+(declare-const rabbit Animal)
+(declare-const drawn Animal)
+(declare-const long-shapes Shape)
+(declare-fun bill (Shape) Bool)
+(assert (distinct duck rabbit))
+(assert (bill long-shapes))
+(assert (=> (bill long-shapes) (= drawn duck)))"
+praxis claim --key second-viewer "; The two long shapes are ears.
+(declare-sort Animal 0)
+(declare-sort Shape 0)
+(declare-const duck Animal)
+(declare-const rabbit Animal)
+(declare-const drawn Animal)
+(declare-const long-shapes Shape)
+(declare-fun ears (Shape) Bool)
+(assert (distinct duck rabbit))
+(assert (ears long-shapes))
+(assert (=> (ears long-shapes) (= drawn rabbit)))"
+praxis claim --key scribe "; The drawing is of a duck.
+(declare-sort Animal 0)
+(declare-const duck Animal)
+(declare-const rabbit Animal)
+(declare-const drawn Animal)
+(assert (distinct duck rabbit))
+(assert (= drawn duck))"
+praxis claim --key scribe "; The drawing is of a rabbit.
+(declare-sort Animal 0)
+(declare-const duck Animal)
+(declare-const rabbit Animal)
+(declare-const drawn Animal)
+(assert (distinct duck rabbit))
+(assert (= drawn rabbit))"
+praxis claim --key scribe --premise px-1 --conclusion px-3
+praxis claim --key scribe --premise px-2 --conclusion px-4
+praxis claim --key scribe --premise px-3 --premise px-4
+praxis work px-5
+praxis work px-6
+praxis work px-7
+praxis view goal px-3
+praxis view goal px-4

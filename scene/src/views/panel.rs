@@ -61,6 +61,15 @@ pub(super) fn keys<'a>(whole: &'a View, read: &'a Read) -> Vec<&'a String> {
         })
 }
 
+pub(super) fn signers(whole: &View) -> BTreeSet<(&String, &String)> {
+    whole
+        .actions
+        .iter()
+        .filter(|action| praxis_log::exit(action.exit, || true, || false))
+        .map(|action| (&action.key, &action.claim))
+        .collect()
+}
+
 fn band(count: usize, tall: f64) -> f64 {
     real(count.div_ceil(QUOTA)) * (tall + GAP)
 }
@@ -99,12 +108,7 @@ impl From<Panel<'_>> for Item {
                     false => seen.into_iter().chain([key]).collect(),
                 }
             });
-        let signed: BTreeSet<(&String, &String)> = whole
-            .actions
-            .iter()
-            .filter(|action| praxis_log::exit(action.exit, || true, || false))
-            .map(|action| (&action.key, &action.claim))
-            .collect();
+        let signed = signers(whole);
         let focus = (panel.id)(&panel.state.focus);
         let lit = statements.contains(&&focus);
         let derived = lit && read.states(&focus).contains(&"derived");

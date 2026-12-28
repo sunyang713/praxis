@@ -64,12 +64,7 @@ impl From<Guards<'_>> for Item {
                 None => Vec::new(),
             })
             .collect();
-        let signed: BTreeSet<(&String, &String)> = whole
-            .actions
-            .iter()
-            .filter(|action| praxis_log::exit(action.exit, || true, || false))
-            .map(|action| (&action.key, &action.claim))
-            .collect();
+        let signed = super::panel::signers(whole);
         let keys = super::panel::keys(whole, read);
         let stood: BTreeSet<(&String, &String)> = keys
             .iter()

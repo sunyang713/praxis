@@ -2,6 +2,7 @@ pub mod airframe;
 pub mod approach;
 pub mod deduction;
 pub mod dispatch;
+mod duck_rabbit;
 pub mod elimination;
 mod guards;
 mod inference;
@@ -63,7 +64,7 @@ fn declares(relations: &Relations, symbols: [&str; 2]) -> Applies {
     }
 }
 
-pub static LIST: [Surface; 11] = [
+pub static LIST: [Surface; 12] = [
     deduction::VIEW,
     approach::VIEW,
     dispatch::VIEW,
@@ -118,6 +119,21 @@ pub static LIST: [Surface; 11] = [
                 to: context.to,
                 id: context.id,
                 label: context.label,
+                reading: context.reading,
+                named: context.named,
+            }))
+        },
+    },
+    Surface {
+        name: "duck-rabbit",
+        sheet: include_str!("views/duck_rabbit.css"),
+        applies: |relations| declares(relations, ["duck", "rabbit"]),
+        draw: |context| {
+            Ok(Item::from(duck_rabbit::Figure {
+                read: context.read,
+                end: context.end,
+                whole: context.whole,
+                to: context.to,
                 reading: context.reading,
                 named: context.named,
             }))
