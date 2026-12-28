@@ -4,14 +4,14 @@ A strategy is a program that decides which claims to write, in the loop of claim
 
 | Form | Reads with | Writes with | Examples |
 |---|---|---|---|
-| A program | `praxis query` | `praxis claim` | `level`, and the Sudoku's `strategy.py` |
+| A program | `praxis query` | `praxis claim` | `level`, and the `strategy.py` of the Sudoku and of the competing hypotheses |
 | A skill | The tool `query` of `praxis mcp`, or `praxis query` | The tool `claim` of `praxis mcp`, or `praxis claim` | `praxis-write`, `praxis-ingest` |
 
 ## A strategy as a program
 
 A program reads the store, computes the claims that it wants, and writes the claims that the store lacks. Writing a claim that the same key has written returns the claim's id and adds nothing, so a program can write every claim that it wants each time it runs. `level` is such a program: it passes its `--store` and `--view` to each command that it runs, and its `--key`, the name of the private key that signs each claim, to `praxis claim`; [The command line](21-command-line.md#the-strategy-program) lists its options and what it reads.
 
-The strategy of [the Sudoku](28-sudoku.md), `examples/sudoku/strategy.py`, is such a program in Python, and it also starts the loop of work. Each turn runs `praxis query` to read the named view, `praxis claim` to write the claims of one deduction, and `praxis work` on the claims with premises that it wrote, and the next turn reads the view again, until the goal is accepted or the strategy is stuck. `praxis query` prints a statement's first line, so the script knows each statement by its line of English.
+The strategy of [the Sudoku](28-sudoku.md), `examples/sudoku/strategy.py`, is such a program in Python, and it also starts the loop of work. Each turn runs `praxis query` to read the named view, `praxis claim` to write the claims of one deduction, and `praxis work` on the claims with premises that it wrote, and the next turn reads the view again, until the goal is accepted or the strategy is stuck. `praxis query` prints a statement's first line, so the script knows each statement by its line of English. The strategy of [the competing hypotheses](40-hypotheses.md), `examples/hypotheses/strategy.py`, needs the whole text of each statement, and reads it with `praxis context`.
 
 A program that prints the id of each claim it writes lets the agent make those claims goals, so that the loop of work runs on them, as `level` does, here with the key named `search`, a key that no named view trusts:
 

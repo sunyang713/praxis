@@ -2,7 +2,7 @@ pub mod smt;
 
 mod logic;
 
-pub use logic::{DECLARES, Parsed, READING, USES, relations, statements, within};
+pub use logic::{DECLARES, Parsed, READING, USES, statements, within};
 
 use praxis_log::View;
 use std::collections::BTreeSet;

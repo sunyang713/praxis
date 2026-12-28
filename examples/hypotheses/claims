@@ -172,38 +172,38 @@ praxis view assign machines/board '(union (union (union (union (union (union (un
 praxis work px-11 px-12 px-13 px-14 px-15 px-16 px-17 px-18 px-19 px-20 px-21 px-22 px-23 px-24 px-25 px-26 px-27 px-28 px-29 px-30 px-31 px-32
 praxis view trust --name "the z3 solver" "$installed/smt-decides"
 praxis view assign "$installed/smt-decides" '(image (converse premise) *)'
-"$installed/refute" --key investigator
+./strategy.py --key investigator
 praxis claim --key investigator "; One engine, the left, lost power.
 (declare-fun observed (String) Int)
 (assert (= (observed \"engines that lost power\") 1))"
 praxis view trust --name "the captain" machines/captain
 praxis view assign machines/captain '(union px-39 px-40)'
 praxis work px-39
-"$installed/refute" --key investigator
+./strategy.py --key investigator
 praxis claim --key investigator "; The crew heard no bang as the left engine lost power.
 (declare-fun observed (String) Int)
 (assert (= (observed \"bangs heard by the crew\") 0))"
 praxis work px-40
-"$installed/refute" --key investigator
+./strategy.py --key investigator
 praxis claim --key investigator "; The borescope inspection found no bird remains in the left engine.
 (declare-fun observed (String) Int)
 (assert (= (observed \"bird remains in the left engine\") 0))"
 praxis view trust --name "the maintenance records" machines/maintenance
 praxis view assign machines/maintenance '(union (union px-42 px-53) px-74)'
 praxis work px-42
-"$installed/refute" --key investigator
+./strategy.py --key investigator
 praxis claim --key investigator "; The left engine gave 91 percent torque before the loss.
 (declare-fun observed (String) Int)
 (assert (= (observed \"torque of the left engine before the loss, percent\") 91))"
 praxis view trust --name "the airline's quick-access recorder" machines/quick-recorder
 praxis view assign machines/quick-recorder '(union px-44 px-45)'
 praxis work px-44
-"$installed/refute" --key investigator
+./strategy.py --key investigator
 praxis claim --key investigator "; The left engine's fuel flow was 880 kg/h at the loss.
 (declare-fun observed (String) Int)
 (assert (= (observed \"fuel flow at the loss, kg/h\") 880))"
 praxis work px-45
-"$installed/refute" --key investigator
+./strategy.py --key investigator
 praxis claim --key investigator "; A flame came from the left engine at the loss.
 (declare-fun observed (String) Int)
 (assert (= (observed \"flames seen from the left engine\") 1))"
@@ -213,120 +213,120 @@ praxis work px-48
 praxis view trust --name "the tower's camera" machines/tower-camera
 praxis view assign machines/tower-camera '(union px-48 px-50)'
 praxis work px-48
-"$installed/refute" --key investigator
+./strategy.py --key investigator
 praxis claim --key investigator "; The aircraft turned back to the airport 2 minutes after the loss.
 (declare-fun observed (String) Int)
 (assert (= (observed \"minutes from the loss to the turn back\") 2))"
 praxis work px-50
-"$installed/refute" --key investigator
+./strategy.py --key investigator
 praxis claim --key investigator "; No cloud lay at the aircraft's height.
 (declare-fun observed (String) Int)
 (assert (= (observed \"cloud layers at the aircraft's height\") 0))"
 praxis view trust --name "the weather office" machines/weather-office
 praxis view assign machines/weather-office '(union px-51 px-54)'
 praxis work px-51
-"$installed/refute" --key investigator
+./strategy.py --key investigator
 praxis claim --key investigator "; The left fuel pump had run 6900 hours since its overhaul.
 (declare-fun observed (String) Int)
 (assert (= (observed \"hours of the left fuel pump since its overhaul\") 6900))"
 praxis work px-53
-"$installed/refute" --key investigator
+./strategy.py --key investigator
 praxis claim --key investigator "; Two reports of birds near the airport came in that day.
 (declare-fun observed (String) Int)
 (assert (= (observed \"reports of birds near the airport that day\") 2))"
 praxis work px-54
-"$installed/refute" --key investigator
+./strategy.py --key investigator
 praxis claim --key investigator "; The voice recording holds no fire warning.
 (declare-fun observed (String) Int)
 (assert (= (observed \"fire warnings on the voice recording\") 0))"
 praxis view trust --name "the cockpit voice recorder" machines/voice-recorder
 praxis view assign machines/voice-recorder '(union px-55 px-68)'
 praxis work px-55
-"$installed/refute" --key investigator
+./strategy.py --key investigator
 praxis claim --key investigator "; The aircraft was at 7800 feet at the loss.
 (declare-fun observed (String) Int)
 (assert (= (observed \"altitude at the loss, feet\") 7800))"
 praxis view trust --name "the flight data recorder" machines/flight-recorder
 praxis view assign machines/flight-recorder '(union (union (union (union (union px-56 px-57) px-59) px-62) px-64) px-66)'
 praxis work px-56
-"$installed/refute" --key investigator
+./strategy.py --key investigator
 praxis claim --key investigator "; The fuel flow fell 4 seconds before the fan slowed.
 (declare-fun observed (String) Int)
 (assert (= (observed \"seconds by which the fuel flow fell before the fan slowed\") 4))"
 praxis work px-57
-"$installed/refute" --key investigator
+./strategy.py --key investigator
 praxis claim --key investigator "; The left engine's fuel flow was 190 kg/h at the loss.
 (declare-fun observed (String) Int)
 (assert (= (observed \"fuel flow at the loss, kg/h\") 190))"
 praxis work px-59
-"$installed/refute" --key investigator
+./strategy.py --key investigator
 praxis claim --key investigator "; The fuel flow did not swing in the minute before the loss.
 (declare-fun observed (String) Int)
 (assert (= (observed \"swings of the fuel flow in the minute before the loss\") 0))"
 praxis work px-62
-"$installed/refute" --key investigator
+./strategy.py --key investigator
 praxis claim --key investigator "; The outside air temperature was 11 degrees C at the loss.
 (declare-fun observed (String) Int)
 (assert (= (observed \"outside air temperature at the loss, degrees C\") 11))"
 praxis work px-64
-"$installed/refute" --key investigator
+./strategy.py --key investigator
 praxis claim --key investigator "; The ice detector gave no alert.
 (declare-fun observed (String) Int)
 (assert (= (observed \"alerts of the ice detector\") 0))"
 praxis work px-66
-"$installed/refute" --key investigator
+./strategy.py --key investigator
 praxis claim --key investigator "; The crew tried one relight of the left engine.
 (declare-fun observed (String) Int)
 (assert (= (observed \"relights that the crew tried\") 1))"
 praxis work px-68
-"$installed/refute" --key investigator
+./strategy.py --key investigator
 praxis claim --key investigator "; The left tank's fuel held 40 ppm of water.
 (declare-fun observed (String) Int)
 (assert (= (observed \"water in the left tank's fuel, ppm\") 40))"
 praxis view trust --name "the fuel laboratory" machines/fuel-lab
 praxis view assign machines/fuel-lab '(union (union px-69 px-71) px-73)'
 praxis work px-69
-"$installed/refute" --key investigator
+./strategy.py --key investigator
 praxis claim --key investigator "; The refuelling truck's fuel held 35 ppm of water.
 (declare-fun observed (String) Int)
 (assert (= (observed \"water in the refuelling truck's fuel, ppm\") 35))"
 praxis work px-71
-"$installed/refute" --key investigator
+./strategy.py --key investigator
 praxis claim --key investigator "; The left engine's fuel filter held 14 mg of metal.
 (declare-fun observed (String) Int)
 (assert (= (observed \"metal in the left engine's fuel filter, mg\") 14))"
 praxis work px-73
-"$installed/refute" --key investigator
+./strategy.py --key investigator
 praxis claim --key investigator "; The left tank was drained of water the day before the loss.
 (declare-fun observed (String) Int)
 (assert (= (observed \"days since the left tank was drained of water\") 1))"
 praxis work px-74
-"$installed/refute" --key investigator
+./strategy.py --key investigator
 praxis claim --key investigator "; The teardown found no fan blade with impact damage.
 (declare-fun observed (String) Int)
 (assert (= (observed \"fan blades with impact damage\") 0))"
 praxis view trust --name "the engine maker" machines/engine-maker
 praxis view assign machines/engine-maker '(union (union (union (union px-75 px-77) px-78) px-80) px-82)'
 praxis work px-75
-"$installed/refute" --key investigator
+./strategy.py --key investigator
 praxis claim --key investigator "; The teardown found the left fuel pump's drive shaft sheared.
 (declare-fun observed (String) Int)
 (assert (= (observed \"sheared drive shafts in the left fuel pump\") 1))"
 praxis work px-77
-"$installed/refute" --key investigator
+./strategy.py --key investigator
 praxis claim --key investigator "; The engine control's memory holds no fault code.
 (declare-fun observed (String) Int)
 (assert (= (observed \"fault codes in the engine control's memory\") 0))"
 praxis work px-78
-"$installed/refute" --key investigator
+./strategy.py --key investigator
 praxis claim --key investigator "; The control held the fuel metering valve 96 percent open at the loss.
 (declare-fun observed (String) Int)
 (assert (= (observed \"fuel metering valve opening at the loss, percent\") 96))"
 praxis work px-80
-"$installed/refute" --key investigator
+./strategy.py --key investigator
 praxis claim --key investigator "; The engine control's bench test reproduced no fault.
 (declare-fun observed (String) Int)
 (assert (= (observed \"faults that the engine control's bench test reproduced\") 0))"
 praxis work px-82
-"$installed/refute" --key investigator
+./strategy.py --key investigator
 praxis view aside px-45

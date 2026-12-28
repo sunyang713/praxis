@@ -16,7 +16,7 @@ The `praxis` command writes claims to a store's log, runs machines and signs the
 | `praxis mcp` | A `sign` of exit 0 on each claim that a model's session writes, the `sign` actions of its tools `sign` and `work`, a store that its tool `init` makes, and a private key that its tool `key` makes | The file of the named view `default`, with the session's key trusted, where that named view has no file |
 | `praxis view mcp` | Nothing | What the five commands above write: the named view's file, with its goals, assigned machines, and machines, and its trust and claims set aside when you agree, and for the tool `machine` the program's bytes and the machine's private key |
 | `level` | A `sign` of exit 0 on each claim that it writes, through `praxis claim` | Nothing |
-| `examples/sudoku/strategy.py` | A `sign` of exit 0 on each claim that it writes, through `praxis claim`, and what `praxis work` writes for the runs that it starts | A lock file for each of those runs |
+| `examples/sudoku/strategy.py` and `examples/hypotheses/strategy.py` | A `sign` of exit 0 on each claim that it writes, through `praxis claim`, and what `praxis work` writes for the runs that it starts | A lock file for each of those runs |
 
 The log has one type of action, the `sign`. Every command reads the log in a named view, a file in the store's folder that names your four choices: the keys that you trust, the claims that you set aside, your goals, and your assigned machines. A change to a named view writes nothing to the log.
 
@@ -200,6 +200,14 @@ examples/sudoku/strategy.py [--store DIR] [--key NAME] [--view NAME]
 ```
 
 It runs `praxis`, which it finds on `PATH`, for every read and every write, and links no crate of Praxis and no z3. Each turn runs `praxis query accepted` and `praxis query goals` in the named view, writes the claims of one deduction with `praxis claim` under the private key that `--key` names, runs `praxis work` on the claims with premises that it wrote, and prints the line of each run. It passes its `--store` and `--view` to each command that it runs. Where its two rules give no cell, it supposes that an empty cell holds a digit and writes the refutation of the first supposition that reaches a dead end, as [the Sudoku](28-sudoku.md#the-strategy) describes; when no cell is empty, it writes the claim that the 81 cells imply the goal. It exits 0 when every goal of the named view is accepted, exits 1 when it is stuck, and exits 2, with that command's line on standard error, when a `praxis` command fails. A line on standard error states each turn.
+
+The strategy of [the competing hypotheses](40-hypotheses.md) is a second Python script of the examples, with the same three options:
+
+```text
+examples/hypotheses/strategy.py [--store DIR] [--key NAME] [--view NAME]
+```
+
+It runs `praxis` for every read and every write, as the Sudoku's script does. Each turn runs `praxis query '*'` in the named view and `praxis context` on each statement, writes with `praxis claim` each refutation, each elimination, and each NOT that the forms of the statements give and the store lacks, runs `praxis work` on the claims that it wrote, and prints the line of each run. It exits 0 when a turn writes nothing, exits 1 when no statement asserts that a hypothesis is the cause, and exits 2, with that command's line on standard error, when a `praxis` command fails.
 
 ## What a command opens
 

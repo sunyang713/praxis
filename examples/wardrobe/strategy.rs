@@ -226,7 +226,10 @@ fn viewed(store: &Store, at: &BTreeSet<String>, trusted: &Trusted) -> Result<Vie
                 ("contested".to_owned(), contested),
             ]
             .into();
-            Ok(praxis_kit::relations(View { sets, ..seen }))
+            Ok(praxis_kit::within(
+                &praxis_kit::statements(&seen.claims),
+                View { sets, ..seen },
+            ))
         }
         Err(e) => Err(e.into()),
     }

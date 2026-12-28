@@ -10,11 +10,6 @@ path = "spreadsheet/strategy.rs"
 test = false
 
 [[bin]]
-name = "refute"
-path = "hypotheses/strategy.rs"
-test = false
-
-[[bin]]
 name = "wardrobe"
 path = "wardrobe/strategy.rs"
 test = false

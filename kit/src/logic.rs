@@ -112,11 +112,6 @@ fn named(symbol: &str, at: usize) -> Option<String> {
 
 pub type Parsed = (String, Option<String>, Statement);
 
-pub fn relations(read: View) -> View {
-    let all = statements(&read.claims);
-    within(&all, read)
-}
-
 pub fn statements(claims: &BTreeMap<String, Claim>) -> Vec<Parsed> {
     claims
         .iter()
