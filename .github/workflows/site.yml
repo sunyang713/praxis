@@ -36,6 +36,9 @@ jobs:
       - name: Install CMake, which builds z3, where the runner lacks it
         run: |
           command -v cmake || brew install cmake
+      - name: Install uv, which runs the strategies of two examples with z3's package for Python
+        run: |
+          brew install uv
       - name: Show the toolchain
         id: toolchain
         run: |
