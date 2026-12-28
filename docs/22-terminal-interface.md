@@ -62,7 +62,7 @@ The right pane shows the member under the cursor, from top to bottom:
 3. Its id.
 4. Its relations: `premise`, `premise of`, `conclusion`, `conclusion of`, `key`, and `key of`. A row of `key` ends with `accept`, `reject`, or both.
 5. Each `sign` on it: the key, `proved` in green or `not proved` in red, and `counts` when the named view trusts the key and the `sign` is within the key's limit, where the named view sets one.
-6. For an accepted claim, `accepted by`, `longest chain`, `contested`, and `depends on`; for a key, its accepts and rejects.
+6. For an accepted claim, `accepted by`, `contested`, and `depends on`; for a key, its accepts and rejects.
 7. Its `history`: each action that names it.
 
 Press `l` or `→` to move the cursor into the right pane, `j` and `k` to move it by row, and `h`, `←`, or `Esc` to move it back to the list. The pane's left border is thick while the cursor is in the pane.

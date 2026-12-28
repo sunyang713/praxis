@@ -294,7 +294,6 @@ pub struct Provenance {
     pub rests: BTreeSet<(String, String)>,
     pub ends: BTreeSet<String>,
     pub accepts: BTreeSet<(String, String)>,
-    pub chain: usize,
     pub contested: BTreeSet<String>,
 }
 
@@ -317,28 +316,6 @@ pub struct Worse {
     pub reason: Reason,
     pub provenance: Provenance,
     pub cause: BTreeSet<Cause>,
-}
-
-fn chain(
-    rests: &BTreeSet<(String, String)>,
-    premise: &BTreeSet<(String, String)>,
-    from: &str,
-    seen: &BTreeSet<String>,
-) -> usize {
-    rests
-        .iter()
-        .filter(|(at, to)| at == from && !seen.contains(to))
-        .map(|(at, to)| {
-            usize::from(premise.contains(&(at.clone(), to.clone())))
-                + chain(
-                    rests,
-                    premise,
-                    to,
-                    &seen.iter().cloned().chain([to.clone()]).collect(),
-                )
-        })
-        .max()
-        .unwrap_or(0)
 }
 
 pub fn provenance(view: &View, accepted: &BTreeSet<String>, named: &str) -> Provenance {
@@ -379,12 +356,6 @@ pub fn provenance(view: &View, accepted: &BTreeSet<String>, named: &str) -> Prov
     });
     let rests = rests_of(&reached);
     Provenance {
-        chain: chain(
-            &rests,
-            &view.premise,
-            &claim,
-            &BTreeSet::from([claim.clone()]),
-        ),
         contested: reached
             .iter()
             .filter(|claim| {

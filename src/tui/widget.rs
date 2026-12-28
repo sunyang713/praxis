@@ -636,10 +636,6 @@ pub(crate) fn detail(state: &State, member: &str) -> Vec<Detail> {
                 )
                 .into_iter()
                 .chain(field(
-                    "longest chain".to_owned(),
-                    vec![text(vec![Span::raw(held.chain.to_string())])],
-                ))
-                .chain(field(
                     "contested".to_owned(),
                     held.contested
                         .iter()
