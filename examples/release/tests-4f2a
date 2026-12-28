@@ -1,0 +1,5 @@
+commit 4f2a
+pass an order with no items is refused
+pass an order's total is the sum of its items
+pass a paid order is not charged twice
+pass a refund returns the amount that was paid

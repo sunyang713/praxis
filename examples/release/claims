@@ -1,0 +1,34 @@
+#!/usr/bin/env sh
+set -eu
+set -o pipefail
+praxis init
+praxis key agent
+praxis key lead
+praxis key reviewer
+praxis help --machines > installed.folder
+read -r installed < installed.folder
+praxis view machine machines/tests
+praxis view machine "$installed/smt-decides"
+praxis claim --key agent "; The tests pass at commit 4f2a.
+(declare-fun pass (String) Bool)
+(assert (pass \"4f2a\"))"
+praxis view trust --name "the test run" machines/tests
+praxis view assign machines/tests px-1
+praxis work px-1
+praxis claim --key lead "; If the tests pass at commit 4f2a, release 12 may ship.
+(declare-fun pass (String) Bool)
+(declare-fun may-ship (Int) Bool)
+(assert (=> (pass \"4f2a\") (may-ship 12)))"
+praxis claim --key agent "; Release 12 may ship.
+(declare-fun may-ship (Int) Bool)
+(assert (may-ship 12))"
+praxis claim --key agent --premise px-1 --premise px-2 --conclusion px-3
+praxis view trust --name "the z3 solver" "$installed/smt-decides"
+praxis view assign "$installed/smt-decides" '(image (converse premise) *)'
+praxis work px-4
+praxis claim --key reviewer "; The tests fail at commit 4f2a.
+(declare-fun pass (String) Bool)
+(assert (not (pass \"4f2a\")))"
+praxis claim --key agent --premise px-1 --premise px-5
+praxis work px-6
+praxis view goal px-3

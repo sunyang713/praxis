@@ -1,0 +1,15 @@
+#!/usr/bin/env sh
+set -eu
+set -o pipefail
+echo "The test run, which reads the file tests-4f2a in the folder where it runs, the record of one run of the tests at commit 4f2a, and proves the statement that the tests pass at that commit, by the whole text of the statement, exactly when the record names the commit and marks every test pass. It proves no other claim." >&2
+awk '
+BEGIN { RS = "\001"; count = split(ARGV[1], given, "\n\n"); ARGV[1] = "" }
+{ claim = claim $0 }
+END { for (i = 1; i <= count; i++) if (claim == "statement " length(given[i]) "\n" given[i]) exit 0; exit 1 }' "; The tests pass at commit 4f2a.
+(declare-fun pass (String) Bool)
+(assert (pass \"4f2a\"))"
+awk '
+NR == 1 { named = $0 == "commit 4f2a"; next }
+$1 == "pass" { passed++; next }
+{ other = 1 }
+END { exit !(named && passed && !other) }' tests-4f2a
