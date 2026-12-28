@@ -5,9 +5,13 @@ praxis init
 praxis key first-viewer
 praxis key second-viewer
 praxis key scribe
+praxis view name first-viewer "the first viewer"
+praxis view name second-viewer "the second viewer"
+praxis view name scribe "the scribe"
 praxis help --machines > installed.folder
 read -r installed < installed.folder
 praxis view machine "$installed/smt-decides"
+praxis view name "$installed/smt-decides" "the z3 solver"
 praxis view assign "$installed/smt-decides" '(image (converse premise) *)'
 praxis claim --key first-viewer "; The two long shapes are a bill.
 (declare-sort Animal 0)

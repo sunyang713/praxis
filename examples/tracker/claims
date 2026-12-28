@@ -3,6 +3,7 @@ set -eu
 set -o pipefail
 praxis init
 praxis key planner
+praxis view name planner "the planner"
 praxis key ana
 praxis key ben
 praxis view machine machines/reader
@@ -46,7 +47,8 @@ praxis claim --key planner "; The blog's home page has a title.
 (assert (= (done \"home page title\") true))"
 praxis claim --key planner --premise px-11 --premise px-12 --premise px-13 --conclusion px-5
 praxis view goal px-1
-praxis view trust --name "the plan's reader" machines/reader
+praxis view trust machines/reader
+praxis view name machines/reader "the plan's reader"
 praxis view assign machines/reader '(union (union (union px-10 px-14) px-38) px-47)'
 praxis work px-10 px-14
 praxis sign --key ana px-2 0
@@ -76,10 +78,12 @@ praxis claim --key planner --premise px-18 --conclusion px-7
 praxis claim --key planner --premise px-19 --conclusion px-8
 praxis claim --key planner --premise px-20 --conclusion px-9
 praxis sign --key ana px-15 0
-praxis view trust --name "the feed validator" machines/feed-check
+praxis view trust machines/feed-check
+praxis view name machines/feed-check "the feed validator"
 praxis view assign machines/feed-check px-11
 praxis work px-11
-praxis view trust --name "the site's check" machines/site-check
+praxis view trust machines/site-check
+praxis view name machines/site-check "the site's check"
 praxis view assign machines/site-check '(union px-12 px-13)'
 praxis work px-12 px-13
 praxis claim --key planner "; The deploy docs live on docs.example.org, and the wiki's deploy page points there.
@@ -115,7 +119,8 @@ praxis work px-38
 praxis sign --key ben px-28 0
 praxis sign --key ben px-29 0
 praxis sign --key ben px-21 0
-praxis view trust --name "the publish job" machines/publish
+praxis view trust machines/publish
+praxis view name machines/publish "the publish job"
 praxis view assign machines/publish px-24
 praxis work px-24
 praxis sign --key ben px-16 0
@@ -167,5 +172,7 @@ praxis sign --key ben px-40 0
 praxis sign --key ana px-41 0
 praxis sign --key ben px-31 0
 praxis sign --key ana px-22 0
-praxis view trust --name "Ana" ana
-praxis view trust --name "Ben" ben
+praxis view trust ana
+praxis view name ana "Ana"
+praxis view trust ben
+praxis view name ben "Ben"

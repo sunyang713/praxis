@@ -22,7 +22,6 @@ pub struct Change {
     distrust: Vec<String>,
     aside: Vec<String>,
     restore: Vec<String>,
-    name: Vec<String>,
     to: Vec<String>,
     args: Vec<String>,
 }
@@ -125,7 +124,7 @@ const TOOLS: [(
     &[&str],
     &[(&str, Read, &str)],
     &str,
-); 15] = [
+); 16] = [
     ("init", "init", &["init"], &[], &[STORE], &["--"], &[], WRITES),
     (
         "key",
@@ -253,7 +252,6 @@ const TOOLS: [(
         &[
             STORE,
             VIEW,
-            ("name", "--name", text, STRING),
             ("to", "--to", texts, LIST),
             REMOVE,
         ],
@@ -299,6 +297,16 @@ const TOOLS: [(
         &[STORE, VIEW],
         &["--"],
         &[("program", text, STRING)],
+        WRITES,
+    ),
+    (
+        "name",
+        "view name",
+        &["view", "name"],
+        &[],
+        &[STORE, VIEW],
+        &["--"],
+        &[("key", text, STRING), ("name", text, STRING)],
         WRITES,
     ),
 ];
@@ -446,6 +454,39 @@ fn content(text: &str, outcome: Outcome) -> Value {
     json!({"content": [{"type": "text", "text": text}], "isError": matches!(outcome, Outcome::Failed)})
 }
 
+fn put(
+    session: Session,
+    call: &Value,
+    word: &str,
+    view: &str,
+    base: &Path,
+    args: &[String],
+    message: &str,
+) -> (Session, Sent) {
+    let question = json!(format!("praxis-{word}-{call}"));
+    (
+        Session {
+            asking: Some(Asking {
+                question: question.clone(),
+                call: call.clone(),
+                view: view.to_owned(),
+                base: base.to_owned(),
+                args: args.to_vec(),
+            }),
+            ..session
+        },
+        Sent::Ask(json!({
+            "jsonrpc": "2.0",
+            "id": question,
+            "method": "elicitation/create",
+            "params": {
+                "message": message,
+                "requestedSchema": {"type": "object", "properties": {}}
+            }
+        })),
+    )
+}
+
 const INSTRUCTIONS: &str = "Praxis is the language of knowledge and work. Its graph is made of claims. A claim is a proposition and a task at once: a claim that is not accepted is work to do. A machine runs on a claim and proves it or does not, and the machine's key signs the run's exit into the store's log. An agent's view is a function of the log and of the agent's choices: the keys that the agent trusts, and the claims that the agent sets aside.";
 
 fn changing(
@@ -538,12 +579,6 @@ fn changing(
                     .map(move |name| format!("{verb} the claim {name}"))
             }),
         )
-        .chain(
-            asked
-                .name
-                .iter()
-                .map(|noun| format!("Name the key: {noun}")),
-        )
         .chain(asked.to.iter().map(|id| {
             format!("Limit the key to the action {id} and to the actions that it lists")
         }))
@@ -558,13 +593,7 @@ fn changing(
     .filter(|(_, texts)| !texts.is_empty())
     .map(|(verb, texts)| {
         format!(
-            "praxis {verb} --view {view}{}{} {}",
-            asked
-                .name
-                .iter()
-                .fold(String::new(), |said, noun| format!(
-                    "{said} --name {noun:?}"
-                )),
+            "praxis {verb} --view {view}{} {}",
             asked
                 .to
                 .iter()
@@ -593,7 +622,7 @@ fn changing(
             Sent::Reply(Ok(content(&format!("praxis: {e}\n"), Outcome::Failed))),
         ),
         (Ok((before, after)), _)
-            if after == before && asked.name.is_empty() && asked.to.is_empty() =>
+            if after == before && asked.to.is_empty() =>
         {
             (session, Sent::Reply(Ok(spawned(&asked.args))))
         }
@@ -608,30 +637,17 @@ fn changing(
             ))),
         ),
         (Ok((before, after)), Asks::Person) => {
-            let question = json!(format!("praxis-trust-{call}"));
             let told = [listed, freed(&before, &after)].concat().join("\n");
-            (
-                Session {
-                    asking: Some(Asking {
-                        question: question.clone(),
-                        call: call.clone(),
-                        view: view.clone(),
-                        base: base.to_owned(),
-                        args: asked.args.clone(),
-                    }),
-                    ..session
-                },
-                Sent::Ask(json!({
-                    "jsonrpc": "2.0",
-                    "id": question,
-                    "method": "elicitation/create",
-                    "params": {
-                        "message": format!(
-                            "This session asks to change what your named view `{view}` trusts and sets aside.\n{told}\nThe keys that a named view trusts and the claims that it sets aside decide which claims read as accepted in it. Accept to change the named view, or decline to leave it as it is."
-                        ),
-                        "requestedSchema": {"type": "object", "properties": {}}
-                    }
-                })),
+            put(
+                session,
+                call,
+                "trust",
+                &view,
+                base,
+                &asked.args,
+                &format!(
+                    "This session asks to change what your named view `{view}` trusts and sets aside.\n{told}\nThe keys that a named view trusts and the claims that it sets aside decide which claims read as accepted in it. Accept to change the named view, or decline to leave it as it is."
+                ),
             )
         }
     }
@@ -875,7 +891,6 @@ pub fn respond(
                                             distrust: Vec::new(),
                                             aside: Vec::new(),
                                             restore: Vec::new(),
-                                            name: text("name", &arguments["name"]).0.concat(),
                                             to: listed("to"),
                                             args: args.clone(),
                                         };
@@ -1025,6 +1040,87 @@ pub fn respond(
                                                 disk,
                                                 pair,
                                             ),
+                                            "name" => match (
+                                                text("key", &arguments["key"]).0.concat().as_slice(),
+                                                text("name", &arguments["name"]).0.concat().as_slice(),
+                                            ) {
+                                                ([word, ..], [noun, ..]) => {
+                                                    let view = match viewed.as_slice() {
+                                                        [view, ..] => view.clone(),
+                                                        [] => session.view.clone(),
+                                                    };
+                                                    let (changed, refusals): (
+                                                        Vec<(String, String)>,
+                                                        Vec<String>,
+                                                    ) = crate::key_of(
+                                                        &session.dir,
+                                                        base,
+                                                        word,
+                                                        disk,
+                                                        pair,
+                                                        |key| {
+                                                            crate::choices::renamed(
+                                                                &session.dir,
+                                                                &view,
+                                                                &key,
+                                                                noun,
+                                                                |before, after| {
+                                                                    let was: BTreeSet<(&String, &String)> =
+                                                                        before.names.iter().collect();
+                                                                    (
+                                                                        after
+                                                                            .names
+                                                                            .iter()
+                                                                            .filter(|named| !was.contains(named))
+                                                                            .map(|(id, name)| (id.clone(), name.clone()))
+                                                                            .collect(),
+                                                                        Vec::new(),
+                                                                    )
+                                                                },
+                                                                |why| (Vec::new(), vec![why]),
+                                                            )
+                                                        },
+                                                        |why| (Vec::new(), vec![why]),
+                                                    );
+                                                    match (
+                                                        changed.as_slice(),
+                                                        refusals.as_slice(),
+                                                        session.asks,
+                                                    ) {
+                                                        (_, [why, ..], _) => (
+                                                            session,
+                                                            Sent::Reply(Ok(content(
+                                                                &format!("praxis: {why}\n"),
+                                                                Outcome::Failed,
+                                                            ))),
+                                                        ),
+                                                        ([], [], _) => {
+                                                            (session, Sent::Reply(Ok(spawned(&args))))
+                                                        }
+                                                        ([(_, name), ..], [], Asks::Nobody) => (
+                                                            session,
+                                                            Sent::Reply(Ok(content(
+                                                                &format!(
+                                                                    "This client cannot put a question to the person, so the named view `{view}` is unchanged. The person changes it in a shell:\npraxis view name --view {view} {word} {name:?}"
+                                                                ),
+                                                                Outcome::Failed,
+                                                            ))),
+                                                        ),
+                                                        ([(key, name), ..], [], Asks::Person) => put(
+                                                            session,
+                                                            &id,
+                                                            "name",
+                                                            &view,
+                                                            base,
+                                                            &args,
+                                                            &format!(
+                                                                "This session asks to name a key in your named view `{view}`.\nName the key {key}: {name}\nAn interface shows a key's name in place of the key, and a name changes nothing that is accepted. Accept to change the named view, or decline to leave it as it is."
+                                                            ),
+                                                        ),
+                                                    }
+                                                }
+                                                _ => (session, Sent::Reply(Ok(spawned(&args)))),
+                                            },
                                             "claim" => match (
                                                 &arguments["statement"],
                                                 listed("premise").as_slice(),

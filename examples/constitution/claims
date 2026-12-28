@@ -3,11 +3,14 @@ set -eu
 set -o pipefail
 praxis init
 praxis key student
+praxis view name student "the student"
 praxis view machine machines/ratified
 praxis view machine machines/supersedes
-praxis view trust --name "the record of ratification" machines/ratified
+praxis view trust machines/ratified
+praxis view name machines/ratified "the record of ratification"
 praxis view assign machines/ratified '(minus * (image (converse premise) *))'
-praxis view trust --name "the later law" machines/supersedes
+praxis view trust machines/supersedes
+praxis view name machines/supersedes "the later law"
 praxis view assign machines/supersedes '(image (converse premise) *)'
 praxis claim --key student "Article I, section 1 (1788): all legislative powers that the Constitution grants are vested in a Congress, which consists of a Senate and a House of Representatives."
 praxis work px-1
@@ -56,5 +59,8 @@ praxis work px-22
 praxis claim --key student "Amendment XXVI, section 1 (1971): the right of citizens of the United States who are eighteen years of age or older to vote is not denied or abridged on account of age."
 praxis work px-23
 praxis view aside px-2 px-3 px-4 px-5 px-6 px-17
-praxis view trust --view every-text --name "the record of ratification" machines/ratified
-praxis view trust --view every-text --name "the later law" machines/supersedes
+praxis view trust --view every-text machines/ratified
+praxis view name --view every-text machines/ratified "the record of ratification"
+praxis view trust --view every-text machines/supersedes
+praxis view name --view every-text machines/supersedes "the later law"
+praxis view name --view every-text student "the student"

@@ -265,7 +265,7 @@ fn a_claim_whose_premise_or_conclusion_has_premises_is_refused() {
 }
 
 #[test]
-fn a_named_views_file_has_the_five_lines_and_any_other_line_is_refused() {
+fn a_named_views_file_has_its_lines_and_any_other_line_is_refused() {
     let program = std::fs::canonicalize("../target/release/praxis").unwrap();
     let dir = std::fs::canonicalize("../target")
         .unwrap()
@@ -285,44 +285,50 @@ fn a_named_views_file_has_the_five_lines_and_any_other_line_is_refused() {
     let made = praxis(&["init"]);
     let [a, b, c, d, e] =
         ['a', 'b', 'c', 'd', 'e'].map(|digit| std::iter::repeat_n(digit, 64).collect::<String>());
-    let lines = format!("trust {a} the forecaster\naside {c}\ngoal {c}\nassign {b} *\nmachine {b} {d}\n");
+    let lines = format!(
+        "trust {a}\naside {c}\ngoal {c}\nassign {b} *\nmachine {b} {d}\nname {a} the forecaster\n"
+    );
     std::fs::write(views.join("five"), &lines).unwrap();
     let read = praxis(&["query", "--view", "five", "aside"]);
-    let trusted = praxis(&["view", "trust", "--view", "five", "--name", " the solver ", &e]);
+    let trusted = praxis(&["view", "trust", "--view", "five", &e]);
+    let named = praxis(&["view", "name", "--view", "five", &e, " the solver "]);
     let after = format!(
-        "trust {a} the forecaster\ntrust {e} the solver\naside {c}\ngoal {c}\nassign {b} *\nmachine {b} {d}\n"
+        "trust {a}\ntrust {e}\naside {c}\ngoal {c}\nassign {b} *\nmachine {b} {d}\nname {a} the forecaster\nname {e} the solver\n"
     );
     assert!(
         made.status.success()
             && read.status.success()
             && read.stdout == Vec::from(format!("key {c}\n"))
             && trusted.status.success()
-            && trusted.stdout == Vec::from(after.clone())
+            && named.status.success()
+            && named.stdout == Vec::from(after.clone())
             && std::fs::read(views.join("five")).unwrap() == Vec::from(after),
-        "a named view's file has the lines trust, aside, goal, assign and machine, and a \
-         change writes them back: {read:?} {trusted:?}"
+        "a named view's file has the lines trust, aside, goal, assign, machine and name, and \
+         a change writes them back: {read:?} {trusted:?} {named:?}"
     );
+    let kept = format!("{lines}name {e} the solver\n");
     let removed = praxis(&["view", "trust", "--view", "five", "--remove", &e]);
-    let two = praxis(&["view", "trust", "--view", "five", "--name", "both", &a, &e]);
+    let two = praxis(&["view", "name", "--view", "five", &a, &e, "both"]);
     let prefixed = praxis(&["view", "trust", "--view", "five", &format!("key:{e}")]);
     let unassignable = praxis(&["view", "assign", "--view", "five", &a, "*"]);
     assert!(
         removed.status.success()
-            && removed.stdout == Vec::from(lines.clone())
+            && removed.stdout == Vec::from(kept.clone())
             && [&two, &prefixed, &unassignable].iter().all(|refused| {
                 refused.status.code().unwrap() == 1
                     && refused.stdout.is_empty()
                     && !refused.stderr.is_empty()
             })
-            && std::fs::read(views.join("five")).unwrap() == Vec::from(lines),
-        "--remove takes a key out with its name, and the command refuses a name for two \
-         keys, a key with a prefix, and the assigning of a key with no machine line: \
+            && std::fs::read(views.join("five")).unwrap() == Vec::from(kept),
+        "--remove takes a key out and leaves its name, and the commands refuse a name for \
+         two keys, a key with a prefix, and the assigning of a key with no machine line: \
          {removed:?} {two:?} {prefixed:?} {unassignable:?}"
     );
     let refused = [
         format!("key {a}\n"),
         format!("machine {a}\n"),
         format!("assign {a} *\n"),
+        format!("trust {a} the forecaster\n"),
     ]
     .map(|line| {
         std::fs::write(views.join("other"), line).unwrap();
@@ -332,8 +338,8 @@ fn a_named_views_file_has_the_five_lines_and_any_other_line_is_refused() {
         refused.iter().all(|read| {
             read.status.code().unwrap() == 1 && read.stdout.is_empty() && !read.stderr.is_empty()
         }),
-        "a key line, a machine line with no key, and an assign line with no machine line are \
-         refused: {refused:?}"
+        "a key line, a machine line with no key, an assign line with no machine line, and a \
+         trust line that ends in a name are refused: {refused:?}"
     );
     std::fs::write(views.join("bare"), format!("machine {b} {d}\nassign {b}\n")).unwrap();
     let bare = praxis(&["query", "--view", "bare", "*"]);
@@ -429,7 +435,7 @@ fn view_machine_copies_the_program_under_its_hash_and_makes_its_pair_once() {
 }
 
 #[test]
-fn each_removed_command_exits_1_with_the_usage_and_help_view_prints_the_five() {
+fn each_removed_command_exits_1_with_the_usage_and_help_view_prints_the_six() {
     let program = std::fs::canonicalize("../target/release/praxis").unwrap();
     let dir = std::fs::canonicalize("../target")
         .unwrap()
@@ -474,7 +480,7 @@ fn each_removed_command_exits_1_with_the_usage_and_help_view_prints_the_five() {
             })
             && !dir.join(".praxis/views").exists()
             && described.status.success()
-            && ["trust", "aside", "goal", "assign", "machine"]
+            && ["trust", "aside", "goal", "assign", "machine", "name"]
                 .map(|word| Vec::from(format!("usage: praxis view {word} ")))
                 .iter()
                 .all(|line| {
@@ -484,6 +490,6 @@ fn each_removed_command_exits_1_with_the_usage_and_help_view_prints_the_five() {
                         .any(|window| window == line.as_slice())
                 }),
         "each removed form prints the usage and writes nothing, and praxis help view \
-         describes the five view commands: {removed:?} {described:?}"
+         describes the six view commands: {removed:?} {described:?}"
     );
 }

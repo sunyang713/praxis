@@ -96,7 +96,7 @@ assign <a machine's key> <a query>
 machine <a machine's key> <the SHA-256 of the machine's program>
 ```
 
-A key is written as 64 hexadecimal digits, and a `trust` line may end in a name for the key, which an interface shows in the key's place. The named view's name is shorthand and nothing else: `view` takes the keys and the claims set aside, and never a name, so two named views with the same two choices read the store as one view. The goals and the assigned machines decide the work, and leave the view unchanged.
+A key is written as 64 hexadecimal digits, and a `name` line of the file gives a key a name, which an interface shows in the key's place. The named view's name is shorthand and nothing else: `view` takes the keys and the claims set aside, and never a name, so two named views with the same two choices read the store as one view. The goals and the assigned machines decide the work, and leave the view unchanged.
 
 ## Not in Praxis
 

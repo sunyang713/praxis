@@ -41,14 +41,6 @@ pub fn choices(file: &str) -> Result<Choices, String> {
         let with = |set: &BTreeSet<String>, id: &str| -> BTreeSet<String> {
             set.iter().cloned().chain([id.to_owned()]).collect()
         };
-        let called = |id: &str, name: Option<&str>| -> BTreeMap<String, String> {
-            choices
-                .names
-                .iter()
-                .map(|(held, given)| (held.clone(), given.clone()))
-                .chain(name.map(|given| (id.to_owned(), given.to_owned())))
-                .collect()
-        };
         match line.split_once(' ') {
             Some(("machine", rest)) => {
                 let (key, hash) = naming(rest);
@@ -83,14 +75,35 @@ pub fn choices(file: &str) -> Result<Choices, String> {
                      <key> <id>`"
                 )),
             },
-            Some(("trust", rest)) => {
-                let (id, name) = naming(rest);
-                Ok(Choices {
+            Some(("trust", rest)) => match naming(rest) {
+                (id, None) => Ok(Choices {
                     keys: with(&choices.keys, id),
-                    names: called(id, name),
                     ..choices
-                })
-            }
+                }),
+                (_, Some(_)) => Err(format!(
+                    "the view's file: {line:?} gives a key and more: a `trust` line is `trust \
+                     <key>`, and a key's name has a line of its own, `name <key> <name>`"
+                )),
+            },
+            Some(("name", rest)) => match naming(rest) {
+                (key, Some(_)) if choices.names.contains_key(key) => Err(format!(
+                    "the view's file: {line:?} gives a second name to the key {key}: a key has \
+                     at most one `name` line"
+                )),
+                (key, Some(name)) => Ok(Choices {
+                    names: choices
+                        .names
+                        .iter()
+                        .map(|(held, given)| (held.clone(), given.clone()))
+                        .chain([(key.to_owned(), name.to_owned())])
+                        .collect(),
+                    ..choices
+                }),
+                (_, None) => Err(format!(
+                    "the view's file: {line:?} gives a key and no name: write `name <key> \
+                     <name>`"
+                )),
+            },
             Some(("aside", id)) => Ok(Choices {
                 aside: with(&choices.aside, id),
                 ..choices
@@ -115,8 +128,9 @@ pub fn choices(file: &str) -> Result<Choices, String> {
                 )),
             },
             _ => Err(format!(
-                "the view's file: {line:?} is none of `trust <key> [<name>]`, `to <key> <id>`, \
-                 `aside <id>`, `goal <id>`, `assign <key> <query>`, and `machine <key> <hash>`"
+                "the view's file: {line:?} is none of `trust <key>`, `to <key> <id>`, `aside \
+                 <id>`, `goal <id>`, `assign <key> <query>`, `machine <key> <hash>`, and `name \
+                 <key> <name>`"
             )),
         }
     });

@@ -3,6 +3,7 @@ set -eu
 set -o pipefail
 praxis init
 praxis key planner
+praxis view name planner "the planner"
 praxis key tom
 praxis key mira
 praxis view machine machines/tests
@@ -40,16 +41,20 @@ praxis claim --key planner --premise px-3 --premise px-4 --premise px-7 --conclu
 praxis claim --key planner --premise px-5 --premise px-6 --premise px-8 --conclusion px-1
 praxis view goal px-1
 praxis sign --key tom px-2 0
-praxis view trust --name "the test suite" machines/tests
+praxis view trust machines/tests
+praxis view name machines/tests "the test suite"
 praxis view assign machines/tests '(union px-9 px-22)'
 praxis work px-9
-praxis view trust --name "the release job" machines/release
+praxis view trust machines/release
+praxis view name machines/release "the release job"
 praxis view assign machines/release px-10
 praxis work px-10
-praxis view trust --name "the benchmark on Mira's laptop" machines/bench-laptop
+praxis view trust machines/bench-laptop
+praxis view name machines/bench-laptop "the benchmark on Mira's laptop"
 praxis view assign machines/bench-laptop px-4
 praxis work px-4
-praxis view trust --name "the benchmark in CI" machines/bench-ci
+praxis view trust machines/bench-ci
+praxis view name machines/bench-ci "the benchmark in CI"
 praxis view assign machines/bench-ci px-4
 praxis work px-4
 praxis claim --key planner "; Apple's notary service accepts the macOS binaries of tally 2.0.
@@ -87,5 +92,7 @@ praxis claim --key planner "; The install page on tally.dev names the tally 2.0 
 (declare-fun done (String) Bool)
 (assert (= (done \"install page\") true))"
 praxis claim --key planner --premise px-5 --premise px-6 --conclusion px-27
-praxis view trust --name "Mira" mira
-praxis view trust --name "Tom" tom
+praxis view trust mira
+praxis view name mira "Mira"
+praxis view trust tom
+praxis view name tom "Tom"

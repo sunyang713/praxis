@@ -67,7 +67,7 @@ fn each_command_has_a_tool_of_its_name_with_its_manual_text_and_its_answers() {
     };
     let called = |id: usize, name: &str, arguments: &Value| -> Value {
         let say: &dyn Fn(Value) -> Value =
-            match ["trust", "aside", "goal", "assign", "machine"].contains(&name) {
+            match ["trust", "aside", "goal", "assign", "machine", "name"].contains(&name) {
                 true => &viewed,
                 false => &sent,
             };
@@ -133,6 +133,7 @@ fn each_command_has_a_tool_of_its_name_with_its_manual_text_and_its_answers() {
                 ("goal", "view goal"),
                 ("assign", "view assign"),
                 ("machine", "view machine"),
+                ("name", "view name"),
             ],
             &tools[1],
         ),
@@ -305,9 +306,9 @@ fn each_command_has_a_tool_of_its_name_with_its_manual_text_and_its_answers() {
                 vec!["view", "trust", &machine],
             ),
             (
-                "trust",
-                json!({"name": "the machine", "key": [machine]}),
-                vec!["view", "trust", "--name", "the machine", &machine],
+                "name",
+                json!({"key": machine, "name": "the machine"}),
+                vec!["view", "name", &machine, "the machine"],
             ),
             ("trust", json!({"key": ["me"]}), vec!["view", "trust", "me"]),
         ],
@@ -334,7 +335,7 @@ fn each_command_has_a_tool_of_its_name_with_its_manual_text_and_its_answers() {
         called(323, "claim", &json!({"key": "me", "statement": "2 + 2 = 4"})),
         called(324, "claim", &json!({})),
     ];
-    let under = ["trust", "aside", "goal", "assign", "machine"];
+    let under = ["trust", "aside", "goal", "assign", "machine", "name"];
     let top = [
         "init", "key", "claim", "sign", "query", "log", "context", "diff", "work", "verify",
     ];
@@ -376,8 +377,8 @@ fn each_command_has_a_tool_of_its_name_with_its_manual_text_and_its_answers() {
                 .iter()
                 .all(|reply| reply["result"]["protocolVersion"] == json!("2025-06-18"))
             && json!(offered) == json!([top, under])
-            && described == [10, 5]
-            && foreign.len() == 25
+            && described == [10, 6]
+            && foreign.len() == 28
             && foreign.iter().all(|(refusal, reply)| {
                 reply["result"]["isError"] == json!(true)
                     && reply["result"]["content"][0]["text"] == *refusal

@@ -5,10 +5,15 @@ praxis init
 praxis key left-guard
 praxis key right-guard
 praxis key scribe
+praxis view name left-guard "the left guard"
+praxis view name right-guard "the right guard"
+praxis view name scribe "the scribe"
 praxis help --machines > installed.folder
 read -r installed < installed.folder
 praxis view machine machines/hearing
+praxis view name machines/hearing "the transcript of the hearing"
 praxis view machine "$installed/smt-decides"
+praxis view name "$installed/smt-decides" "the z3 solver"
 praxis view assign "$installed/smt-decides" '(image (converse premise) *)'
 praxis claim --key scribe "; Exactly one door is safe.
 (declare-sort Door 0)

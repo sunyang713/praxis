@@ -3,6 +3,7 @@ set -eu
 set -o pipefail
 praxis init
 praxis key student
+praxis view name student "the student"
 praxis key hard-determinist
 praxis key libertarian
 praxis key compatibilist
@@ -290,7 +291,8 @@ praxis claim --key student --premise px-34 --premise px-35
 praxis claim --key student --premise px-41 --premise px-42
 praxis claim --key student --premise px-44 --premise px-45
 praxis claim --key student --premise px-36 --premise px-47
-praxis view trust --name "the z3 solver" "$installed/smt-decides"
+praxis view trust "$installed/smt-decides"
+praxis view name "$installed/smt-decides" "the z3 solver"
 praxis view assign "$installed/smt-decides" '(image (converse premise) *)'
 praxis work px-48 px-49 px-50 px-51 px-52 px-53 px-54 px-55 px-56 px-57 px-58 px-59 px-60 px-61 px-62 px-63 px-64 px-65 px-66 px-67 px-68 px-69 px-70 px-71 px-72 px-73 px-74 px-75 px-76 px-77 px-78 px-79 px-80 px-81 px-82
 praxis sign --key hard-determinist px-1 0
@@ -385,11 +387,19 @@ praxis sign --key revisionist px-41 0
 praxis sign --key revisionist px-23 1
 praxis sign --key revisionist px-44 1
 praxis view goal px-36 px-15
-praxis view trust --name "the hard determinist school" hard-determinist
-praxis view trust --name "the libertarian school" libertarian
-praxis view trust --name "the compatibilist school" compatibilist
-praxis view trust --name "the hard incompatibilist school" hard-incompatibilist
-praxis view trust --name "the revisionist school" revisionist
-praxis view trust --view compatibilism --name "the z3 solver" "$installed/smt-decides"
-praxis view trust --view compatibilism --name "the compatibilist school" compatibilist
+praxis view trust hard-determinist
+praxis view name hard-determinist "the hard determinist school"
+praxis view trust libertarian
+praxis view name libertarian "the libertarian school"
+praxis view trust compatibilist
+praxis view name compatibilist "the compatibilist school"
+praxis view trust hard-incompatibilist
+praxis view name hard-incompatibilist "the hard incompatibilist school"
+praxis view trust revisionist
+praxis view name revisionist "the revisionist school"
+praxis view trust --view compatibilism "$installed/smt-decides"
+praxis view name --view compatibilism "$installed/smt-decides" "the z3 solver"
+praxis view trust --view compatibilism compatibilist
+praxis view name --view compatibilism compatibilist "the compatibilist school"
+praxis view name --view compatibilism student "the student"
 praxis view goal --view compatibilism px-36 px-15

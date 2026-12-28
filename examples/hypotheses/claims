@@ -3,6 +3,7 @@ set -eu
 set -o pipefail
 praxis init
 praxis key investigator
+praxis view name investigator "the accident's investigator"
 praxis view machine machines/board
 praxis view machine machines/captain
 praxis view machine machines/maintenance
@@ -167,16 +168,19 @@ praxis claim --key investigator "; Ice in the intake entails a fuel flow of 600 
 (declare-fun entails (Int Int) Bool)
 (declare-fun observed (String) Int)
 (assert (= (entails 5 4) (>= (observed \"fuel flow at the loss, kg/h\") 600)))"
-praxis view trust --name "the investigation board" machines/board
+praxis view trust machines/board
+praxis view name machines/board "the investigation board"
 praxis view assign machines/board '(union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union px-11 px-12) px-13) px-14) px-15) px-16) px-17) px-18) px-19) px-20) px-21) px-22) px-23) px-24) px-25) px-26) px-27) px-28) px-29) px-30) px-31) px-32)'
 praxis work px-11 px-12 px-13 px-14 px-15 px-16 px-17 px-18 px-19 px-20 px-21 px-22 px-23 px-24 px-25 px-26 px-27 px-28 px-29 px-30 px-31 px-32
-praxis view trust --name "the z3 solver" "$installed/smt-decides"
+praxis view trust "$installed/smt-decides"
+praxis view name "$installed/smt-decides" "the z3 solver"
 praxis view assign "$installed/smt-decides" '(image (converse premise) *)'
 ./strategy.py --key investigator
 praxis claim --key investigator "; One engine, the left, lost power.
 (declare-fun observed (String) Int)
 (assert (= (observed \"engines that lost power\") 1))"
-praxis view trust --name "the captain" machines/captain
+praxis view trust machines/captain
+praxis view name machines/captain "the captain"
 praxis view assign machines/captain '(union px-39 px-40)'
 praxis work px-39
 ./strategy.py --key investigator
@@ -188,14 +192,16 @@ praxis work px-40
 praxis claim --key investigator "; The borescope inspection found no bird remains in the left engine.
 (declare-fun observed (String) Int)
 (assert (= (observed \"bird remains in the left engine\") 0))"
-praxis view trust --name "the maintenance records" machines/maintenance
+praxis view trust machines/maintenance
+praxis view name machines/maintenance "the maintenance records"
 praxis view assign machines/maintenance '(union (union px-42 px-53) px-74)'
 praxis work px-42
 ./strategy.py --key investigator
 praxis claim --key investigator "; The left engine gave 91 percent torque before the loss.
 (declare-fun observed (String) Int)
 (assert (= (observed \"torque of the left engine before the loss, percent\") 91))"
-praxis view trust --name "the airline's quick-access recorder" machines/quick-recorder
+praxis view trust machines/quick-recorder
+praxis view name machines/quick-recorder "the airline's quick-access recorder"
 praxis view assign machines/quick-recorder '(union px-44 px-45)'
 praxis work px-44
 ./strategy.py --key investigator
@@ -207,10 +213,12 @@ praxis work px-45
 praxis claim --key investigator "; A flame came from the left engine at the loss.
 (declare-fun observed (String) Int)
 (assert (= (observed \"flames seen from the left engine\") 1))"
-praxis view trust --name "a witness under the climb" machines/ground-witness
+praxis view trust machines/ground-witness
+praxis view name machines/ground-witness "a witness under the climb"
 praxis view assign machines/ground-witness px-48
 praxis work px-48
-praxis view trust --name "the tower's camera" machines/tower-camera
+praxis view trust machines/tower-camera
+praxis view name machines/tower-camera "the tower's camera"
 praxis view assign machines/tower-camera '(union px-48 px-50)'
 praxis work px-48
 ./strategy.py --key investigator
@@ -222,7 +230,8 @@ praxis work px-50
 praxis claim --key investigator "; No cloud lay at the aircraft's height.
 (declare-fun observed (String) Int)
 (assert (= (observed \"cloud layers at the aircraft's height\") 0))"
-praxis view trust --name "the weather office" machines/weather-office
+praxis view trust machines/weather-office
+praxis view name machines/weather-office "the weather office"
 praxis view assign machines/weather-office '(union px-51 px-54)'
 praxis work px-51
 ./strategy.py --key investigator
@@ -239,14 +248,16 @@ praxis work px-54
 praxis claim --key investigator "; The voice recording holds no fire warning.
 (declare-fun observed (String) Int)
 (assert (= (observed \"fire warnings on the voice recording\") 0))"
-praxis view trust --name "the cockpit voice recorder" machines/voice-recorder
+praxis view trust machines/voice-recorder
+praxis view name machines/voice-recorder "the cockpit voice recorder"
 praxis view assign machines/voice-recorder '(union px-55 px-68)'
 praxis work px-55
 ./strategy.py --key investigator
 praxis claim --key investigator "; The aircraft was at 7800 feet at the loss.
 (declare-fun observed (String) Int)
 (assert (= (observed \"altitude at the loss, feet\") 7800))"
-praxis view trust --name "the flight data recorder" machines/flight-recorder
+praxis view trust machines/flight-recorder
+praxis view name machines/flight-recorder "the flight data recorder"
 praxis view assign machines/flight-recorder '(union (union (union (union (union px-56 px-57) px-59) px-62) px-64) px-66)'
 praxis work px-56
 ./strategy.py --key investigator
@@ -283,7 +294,8 @@ praxis work px-68
 praxis claim --key investigator "; The left tank's fuel held 40 ppm of water.
 (declare-fun observed (String) Int)
 (assert (= (observed \"water in the left tank's fuel, ppm\") 40))"
-praxis view trust --name "the fuel laboratory" machines/fuel-lab
+praxis view trust machines/fuel-lab
+praxis view name machines/fuel-lab "the fuel laboratory"
 praxis view assign machines/fuel-lab '(union (union px-69 px-71) px-73)'
 praxis work px-69
 ./strategy.py --key investigator
@@ -305,7 +317,8 @@ praxis work px-74
 praxis claim --key investigator "; The teardown found no fan blade with impact damage.
 (declare-fun observed (String) Int)
 (assert (= (observed \"fan blades with impact damage\") 0))"
-praxis view trust --name "the engine maker" machines/engine-maker
+praxis view trust machines/engine-maker
+praxis view name machines/engine-maker "the engine maker"
 praxis view assign machines/engine-maker '(union (union (union (union px-75 px-77) px-78) px-80) px-82)'
 praxis work px-75
 ./strategy.py --key investigator

@@ -34,7 +34,7 @@ The text then has these steps:
 - `praxis view goal px-58` makes px-58 the goal of the named view `default`.
 - `./strategy.py --key manager` computes the budget. The strategy reads the store through the named view `default`, which trusts the keys of the machines and not the manager's key, and so reads what the machines proved and not what the manager's key signed.
 - `praxis work px-39` has the holiday rota prove December's new wages, `praxis view aside px-38` sets the old figure aside, and a second `./strategy.py --key manager` computes again what rests on December's wages.
-- `praxis view trust --name` gives each machine's key its name in the named view `default`: the bank, the owner's sales forecast, last year's books, the lease, the payroll, the holiday rota, the accountant's tax schedule, the workbook's formulas, and the z3 solver.
+- `praxis view name` gives each key its name in the named view `default`: the bakery's manager, the bank, the owner's sales forecast, last year's books, the lease, the payroll, the holiday rota, the accountant's tax schedule, the workbook's formulas, and the z3 solver.
 
 The store contains 117 statements, 67 claims with a conclusion, and one NOT, 185 claims in all, and its log holds 311 `sign` actions: the 185 that write the claims, the 58 of the text's eight machines, and the 68 of `smt-decides`. The first run of the strategy writes 118 claims, and the second run writes 9.
 

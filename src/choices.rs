@@ -364,24 +364,15 @@ pub fn parted(trusted: &Trusted, other: &Trusted) -> Trusted {
             .filter(|(key, _)| !other.assigned.contains_key(*key))
             .map(|(key, query)| (key.clone(), query.clone()))
             .collect(),
-        names: trusted
-            .names
-            .iter()
-            .filter(|(id, _)| !other.keys.contains(*id))
-            .map(|(id, name)| (id.clone(), name.clone()))
-            .collect(),
+        names: trusted.names.clone(),
     }
 }
 
 pub fn lines(trusted: &Trusted) -> Vec<String> {
-    let called = |id: &String| match trusted.names.get(id) {
-        Some(name) => format!(" {name}"),
-        None => String::new(),
-    };
     trusted
         .keys
         .iter()
-        .map(|key| format!("trust {key}{}", called(key)))
+        .map(|key| format!("trust {key}"))
         .chain(
             trusted
                 .limits
@@ -401,6 +392,12 @@ pub fn lines(trusted: &Trusted) -> Vec<String> {
                 .machines
                 .iter()
                 .map(|(key, hash)| format!("machine {key} {hash}")),
+        )
+        .chain(
+            trusted
+                .names
+                .iter()
+                .map(|(key, name)| format!("name {key} {name}")),
         )
         .collect()
 }
@@ -693,101 +690,126 @@ fn naming(rest: &str) -> (&str, Option<&str>) {
     })
 }
 
+fn lined<R>(
+    file: &Path,
+    text: &str,
+    read: impl FnOnce(Trusted) -> R,
+    refused: impl FnOnce(String) -> R,
+) -> R {
+    let parsed: Result<Trusted, String> =
+        text.lines().try_fold(Trusted::default(), |trusted, line| {
+            match line.split_once(' ') {
+                Some(("machine", rest)) => match naming(rest) {
+                    (key, Some(hash)) => Ok(Trusted {
+                        machines: trusted
+                            .machines
+                            .iter()
+                            .map(|(held, of)| (held.clone(), of.clone()))
+                            .chain([(key.to_owned(), hash.to_owned())])
+                            .collect(),
+                        ..trusted
+                    }),
+                    (_, None) => Err(format!(
+                        "{}: {line:?} gives a machine's key and no hash of its program: write \
+                         `machine <key> <hash>`",
+                        file.display()
+                    )),
+                },
+                Some(("to", rest)) => match naming(rest) {
+                    (key, Some(id)) => Ok(Trusted {
+                        limits: &trusted.limits
+                            | &BTreeSet::from([(key.to_owned(), id.to_owned())]),
+                        ..trusted
+                    }),
+                    (_, None) => Err(format!(
+                        "{}: {line:?} gives a key and no id of an action: write `to <key> <id>`",
+                        file.display()
+                    )),
+                },
+                Some(("trust", rest)) => match naming(rest) {
+                    (id, None) => Ok(Trusted {
+                        keys: &trusted.keys | &BTreeSet::from([id.to_owned()]),
+                        ..trusted
+                    }),
+                    (_, Some(_)) => Err(format!(
+                        "{}: {line:?} gives a key and more: a `trust` line is `trust <key>`, \
+                         and a key's name has a line of its own, `name <key> <name>`",
+                        file.display()
+                    )),
+                },
+                Some(("name", rest)) => match naming(rest) {
+                    (key, Some(_)) if trusted.names.contains_key(key) => Err(format!(
+                        "{}: {line:?} gives a second name to the key {key}: a key has at most \
+                         one `name` line",
+                        file.display()
+                    )),
+                    (key, Some(name)) => Ok(Trusted {
+                        names: trusted
+                            .names
+                            .iter()
+                            .map(|(held, called)| (held.clone(), called.clone()))
+                            .chain([(key.to_owned(), name.to_owned())])
+                            .collect(),
+                        ..trusted
+                    }),
+                    (_, None) => Err(format!(
+                        "{}: {line:?} gives a key and no name: write `name <key> <name>`",
+                        file.display()
+                    )),
+                },
+                Some(("aside", id)) => Ok(Trusted {
+                    aside: &trusted.aside | &BTreeSet::from([id.to_owned()]),
+                    ..trusted
+                }),
+                Some(("goal", id)) => Ok(Trusted {
+                    goals: &trusted.goals | &BTreeSet::from([id.to_owned()]),
+                    ..trusted
+                }),
+                Some(("assign", rest)) => match naming(rest) {
+                    (key, Some(text)) => match <Term as std::str::FromStr>::from_str(text) {
+                        Ok(term) => Ok(Trusted {
+                            assigned: trusted
+                                .assigned
+                                .iter()
+                                .map(|(held, of)| (held.clone(), of.clone()))
+                                .chain([(key.to_owned(), term.to_string())])
+                                .collect(),
+                            ..trusted
+                        }),
+                        Err(e) => Err(format!(
+                            "{}: {line:?} gives a machine's key and no query that praxis \
+                             reads: {e}",
+                            file.display()
+                        )),
+                    },
+                    (_, None) => Err(format!(
+                        "{}: {line:?} gives a machine's key and no query: write `assign <key> \
+                         <query>`, as `assign <key> *` assigns the machine every claim",
+                        file.display()
+                    )),
+                },
+                _ => Err(format!(
+                    "{}: {line:?} is none of `trust <key>`, `to <key> <id>`, `aside <id>`, \
+                     `goal <id>`, `assign <key> <query>`, `machine <key> <hash>`, and `name \
+                     <key> <name>`",
+                    file.display()
+                )),
+            }
+        });
+    match parsed {
+        Ok(found) => consistent(found, read, |e| {
+            refused(format!("{}: {e}", file.display()))
+        }),
+        Err(e) => refused(e),
+    }
+}
+
 pub fn trusted(dir: &Path, view: &str) -> Result<Trusted, String> {
     let file = view_file(dir, view)?;
     match std::fs::read_to_string(&file) {
         Err(e) if e.kind() == ErrorKind::NotFound => Ok(Trusted::default()),
         Err(e) => Err(format!("{}: {e}", file.display())),
-        Ok(text) => {
-            let parsed: Result<Trusted, String> =
-                text.lines().try_fold(Trusted::default(), |trusted, line| {
-                    match line.split_once(' ') {
-                        Some(("machine", rest)) => match naming(rest) {
-                            (key, Some(hash)) => Ok(Trusted {
-                                machines: trusted
-                                    .machines
-                                    .iter()
-                                    .map(|(held, of)| (held.clone(), of.clone()))
-                                    .chain([(key.to_owned(), hash.to_owned())])
-                                    .collect(),
-                                ..trusted
-                            }),
-                            (_, None) => Err(format!(
-                                "{}: {line:?} gives a machine's key and no hash of its \
-                                 program: write `machine <key> <hash>`",
-                                file.display()
-                            )),
-                        },
-                        Some(("to", rest)) => match naming(rest) {
-                            (key, Some(id)) => Ok(Trusted {
-                                limits: &trusted.limits
-                                    | &BTreeSet::from([(key.to_owned(), id.to_owned())]),
-                                ..trusted
-                            }),
-                            (_, None) => Err(format!(
-                                "{}: {line:?} gives a key and no id of an action: write `to \
-                                 <key> <id>`",
-                                file.display()
-                            )),
-                        },
-                        Some(("trust", rest)) => {
-                            let (id, name) = naming(rest);
-                            Ok(Trusted {
-                                keys: &trusted.keys | &BTreeSet::from([id.to_owned()]),
-                                names: trusted
-                                    .names
-                                    .iter()
-                                    .map(|(held, called)| (held.clone(), called.clone()))
-                                    .chain(name.map(|given| (id.to_owned(), given.to_owned())))
-                                    .collect(),
-                                ..trusted
-                            })
-                        }
-                        Some(("aside", id)) => Ok(Trusted {
-                            aside: &trusted.aside | &BTreeSet::from([id.to_owned()]),
-                            ..trusted
-                        }),
-                        Some(("goal", id)) => Ok(Trusted {
-                            goals: &trusted.goals | &BTreeSet::from([id.to_owned()]),
-                            ..trusted
-                        }),
-                        Some(("assign", rest)) => match naming(rest) {
-                            (key, Some(text)) => match <Term as std::str::FromStr>::from_str(text) {
-                                Ok(term) => Ok(Trusted {
-                                    assigned: trusted
-                                        .assigned
-                                        .iter()
-                                        .map(|(held, of)| (held.clone(), of.clone()))
-                                        .chain([(key.to_owned(), term.to_string())])
-                                        .collect(),
-                                    ..trusted
-                                }),
-                                Err(e) => Err(format!(
-                                    "{}: {line:?} gives a machine's key and no query that \
-                                     praxis reads: {e}",
-                                    file.display()
-                                )),
-                            },
-                            (_, None) => Err(format!(
-                                "{}: {line:?} gives a machine's key and no query: write `assign \
-                                 <key> <query>`, as `assign <key> *` assigns the machine every \
-                                 claim",
-                                file.display()
-                            )),
-                        },
-                        _ => Err(format!(
-                            "{}: {line:?} is none of `trust <key> [<name>]`, `to <key> <id>`, \
-                             `aside <id>`, `goal <id>`, `assign <key> <query>`, and `machine \
-                             <key> <hash>`",
-                            file.display()
-                        )),
-                    }
-                });
-            match parsed {
-                Ok(read) => consistent(read, Ok, |e| Err(format!("{}: {e}", file.display()))),
-                Err(e) => Err(e),
-            }
-        }
+        Ok(text) => lined(&file, &text, Ok, Err),
     }
 }
 
@@ -808,6 +830,49 @@ pub fn trust(dir: &Path, view: &str, trusted: &Trusted) -> Result<(), String> {
             })
             .map_err(|e| format!("{}: {e}", file.display())),
         Err(e) => Err(e),
+    }
+}
+
+pub(crate) fn renamed<R>(
+    dir: &Path,
+    view: &str,
+    key: &str,
+    noun: &str,
+    named: impl FnOnce(Trusted, Trusted) -> R,
+    refused: impl FnOnce(String) -> R,
+) -> R {
+    match (view_file(dir, view), trusted(dir, view)) {
+        (Ok(file), Ok(before)) => {
+            let (read, why): (Vec<Trusted>, String) = lined(
+                &file,
+                &format!("name {key} {noun}\n"),
+                |line| {
+                    (
+                        vec![line],
+                        "the text is more than one `name` line".to_owned(),
+                    )
+                },
+                |why| (Vec::new(), why),
+            );
+            match read.as_slice() {
+                [line]
+                    if line.names.len() == 1
+                        && *line
+                            == (Trusted {
+                                names: line.names.clone(),
+                                ..Trusted::default()
+                            }) =>
+                {
+                    let after = joined(&before, line);
+                    named(before, after)
+                }
+                _ => refused(format!(
+                    "{noun:?} is no name of a key, a noun phrase on one line: {why}. Name a key \
+                     as in `praxis view name KEY 'the forecaster'`"
+                )),
+            }
+        }
+        (Err(why), _) | (Ok(_), Err(why)) => refused(why),
     }
 }
 

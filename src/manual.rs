@@ -1,4 +1,4 @@
-pub const COMMANDS: [(&str, &str, &str); 20] = [
+pub const COMMANDS: [(&str, &str, &str); 21] = [
     (
         "init",
         "[--store DIR]",
@@ -117,7 +117,7 @@ pub const COMMANDS: [(&str, &str, &str); 20] = [
          its deduction, and lifting the hood keeps the position, the focus, the trust, and the claims \
          set aside. With --view NAME, the page reads with the named view NAME, a file in \
          .praxis/views/ in the store's folder, of the lines trust KEY, to KEY ID, aside ID, goal ID, \
-         assign KEY QUERY, and machine KEY HASH, where a trust line may end in the key's name. One --view applies \
+         assign KEY QUERY, machine KEY HASH, and name KEY NAME. One --view applies \
          to every store, and one --view for each --store \
          gives each store its own view, the first --view to the first --store. With --site DIR, \
          it serves no address: it writes to DIR the application, the list of the stores, and \
@@ -321,7 +321,7 @@ pub const COMMANDS: [(&str, &str, &str); 20] = [
     ),
     (
         "view trust",
-        "[--store DIR] [--view NAME] [--name NOUN] [--to ACTION]... [--remove] <key>...",
+        "[--store DIR] [--view NAME] [--to ACTION]... [--remove] <key>...",
         "Adds keys to those that a named view trusts, and prints the named view's lines. Name \
          a key in one of three forms: the 64 hexadecimal digits that praxis key prints, the \
          name of a key that praxis key made in the store's folder, or the path of a machine's \
@@ -333,7 +333,6 @@ pub const COMMANDS: [(&str, &str, &str); 20] = [
          store but no longer count in that named view.\n\n  \
          praxis view trust me\n  \
          praxis view trust ./sum\n  \
-         praxis view trust --name 'the forecaster' KEY\n  \
          praxis view trust --to 4a8b30a4 KEY\n  \
          praxis view trust --remove KEY\n\n\
          With --to, given once for each action, it limits each key to a past state of the \
@@ -348,10 +347,6 @@ pub const COMMANDS: [(&str, &str, &str); 20] = [
          the command trusts each key with no limit and removes the limit that the file had \
          for it, so every sign of the key counts. The command refuses --to beside \
          --remove.\n\n\
-         With --name and one key, it also gives that key a name, a noun phrase on one line, \
-         which the named view's line holds after the key. An interface shows the name in \
-         place of the key. No view reads a name, so a name changes nothing that is \
-         accepted.\n\n\
          A named view is a file of yours that names four choices: the keys that you trust, \
          the claims that you set aside, your goals, and your assigned machines. A sign counts \
          in it when you trust the key that signed it and the sign is within the key's limit, \
@@ -437,29 +432,52 @@ pub const COMMANDS: [(&str, &str, &str); 20] = [
          refuses a program that it cannot read, names the file, and changes nothing.",
     ),
     (
+        "view name",
+        "[--store DIR] [--view NAME] <key> <name>",
+        "Gives a key a name in a named view, and prints the named view's lines. A name is \
+         your word for a key, a noun phrase on one line, and an interface shows it in place \
+         of the key.\n\n  \
+         praxis view name KEY 'the forecaster'\n  \
+         praxis view name ./sum 'the adding machine'\n\n\
+         The command takes a key in each form that praxis view trust takes, and writes the \
+         line name KEY NAME in the named view's file. A key has one name in a named view: a \
+         second run for the same key replaces the key's name. The command names a key \
+         whether the named view trusts the key or not, and praxis view trust --remove \
+         leaves a key's name in the file. No view reads a name, so a name changes nothing \
+         that is accepted. The command refuses a name that the named view's file cannot \
+         state on one line after the key, such as an empty name or a name of two \
+         lines.\n\n\
+         The tool name of praxis view mcp takes the key and the name as the strings key and \
+         name, and asks you through the client before it changes the named view. Where the \
+         client cannot ask, the tool changes nothing and answers with this command for you \
+         to run.",
+    ),
+    (
         "view mcp",
         "[--store DIR]",
         "Serves the named views of a store to a model's session over the Model Context \
          Protocol, on standard input and standard output. Claude Code or Codex starts this \
          command for a session.\n\n\
          The session has one tool for each command under view, trust, aside, goal, assign, \
-         and machine, and no other tool. A tool has the word of its command that follows \
+         machine, and name, and no other tool. A tool has the word of its command that follows \
          view, and a tool's description is the description of its command here. The commands \
          of the top level are the tools of a second interface, which praxis mcp starts.\n\n\
          A tool's arguments are its command's arguments and options under the same names, \
          without the dashes and the brackets, and with the same meaning. An option that takes \
          a value, such as --view NAME, is a string under the option's name, view. An option or \
          an argument that the command takes more than once, such as --to, <key>..., and \
-         <claim>..., is a list of strings. --remove is true or false, and the query of assign \
-         is the string query. A tool reads the DIR of \
+         <claim>..., is a list of strings. --remove is true or false, the query of assign \
+         is the string query, and the key and the name of name are the strings key and \
+         name. A tool reads the DIR of \
          its --store from the directory that praxis view mcp started in. A tool's answer is \
          what its command prints on standard output, and a command's refusal is the tool's \
          error, with the line that the command prints on standard error. A tool reads no \
          standard input.\n\n\
          The command takes no --key, because no command under view signs, and no tool of it \
-         writes to the log. The tools trust and aside ask the person through the client \
-         before they change what a named view trusts and sets aside, and change it only when \
-         the person accepts. Where the client cannot ask, they change nothing and answer with \
+         writes to the log. The tools trust, aside, and name ask the person through the \
+         client before they change what a named view trusts, sets aside, and names, and \
+         change it only when the person accepts. Where the client cannot ask, they change \
+         nothing and answer with \
          the command for the person to run.\n\n\
          The command starts in any directory and keeps nothing from its start but its \
          arguments. At each call of a tool it looks for the store. Where it finds no store, \
@@ -470,8 +488,8 @@ pub const COMMANDS: [(&str, &str, &str); 20] = [
         "help",
         "[<command> | --roff | --machines]",
         "Prints the usage of every command, or one command's description, or with view the \
-         descriptions of view trust, view aside, view goal, view assign, view machine, and view \
-         mcp. With --roff it prints \
+         descriptions of view trust, view aside, view goal, view assign, view machine, view \
+         name, and view mcp. With --roff it prints \
          the manual page, which an install puts where man praxis finds it. With --machines it \
          prints the folder of the machines and the strategy programs that Praxis installs: \
          libexec/praxis/ beside the bin/ folder of the file that praxis is, once each symbolic \
@@ -617,8 +635,8 @@ pub fn page() -> String {
              context prints a claim's context, the bytes that a machine reads, and the command \
              sign records your judgement of a claim. The commands query, log, diff, and tui \
              read. The \
-             commands view trust, view aside, view goal, view assign, and view machine change \
-             a named view. \
+             commands view trust, view aside, view goal, view assign, view machine, and view \
+             name change a named view. \
              The command mcp serves a store to a model's session, and the command view mcp \
              serves the store's named views to one. The command verify checks \
              every claim and every action of a store by the rules of the store.",
@@ -629,12 +647,13 @@ pub fn page() -> String {
         roff(
             ".praxis/praxis.db contains a store: its claims and its log of signed actions.\n\n\
              .praxis/views/ contains one file for each named view, with a line for each \
-             key that it trusts, with its name, each action of a key's limit, each claim that \
+             key that it trusts, each action of a key's limit, each claim that \
              it sets aside, \
-             each goal, each assigned machine with its query, and each machine of its agent's \
-             own. A named \
+             each goal, each assigned machine with its query, each machine of its agent's \
+             own, and each key that its agent names. A named \
              view with no file there trusts no key, and the commands view trust, view aside, \
-             view goal, view assign, and view machine write the named view's file.\n\n\
+             view goal, view assign, view machine, and view name write the named view's \
+             file.\n\n\
              .praxis/machines/ contains the program of each machine that praxis view machine \
              added, each in a read-only file named by the program's hash, which praxis work \
              runs.\n\n\

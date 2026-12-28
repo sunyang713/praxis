@@ -3,6 +3,7 @@ set -eu
 set -o pipefail
 praxis init
 praxis key planner
+praxis view name planner "the fleet's planner"
 praxis view machine machines/map
 praxis view machine machines/manual
 praxis view machine machines/ledger
@@ -53,7 +54,8 @@ praxis claim --key planner "; On the chart of the Saltmarsh estuary, the farm is
 (declare-const farm Place)
 (declare-fun north (Place) Int)
 (assert (= (north farm) 2))"
-praxis view trust --name "the estuary chart" machines/map
+praxis view trust machines/map
+praxis view name machines/map "the estuary chart"
 praxis view assign machines/map '(union (union (union (union (union (union (union px-1 px-2) px-3) px-4) px-5) px-6) px-7) px-8)'
 praxis work px-1 px-2 px-3 px-4 px-5 px-6 px-7 px-8
 praxis claim --key planner "; A drone can reach a place from where it is at a time when the straight distance from there to the place is at most its range at that time.
@@ -89,7 +91,8 @@ praxis claim --key planner "; A delivery is covered when the dispatcher sends wi
 (declare-fun due (Vehicle) Int)
 (declare-fun covered (Place) Bool)
 (assert (forall ((v Vehicle) (p Place) (t Int)) (=> (and (assigned v p t) (reaches v p t) (<= (+ (aboard v t) (load p)) (capacity v)) (<= t (closes p)) (<= (+ (* (- (east p) (east (at v t))) (- (east p) (east (at v t)))) (* (- (north p) (north (at v t))) (- (north p) (north (at v t))))) (* (- (closes p) t) (- (closes p) t))) (<= (closes p) (due v))) (covered p))))"
-praxis view trust --name "the flight manual" machines/manual
+praxis view trust machines/manual
+praxis view name machines/manual "the flight manual"
 praxis view assign machines/manual '(union (union px-9 px-10) px-11)'
 praxis work px-9 px-10 px-11
 praxis claim --key planner "; The drone Tern carries at most 3 kg.
@@ -122,7 +125,8 @@ praxis claim --key planner "; The next maintenance of the drone Skua falls due a
 (declare-const skua Vehicle)
 (declare-fun due (Vehicle) Int)
 (assert (= (due skua) 840))"
-praxis view trust --name "the hangar log" machines/ledger
+praxis view trust machines/ledger
+praxis view name machines/ledger "the hangar log"
 praxis view assign machines/ledger '(union (union (union (union (union px-12 px-13) px-14) px-15) px-16) px-17)'
 praxis work px-12 px-13 px-14 px-15 px-16 px-17
 praxis claim --key planner "; The delivery to the lighthouse on 9 June 2027 weighs 2 kg.
@@ -163,7 +167,8 @@ praxis claim --key planner "; The dispatch plan of 9 June 2027 over the Saltmars
 (declare-fun covered (Place) Bool)
 (declare-const feasible Bool)
 (assert (=> (and (covered lighthouse) (covered ferry) (covered farm)) feasible))"
-praxis view trust --name "the courier orders" machines/orders
+praxis view trust machines/orders
+praxis view name machines/orders "the courier orders"
 praxis view assign machines/orders '(union (union (union (union (union (union px-18 px-19) px-20) px-21) px-22) px-23) px-24)'
 praxis work px-18 px-19 px-20 px-21 px-22 px-23 px-24
 praxis claim --key planner "; At 10:00 on 9 June 2027, the drone Tern is at the base.
@@ -217,7 +222,8 @@ praxis claim --key planner "; At 10:00 on 9 June 2027, the drone Skua has 0 kg a
 (declare-const skua Vehicle)
 (declare-fun aboard (Vehicle Int) Int)
 (assert (= (aboard skua 600) 0))"
-praxis view trust --name "the drones' telemetry" machines/telemetry
+praxis view trust machines/telemetry
+praxis view name machines/telemetry "the drones' telemetry"
 praxis view assign machines/telemetry '(union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union px-25 px-26) px-27) px-28) px-29) px-30) px-31) px-32) px-33) px-44) px-45) px-46) px-47) px-48) px-49) px-50) px-51) px-52)'
 praxis work px-25 px-26 px-27 px-28 px-29 px-30 px-31 px-32 px-33
 praxis claim --key planner "; At 10:00 on 9 June 2027, the dispatcher sends the drone Tern with the delivery to the lighthouse.
@@ -234,7 +240,8 @@ praxis claim --key planner "; At 10:00 on 9 June 2027, the dispatcher sends the 
 (declare-const farm Place)
 (declare-fun assigned (Vehicle Place Int) Bool)
 (assert (= (assigned skua farm 600) true))"
-praxis view trust --name "the dispatch log" machines/dispatcher
+praxis view trust machines/dispatcher
+praxis view name machines/dispatcher "the dispatch log"
 praxis view assign machines/dispatcher '(union (union px-34 px-35) px-55)'
 praxis work px-34 px-35
 praxis claim --key planner "; From where it is at 10:00 on 9 June 2027, the drone Tern can reach the lighthouse on its range.
@@ -253,7 +260,8 @@ praxis claim --key planner "; From where it is at 10:00 on 9 June 2027, the dron
 (declare-fun reaches (Vehicle Place Int) Bool)
 (assert (= (reaches skua farm 600) true))"
 praxis claim --key planner --premise px-9 --premise px-31 --premise px-1 --premise px-2 --premise px-7 --premise px-8 --premise px-32 --conclusion px-38
-praxis view trust --name "the z3 solver" "$installed/smt-decides"
+praxis view trust "$installed/smt-decides"
+praxis view name "$installed/smt-decides" "the z3 solver"
 praxis view assign "$installed/smt-decides" '(image (converse premise) *)'
 praxis work px-37 px-39
 praxis claim --key planner "; The delivery to the lighthouse on 9 June 2027 is covered.
@@ -328,7 +336,8 @@ praxis claim --key planner "; At 10:20 on 9 June 2027, the drone Skua is at the 
 (declare-fun at (Vehicle Int) Place)
 (assert (= (at skua 620) base))"
 praxis work px-44 px-45 px-46 px-47 px-48 px-49 px-50 px-51 px-52
-praxis view trust --name "the coast radar" machines/radar
+praxis view trust machines/radar
+praxis view name machines/radar "the coast radar"
 praxis view assign machines/radar px-53
 praxis work px-53
 praxis claim --key planner --premise px-50 --premise px-53 --premise px-7 --premise px-1
@@ -362,11 +371,19 @@ praxis claim --key planner "; The dispatch plan of 9 June 2027 over the Saltmars
 praxis claim --key planner --premise px-24 --premise px-40 --premise px-42 --premise px-58 --conclusion px-61
 praxis work px-57 px-59 px-60 px-62
 praxis view goal px-61
-praxis view trust --view telemetry --name "the estuary chart" machines/map
-praxis view trust --view telemetry --name "the flight manual" machines/manual
-praxis view trust --view telemetry --name "the hangar log" machines/ledger
-praxis view trust --view telemetry --name "the courier orders" machines/orders
-praxis view trust --view telemetry --name "the drones' telemetry" machines/telemetry
-praxis view trust --view telemetry --name "the dispatch log" machines/dispatcher
-praxis view trust --view telemetry --name "the z3 solver" "$installed/smt-decides"
+praxis view trust --view telemetry machines/map
+praxis view name --view telemetry machines/map "the estuary chart"
+praxis view trust --view telemetry machines/manual
+praxis view name --view telemetry machines/manual "the flight manual"
+praxis view trust --view telemetry machines/ledger
+praxis view name --view telemetry machines/ledger "the hangar log"
+praxis view trust --view telemetry machines/orders
+praxis view name --view telemetry machines/orders "the courier orders"
+praxis view trust --view telemetry machines/telemetry
+praxis view name --view telemetry machines/telemetry "the drones' telemetry"
+praxis view trust --view telemetry machines/dispatcher
+praxis view name --view telemetry machines/dispatcher "the dispatch log"
+praxis view trust --view telemetry "$installed/smt-decides"
+praxis view name --view telemetry "$installed/smt-decides" "the z3 solver"
+praxis view name --view telemetry planner "the fleet's planner"
 praxis view goal --view telemetry px-61

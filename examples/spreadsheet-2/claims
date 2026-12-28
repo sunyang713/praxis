@@ -3,6 +3,7 @@ set -eu
 set -o pipefail
 praxis init
 praxis key member
+praxis view name member "a member of the household"
 praxis view machine machines/bank
 praxis view machine machines/employer
 praxis view machine machines/landlord
@@ -134,19 +135,24 @@ praxis claim --key member "; The six months balance: the cash at the start of Ja
 (declare-fun cash (Int) Int)
 (declare-fun total (Line) Int)
 (assert (= (+ (cash 0) (total salary)) (+ (total rent) (total groceries) (cash 6))))"
-praxis view trust --name "the bank" machines/bank
+praxis view trust machines/bank
+praxis view name machines/bank "the bank"
 praxis view assign machines/bank px-1
 praxis work px-1
-praxis view trust --name "the employer's payslips" machines/employer
+praxis view trust machines/employer
+praxis view name machines/employer "the employer's payslips"
 praxis view assign machines/employer '(union (union (union (union (union px-2 px-3) px-4) px-5) px-6) px-7)'
 praxis work px-2 px-3 px-4 px-5 px-6 px-7
-praxis view trust --name "the tenancy" machines/landlord
+praxis view trust machines/landlord
+praxis view name machines/landlord "the tenancy"
 praxis view assign machines/landlord '(union (union (union (union (union px-8 px-9) px-10) px-11) px-12) px-13)'
 praxis work px-8 px-9 px-10 px-11 px-12 px-13
-praxis view trust --name "the household's sheet" machines/household
+praxis view trust machines/household
+praxis view name machines/household "the household's sheet"
 praxis view assign machines/household '(union (union (union px-14 px-15) px-16) px-17)'
 praxis work px-14 px-15 px-16 px-17
 praxis view goal px-18
-praxis view trust --name "the z3 solver" "$installed/smt-decides"
+praxis view trust "$installed/smt-decides"
+praxis view name "$installed/smt-decides" "the z3 solver"
 praxis view assign "$installed/smt-decides" '(image (converse premise) *)'
 ../spreadsheet/strategy.py --key member

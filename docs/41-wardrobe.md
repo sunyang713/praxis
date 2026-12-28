@@ -36,7 +36,7 @@ The text then has these steps:
 - `praxis view assign` and `praxis work` for `machines/calendar`, `machines/labels`, `machines/rules` and `machines/wishes`, each with its claims, have the wearer's calendar, the garments' labels, the wearer's rules and the wearer's wishes prove the other statements.
 - `./strategy.py --key wearer` dresses the week. The strategy reads the store through the named view `default`, which trusts the keys of the machines and not the wearer's key, and so reads what the machines proved and not what the wearer's key signed.
 - `praxis work px-64 … px-69`, after `praxis view assign machines/airport-update`, has the airport station's update prove the new readings of Sunday, `praxis view aside px-50 px-51 px-52 px-53 px-55 px-56` sets the readings that they replace aside, and a second `./strategy.py --key wearer` dresses Sunday again.
-- `praxis view trust --name` gives each machine's key its name in the named view `default`: the airport station, the harbour office, the airport station's update of Thursday, the wearer's calendar, the wardrobe's labels, the wearer's rules, the wearer's wishes, and the z3 solver.
+- `praxis view name` gives each key its name in the named view `default`: the wearer, the airport station, the harbour office, the airport station's update of Thursday, the wearer's calendar, the wardrobe's labels, the wearer's rules, the wearer's wishes, and the z3 solver.
 
 ## Two forecasters
 

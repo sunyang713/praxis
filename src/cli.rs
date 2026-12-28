@@ -17,10 +17,9 @@ struct Options {
     view: Option<String>,
     with: Option<String>,
     narrow: Option<String>,
-    name: Option<String>,
     premises: Vec<String>,
-    conclusion: Option<String>,
-    remove: bool,
+    conclusion: Vec<String>,
+    remove: Vec<String>,
     rest: Vec<String>,
     to: Vec<String>,
     full: Vec<String>,
@@ -64,13 +63,6 @@ fn options(args: &[String], parsed: Options) -> Result<Options, String> {
                 ..parsed
             },
         ),
-        [flag, value, rest @ ..] if flag == "--name" => options(
-            rest,
-            Options {
-                name: Some(value.clone()),
-                ..parsed
-            },
-        ),
         [flag, value, rest @ ..] if flag == "--premise" => options(
             rest,
             Options {
@@ -107,14 +99,14 @@ fn options(args: &[String], parsed: Options) -> Result<Options, String> {
         [flag, value, rest @ ..] if flag == "--conclusion" => options(
             rest,
             Options {
-                conclusion: Some(value.clone()),
+                conclusion: vec![value.clone()],
                 ..parsed
             },
         ),
         [flag, rest @ ..] if flag == "--remove" => options(
             rest,
             Options {
-                remove: true,
+                remove: vec![flag.clone()],
                 ..parsed
             },
         ),
@@ -229,9 +221,9 @@ pub fn main(
             }
             ("claim", rest) => {
                 let mut store = opened()?;
-                let entry = match (
+                let stated: Result<Vec<u8>, Box<dyn Error>> = match (
                     rest,
-                    options.premises.is_empty() && options.conclusion.is_none(),
+                    options.premises.is_empty() && options.conclusion.is_empty(),
                 ) {
                     ([statement], _) => Ok(statement.clone().into_bytes()),
                     ([], true) => io::Read::bytes(io::stdin().lock())
@@ -239,14 +231,22 @@ pub fn main(
                         .map_err(Into::into),
                     ([], false) => Ok(Vec::new()),
                     _ => Err::<Vec<u8>, Box<dyn Error>>(usage.clone().into()),
+                };
+                match stated {
+                    Ok(statement) => {
+                        let entry = Claim {
+                            statement,
+                            premises: options.premises.iter().cloned().collect(),
+                            conclusion: match options.conclusion.as_slice() {
+                                [given, ..] => Some(given.clone()),
+                                [] => None,
+                            },
+                        };
+                        let made = crate::by(&me?, |by| claim(&mut store, &entry, by))?;
+                        Ok((vec![made], Clean::Yes))
+                    }
+                    Err(e) => Err(e),
                 }
-                .map(|statement| Claim {
-                    statement,
-                    premises: options.premises.iter().cloned().collect(),
-                    conclusion: options.conclusion.clone(),
-                })?;
-                let made = crate::by(&me?, |by| claim(&mut store, &entry, by))?;
-                Ok((vec![made], Clean::Yes))
             }
             ("context", [name]) => {
                 let store = opened()?;
@@ -300,22 +300,25 @@ pub fn main(
                         ..crate::Trusted::default()
                     }
                 };
-                let after = if options.remove {
-                    crate::parted(&before, &named)
-                } else {
-                    crate::joined(&before, &named)
+                let after = match options.remove.as_slice() {
+                    [_, ..] => crate::parted(&before, &named),
+                    [] => crate::joined(&before, &named),
                 };
                 crate::trust(place, view, &after)?;
                 Ok((crate::lines(&after), Clean::Yes))
             }
             ("view assign" | "view machine", texts @ [_, ..]) => {
-                let named: Result<crate::Trusted, String> = match (verb, texts, options.remove) {
+                let named: Result<crate::Trusted, String> = match (
+                    verb,
+                    texts,
+                    options.remove.as_slice(),
+                ) {
                     ("view machine", [key, hash], _) => Ok(crate::Trusted {
                         machines: BTreeMap::from([(key.clone(), hash.clone())]),
                         ..crate::Trusted::default()
                     }),
                     ("view machine", _, _) => Err(usage.clone()),
-                    (_, [key, text], false) => crate::key_of(
+                    (_, [key, text], []) => crate::key_of(
                         place,
                         &start,
                         key,
@@ -333,12 +336,12 @@ pub fn main(
                         },
                         Err,
                     ),
-                    (_, _, false) => Err(
+                    (_, _, []) => Err(
                         "praxis view assign takes one key and one query, as in `praxis view \
                          assign KEY '*'`, and with --remove it takes keys and no query"
                             .to_owned(),
                     ),
-                    (_, keys, true) => crate::keys_of(
+                    (_, keys, [_, ..]) => crate::keys_of(
                         place,
                         &start,
                         keys,
@@ -358,9 +361,9 @@ pub fn main(
                 };
                 match (named, crate::trusted(place, view)) {
                     (Ok(named), Ok(before)) => {
-                        let after = match options.remove {
-                            true => crate::parted(&before, &named),
-                            false => crate::joined(&before, &named),
+                        let after = match options.remove.as_slice() {
+                            [_, ..] => crate::parted(&before, &named),
+                            [] => crate::joined(&before, &named),
                         };
                         match crate::trust(place, view, &after) {
                             Ok(()) => Ok((crate::lines(&after), Clean::Yes)),
@@ -645,31 +648,13 @@ pub fn main(
                 })
             }
             ("view trust", texts @ [_, ..]) => {
-                let members = match crate::keys_of(place, &start, texts, disk, pair, Ok, Err) {
+                let named = match crate::keys_of(place, &start, texts, disk, pair, Ok, Err) {
                     Ok(keys) => crate::Trusted {
                         keys: keys.into_iter().collect(),
                         ..crate::Trusted::default()
                     },
                     Err(why) => return Err(Box::<dyn Error>::from(why)),
                 };
-                let named = match (options.name.as_deref().map(str::trim), options.remove, texts) {
-                    (None, ..) => Ok(members),
-                    (Some(noun), false, [_]) if !noun.is_empty() && !noun.contains('\n') => {
-                        Ok(crate::Trusted {
-                            names: members
-                                .keys
-                                .iter()
-                                .map(|id| (id.clone(), noun.to_owned()))
-                                .collect(),
-                            ..members
-                        })
-                    }
-                    (Some(_), ..) => Err(
-                        "--name gives one key that praxis view trust adds a name, a noun \
-                         phrase on one line: praxis view trust --name NOUN <key>"
-                            .to_owned(),
-                    ),
-                }?;
                 let before = crate::trusted(place, view)?;
                 let found: Vec<(Vec<String>, Vec<String>)> = match options.to.as_slice() {
                     names @ [_, ..] => match opened() {
@@ -687,17 +672,20 @@ pub fn main(
                 let limit: BTreeSet<String> =
                     found.iter().flat_map(|(ids, _)| ids.clone()).collect();
                 let unfound: Vec<String> = found.into_iter().flat_map(|(_, whys)| whys).collect();
-                let planned = match (unfound.into_iter().next(), options.remove, limit.is_empty())
-                {
+                let planned = match (
+                    unfound.into_iter().next(),
+                    options.remove.as_slice(),
+                    limit.is_empty(),
+                ) {
                     (Some(why), _, _) => Err(why),
-                    (None, true, false) => Err(
+                    (None, [_, ..], false) => Err(
                         "--to gives the limit of a key that praxis view trust adds, and \
                          --remove removes a key's trust with its limit: run praxis view trust \
                          --remove <key> without --to"
                             .to_owned(),
                     ),
-                    (None, true, true) => Ok(crate::parted(&before, &named)),
-                    (None, false, _) => {
+                    (None, [_, ..], true) => Ok(crate::parted(&before, &named)),
+                    (None, [], _) => {
                         let joined = crate::joined(&before, &named);
                         Ok(crate::Trusted {
                             limits: named
@@ -717,6 +705,32 @@ pub fn main(
                         crate::trust(place, view, &after)?;
                         Ok((crate::lines(&after), Clean::Yes))
                     }
+                    Err(why) => Err(Box::<dyn Error>::from(why)),
+                }
+            }
+            ("view name", [word, noun]) if options.remove.is_empty() => {
+                match crate::key_of(
+                    place,
+                    &start,
+                    word,
+                    disk,
+                    pair,
+                    |key| {
+                        crate::choices::renamed(
+                            place,
+                            view,
+                            &key,
+                            noun,
+                            |_, after| Ok(after),
+                            Err,
+                        )
+                    },
+                    Err,
+                ) {
+                    Ok(after) => match crate::trust(place, view, &after) {
+                        Ok(()) => Ok((crate::lines(&after), Clean::Yes)),
+                        Err(why) => Err(Box::<dyn Error>::from(why)),
+                    },
                     Err(why) => Err(Box::<dyn Error>::from(why)),
                 }
             }

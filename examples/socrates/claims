@@ -5,9 +5,13 @@ praxis init
 praxis key plato
 praxis key skeptic
 praxis key scribe
+praxis view name plato "Plato"
+praxis view name skeptic "the skeptic"
+praxis view name scribe "the scribe"
 praxis help --machines > installed.folder
 read -r installed < installed.folder
 praxis view machine "$installed/smt-decides"
+praxis view name "$installed/smt-decides" "the z3 solver"
 praxis view assign "$installed/smt-decides" '(image (converse premise) *)'
 praxis claim --key plato "; Socrates is a man.
 (declare-sort Person 0)

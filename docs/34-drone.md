@@ -22,7 +22,7 @@ Every statement is SMT-LIB with its English as its first line, so [the logic kit
 | px-77 to px-83 | The steps to those four figures and to the three goals | the z3 solver |
 | px-84 and px-85 | Two NOTs: the battery is not both packs, and the 6S pack's 25.2 V is not at most the motors' rating of 16.8 V | the z3 solver |
 
-The drone's builder writes every claim with the key `builder`. px-71 is the step from 11.1 minutes to the flight goal, and the brief asks for 12 minutes. The bench test, `machines/bench`, is assigned px-12, the motor's 450 g of thrust with the propeller, which the datasheets are assigned as well. A line `praxis view trust --name` gives each key its name.
+The drone's builder writes every claim with the key `builder`. px-71 is the step from 11.1 minutes to the flight goal, and the brief asks for 12 minutes. The bench test, `machines/bench`, is assigned px-12, the motor's 450 g of thrust with the propeller, which the datasheets are assigned as well. A line `praxis view name` gives each key its name, the builder's key among them.
 
 Each of the folder's five machines proves a statement when its whole text, its line of English included, is a statement that the machine's source gives, and exits 1 on any other claim. The datasheets give the 34 figures of the parts, the brief the client's three statements, the handbook its nine rules, and the designer the eight choices of the two designers. The bench test gives one statement, the 410 g of thrust that it measured from the motor with the propeller, which the store does not hold, so the bench test exits 1 on px-12. `smt-decides` is assigned the claims with premises, the form that it checks.
 

@@ -3,6 +3,7 @@ set -eu
 set -o pipefail
 praxis init
 praxis key student
+praxis view name student "the student"
 praxis key psychological
 praxis key animalist
 praxis key reductionist
@@ -114,7 +115,8 @@ praxis claim --key student --premise px-1 --premise px-10 --conclusion px-13
 praxis claim --key student --premise px-2 --premise px-6
 praxis claim --key student --premise px-1 --premise px-9
 praxis claim --key student --premise px-15 --premise px-16
-praxis view trust --name "the z3 solver" "$installed/smt-decides"
+praxis view trust "$installed/smt-decides"
+praxis view name "$installed/smt-decides" "the z3 solver"
 praxis view assign "$installed/smt-decides" '(image (converse premise) *)'
 praxis work px-18 px-19 px-20 px-21 px-22 px-23 px-24 px-25 px-26
 praxis sign --key psychological px-1 0
@@ -146,6 +148,9 @@ praxis sign --key reductionist px-17 0
 praxis sign --key reductionist px-8 1
 praxis sign --key reductionist px-16 1
 praxis view goal px-16 px-6
-praxis view trust --name "the psychological school" psychological
-praxis view trust --name "the animalist school" animalist
-praxis view trust --name "the school that identity is not what matters" reductionist
+praxis view trust psychological
+praxis view name psychological "the psychological school"
+praxis view trust animalist
+praxis view name animalist "the animalist school"
+praxis view trust reductionist
+praxis view name reductionist "the school that identity is not what matters"

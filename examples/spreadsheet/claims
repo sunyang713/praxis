@@ -3,6 +3,7 @@ set -eu
 set -o pipefail
 praxis init
 praxis key manager
+praxis view name manager "the bakery's manager"
 praxis view machine machines/bank
 praxis view machine machines/forecast
 praxis view machine machines/books
@@ -354,32 +355,41 @@ praxis claim --key manager "; The year balances: the cash at the start of Januar
 (declare-fun cash (Int) Int)
 (declare-fun total (Line) Int)
 (assert (= (+ (cash 0) (total sales)) (+ (total rent) (total wages) (total ingredients) (total tax) (cash 12))))"
-praxis view trust --name "the bank" machines/bank
+praxis view trust machines/bank
+praxis view name machines/bank "the bank"
 praxis view assign machines/bank '(union px-1 px-56)'
 praxis work px-1 px-56
-praxis view trust --name "the owner's sales forecast" machines/forecast
+praxis view trust machines/forecast
+praxis view name machines/forecast "the owner's sales forecast"
 praxis view assign machines/forecast '(union (union (union (union (union (union (union (union (union (union (union (union px-2 px-3) px-4) px-5) px-6) px-7) px-8) px-9) px-10) px-11) px-12) px-13) px-14)'
 praxis work px-2 px-3 px-4 px-5 px-6 px-7 px-8 px-9 px-10 px-11 px-12 px-13 px-14
-praxis view trust --name "last year's books" machines/books
+praxis view trust machines/books
+praxis view name machines/books "last year's books"
 praxis view assign machines/books '(union px-4 px-14)'
 praxis work px-4 px-14
-praxis view trust --name "the lease" machines/lease
+praxis view trust machines/lease
+praxis view name machines/lease "the lease"
 praxis view assign machines/lease '(union (union (union (union (union (union (union (union (union (union (union px-15 px-16) px-17) px-18) px-19) px-20) px-21) px-22) px-23) px-24) px-25) px-26)'
 praxis work px-15 px-16 px-17 px-18 px-19 px-20 px-21 px-22 px-23 px-24 px-25 px-26
-praxis view trust --name "the payroll" machines/payroll
+praxis view trust machines/payroll
+praxis view name machines/payroll "the payroll"
 praxis view assign machines/payroll '(union (union (union (union (union (union (union (union (union (union (union px-27 px-28) px-29) px-30) px-31) px-32) px-33) px-34) px-35) px-36) px-37) px-38)'
 praxis work px-27 px-28 px-29 px-30 px-31 px-32 px-33 px-34 px-35 px-36 px-37 px-38
-praxis view trust --name "the accountant's tax schedule" machines/accountant
+praxis view trust machines/accountant
+praxis view name machines/accountant "the accountant's tax schedule"
 praxis view assign machines/accountant '(union (union (union (union (union (union (union (union (union (union (union px-40 px-41) px-42) px-43) px-44) px-45) px-46) px-47) px-48) px-49) px-50) px-51)'
 praxis work px-40 px-41 px-42 px-43 px-44 px-45 px-46 px-47 px-48 px-49 px-50 px-51
-praxis view trust --name "the workbook's formulas" machines/workbook
+praxis view trust machines/workbook
+praxis view name machines/workbook "the workbook's formulas"
 praxis view assign machines/workbook '(union (union (union px-52 px-53) px-54) px-55)'
 praxis work px-52 px-53 px-54 px-55
 praxis view goal px-58
-praxis view trust --name "the z3 solver" "$installed/smt-decides"
+praxis view trust "$installed/smt-decides"
+praxis view name "$installed/smt-decides" "the z3 solver"
 praxis view assign "$installed/smt-decides" '(image (converse premise) *)'
 ./strategy.py --key manager
-praxis view trust --name "the holiday rota" machines/rota
+praxis view trust machines/rota
+praxis view name machines/rota "the holiday rota"
 praxis view assign machines/rota px-39
 praxis work px-39
 praxis view aside px-38

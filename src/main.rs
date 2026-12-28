@@ -223,15 +223,18 @@ fn main() -> ExitCode {
                         2,
                         "You are an agent here, working for a person. This server, `praxis view \
                          mcp`, changes a named view, the file of a person's choices: the keys \
-                         trusted, the claims set aside, the goals, the assigned machines, and \
-                         the machines. It takes no key and signs nothing, and no tool of it \
+                         trusted, the claims set aside, the goals, the assigned machines, the \
+                         machines, and the names of keys. It takes no key and signs nothing, \
+                         and no tool of it \
                          writes to the store's log.\n\nThe server has one tool for each command \
-                         under `praxis view`: `trust`, `aside`, `goal`, `assign`, and `machine`. \
+                         under `praxis view`: `trust`, `aside`, `goal`, `assign`, `machine`, \
+                         and `name`. \
                          A tool's description is the manual's text for its command. A tool \
                          takes the command's arguments and options under their names, and \
-                         answers with what the command prints. `trust` and `aside` ask the \
-                         person before they change the keys that a named view trusts and the \
-                         claims that it sets aside. The commands of the top level of `praxis`, \
+                         answers with what the command prints. `trust`, `aside`, and `name` \
+                         ask the person before they change the keys that a named view trusts, \
+                         the claims that it sets aside, and the name that it gives a key. The \
+                         commands of the top level of `praxis`, \
                          such as `claim`, `query`, and `work`, are the tools of a second \
                          server, `praxis mcp`.",
                     ),
@@ -252,8 +255,8 @@ fn main() -> ExitCode {
                          answers with what the command prints. A tool takes no key: each write \
                          of the session is signed with the private key that `praxis mcp --key` \
                          named. The commands under `praxis view` are the tools of a second \
-                         server, `praxis view mcp`: `trust`, `aside`, `goal`, `assign`, and \
-                         `machine`.",
+                         server, `praxis view mcp`: `trust`, `aside`, `goal`, `assign`, \
+                         `machine`, and `name`.",
                     ),
                 };
             let refused = |said: String| {
@@ -339,7 +342,7 @@ fn main() -> ExitCode {
         }
         [
             "view",
-            word @ ("trust" | "aside" | "goal" | "assign" | "machine"),
+            word @ ("trust" | "aside" | "goal" | "assign" | "machine" | "name"),
             given @ ..,
         ] => cli::main(
             &format!("view {word}"),

@@ -3,6 +3,7 @@ set -eu
 set -o pipefail
 praxis init
 praxis key builder
+praxis view name builder "the drone's builder"
 praxis view machine machines/datasheets
 praxis view machine machines/brief
 praxis view machine machines/handbook
@@ -182,7 +183,8 @@ praxis claim --key builder "; The multispectral sensor costs 1100 dollars.
 (declare-const |the multispectral sensor| Part)
 (declare-fun price (Part) Real)
 (assert (= (price |the multispectral sensor|) 1100))"
-praxis view trust --name "the suppliers' datasheets" machines/datasheets
+praxis view trust machines/datasheets
+praxis view name machines/datasheets "the suppliers' datasheets"
 praxis view assign machines/datasheets '(union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union px-1 px-2) px-3) px-4) px-5) px-6) px-7) px-8) px-9) px-10) px-11) px-12) px-13) px-14) px-15) px-16) px-17) px-18) px-19) px-20) px-21) px-22) px-23) px-24) px-25) px-26) px-27) px-28) px-29) px-30) px-31) px-32) px-33)'
 praxis work px-1 px-2 px-3 px-4 px-5 px-6 px-7 px-8 px-9 px-10 px-11 px-12 px-13 px-14 px-15 px-16 px-17 px-18 px-19 px-20 px-21 px-22 px-23 px-24 px-25 px-26 px-27 px-28 px-29 px-30 px-31 px-32 px-33
 praxis claim --key builder "; The client asks for a full thrust of at least 2 times the drone's all-up mass.
@@ -207,7 +209,8 @@ praxis claim --key builder "; The drone's parts cost at most the client's budget
 (declare-const total-price Real)
 (declare-const budget Real)
 (assert (<= total-price budget))"
-praxis view trust --name "the client's brief" machines/brief
+praxis view trust machines/brief
+praxis view name machines/brief "the client's brief"
 praxis view assign machines/brief '(union (union px-34 px-35) px-36)'
 praxis work px-34 px-35 px-36
 praxis claim --key builder "; The drone's all-up mass in grams is the mass of its frame, battery, flight controller, camera and payload, and of a motor and a propeller on each arm.
@@ -289,7 +292,8 @@ praxis claim --key builder "; The propellers are at most as wide as the largest 
 (declare-const propellers Part)
 (declare-const frame Part)
 (assert (<= (diameter propellers) (largest-propeller frame)))"
-praxis view trust --name "the engineer's handbook" machines/handbook
+praxis view trust machines/handbook
+praxis view name machines/handbook "the engineer's handbook"
 praxis view assign machines/handbook '(union (union (union (union (union (union (union (union px-40 px-41) px-42) px-43) px-44) px-45) px-46) px-47) px-48)'
 praxis work px-40 px-41 px-42 px-43 px-44 px-45 px-46 px-47 px-48
 praxis claim --key builder "; The drone's frame is the 680 mm hexacopter frame.
@@ -327,7 +331,8 @@ praxis claim --key builder "; The drone's payload is the multispectral sensor.
 (declare-const |the multispectral sensor| Part)
 (declare-const payload Part)
 (assert (= payload |the multispectral sensor|))"
-praxis view trust --name "the designer's choice" machines/designer
+praxis view trust machines/designer
+praxis view name machines/designer "the designer's choice"
 praxis view assign machines/designer '(union (union (union (union (union (union (union px-49 px-50) px-51) px-52) px-53) px-54) px-55) px-71)'
 praxis work px-49 px-50 px-51 px-52 px-53 px-54 px-55
 praxis claim --key builder "; The drone's full thrust is 9600 g.
@@ -357,7 +362,8 @@ praxis claim --key builder --premise px-45 --premise px-52 --premise px-25 --pre
 praxis claim --key builder --premise px-56 --premise px-58 --premise px-34 --conclusion px-37
 praxis claim --key builder --premise px-59 --premise px-36 --conclusion px-39
 praxis claim --key builder --premise px-61 --premise px-35 --conclusion px-38
-praxis view trust --name "the z3 solver" "$installed/smt-decides"
+praxis view trust "$installed/smt-decides"
+praxis view name "$installed/smt-decides" "the z3 solver"
 praxis view assign "$installed/smt-decides" '(image (converse premise) *)'
 praxis work px-62 px-63 px-64 px-65 px-66 px-67 px-68 px-69 px-70
 praxis claim --key builder "; The drone's propellers are the 15-inch carbon propeller.
@@ -396,13 +402,20 @@ praxis claim --key builder --premise px-77 --premise px-35 --conclusion px-38
 praxis claim --key builder --premise px-51 --premise px-71 --premise px-11 --premise px-17
 praxis claim --key builder --premise px-48 --premise px-71 --premise px-49 --premise px-17 --premise px-5
 praxis work px-78 px-79 px-80 px-81 px-82 px-83 px-84 px-85 px-86 px-87 px-88
-praxis view trust --name "the bench test" machines/bench
+praxis view trust machines/bench
+praxis view name machines/bench "the bench test"
 praxis view assign machines/bench px-25
 praxis work px-25
 praxis view goal px-37 px-38 px-39
-praxis view trust --view datasheets --name "the suppliers' datasheets" machines/datasheets
-praxis view trust --view datasheets --name "the client's brief" machines/brief
-praxis view trust --view datasheets --name "the engineer's handbook" machines/handbook
-praxis view trust --view datasheets --name "the designer's choice" machines/designer
-praxis view trust --view datasheets --name "the z3 solver" "$installed/smt-decides"
+praxis view trust --view datasheets machines/datasheets
+praxis view name --view datasheets machines/datasheets "the suppliers' datasheets"
+praxis view trust --view datasheets machines/brief
+praxis view name --view datasheets machines/brief "the client's brief"
+praxis view trust --view datasheets machines/handbook
+praxis view name --view datasheets machines/handbook "the engineer's handbook"
+praxis view trust --view datasheets machines/designer
+praxis view name --view datasheets machines/designer "the designer's choice"
+praxis view trust --view datasheets "$installed/smt-decides"
+praxis view name --view datasheets "$installed/smt-decides" "the z3 solver"
+praxis view name --view datasheets builder "the drone's builder"
 praxis view goal --view datasheets px-37 px-38 px-39

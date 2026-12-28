@@ -3,6 +3,7 @@ set -eu
 set -o pipefail
 praxis init
 praxis key planner
+praxis view name planner "the fleet's planner"
 praxis view machine machines/map
 praxis view machine machines/manual
 praxis view machine machines/ledger
@@ -73,7 +74,8 @@ praxis claim --key planner "; On the map of the Fenmore district, the quarry is 
 (declare-const quarry Place)
 (declare-fun north (Place) Int)
 (assert (= (north quarry) 9))"
-praxis view trust --name "the district map" machines/map
+praxis view trust machines/map
+praxis view name machines/map "the district map"
 praxis view assign machines/map '(union (union (union (union (union (union (union (union (union (union (union px-1 px-2) px-3) px-4) px-5) px-6) px-7) px-8) px-9) px-10) px-11) px-12)'
 praxis work px-1 px-2 px-3 px-4 px-5 px-6 px-7 px-8 px-9 px-10 px-11 px-12
 praxis claim --key planner "; A van can reach a place from where it is at a time when the straight distance from there to the place is at most its range at that time.
@@ -135,7 +137,8 @@ praxis claim --key planner "; A delivery is covered when the dispatcher sends wi
 (declare-fun due (Vehicle) Int)
 (declare-fun covered (Place) Bool)
 (assert (forall ((v Vehicle) (p Place) (t Int)) (=> (and (assigned v p t) (reaches v p t) (<= (+ (aboard v t) (load p)) (capacity v)) (<= t (closes p)) (<= (* 4 (+ (* (- (east p) (east (at v t))) (- (east p) (east (at v t)))) (* (- (north p) (north (at v t))) (- (north p) (north (at v t)))))) (* (- (closes p) t) (- (closes p) t))) (<= (closes p) (due v))) (covered p))))"
-praxis view trust --name "the operations manual" machines/manual
+praxis view trust machines/manual
+praxis view name machines/manual "the operations manual"
 praxis view assign machines/manual '(union (union (union (union (union (union px-13 px-14) px-15) px-16) px-17) px-18) px-19)'
 praxis work px-13 px-14 px-15 px-16 px-17 px-18 px-19
 praxis claim --key planner "; The vans Kestrel, Heron, Wren, and Plover are four different vans.
@@ -185,7 +188,8 @@ praxis claim --key planner "; The next maintenance of the van Plover falls due a
 (declare-const plover Vehicle)
 (declare-fun due (Vehicle) Int)
 (assert (= (due plover) 960))"
-praxis view trust --name "the depot's ledger" machines/ledger
+praxis view trust machines/ledger
+praxis view name machines/ledger "the depot's ledger"
 praxis view assign machines/ledger '(union (union (union (union (union (union (union (union px-20 px-21) px-22) px-23) px-24) px-25) px-26) px-27) px-28)'
 praxis work px-20 px-21 px-22 px-23 px-24 px-25 px-26 px-27 px-28
 praxis claim --key planner "; The delivery to the clinic on 6 April 2027 weighs 300 kg.
@@ -248,7 +252,8 @@ praxis claim --key planner "; The dispatch plan of 6 April 2027 in the Fenmore d
 (declare-fun covered (Place) Bool)
 (declare-const feasible Bool)
 (assert (=> (and (covered clinic) (covered bakery) (covered school) (covered mill) (covered quarry)) feasible))"
-praxis view trust --name "the order book" machines/orders
+praxis view trust machines/orders
+praxis view name machines/orders "the order book"
 praxis view assign machines/orders '(union (union (union (union (union (union (union (union (union (union px-29 px-30) px-31) px-32) px-33) px-34) px-35) px-36) px-37) px-38) px-39)'
 praxis work px-29 px-30 px-31 px-32 px-33 px-34 px-35 px-36 px-37 px-38 px-39
 praxis claim --key planner "; At 06:00 on 6 April 2027, the van Kestrel is at the depot.
@@ -319,7 +324,8 @@ praxis claim --key planner "; At 06:00 on 6 April 2027, the van Plover has 0 kg 
 (declare-const plover Vehicle)
 (declare-fun aboard (Vehicle Int) Int)
 (assert (= (aboard plover 360) 0))"
-praxis view trust --name "the vans' telemetry" machines/telemetry
+praxis view trust machines/telemetry
+praxis view name machines/telemetry "the vans' telemetry"
 praxis view assign machines/telemetry '(union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union px-40 px-41) px-42) px-43) px-44) px-45) px-46) px-47) px-48) px-49) px-50) px-51) px-72) px-73) px-74) px-75) px-76) px-77) px-78) px-79) px-80) px-81) px-82) px-83) px-84) px-98) px-99) px-100) px-101) px-102) px-103) px-104) px-105) px-106) px-107) px-108) px-109)'
 praxis work px-40 px-41 px-42 px-43 px-44 px-45 px-46 px-47 px-48 px-49 px-50 px-51
 praxis claim --key planner "; At 06:00 on 6 April 2027, the dispatcher sends the van Kestrel with the delivery to the clinic.
@@ -350,7 +356,8 @@ praxis claim --key planner "; At 06:00 on 6 April 2027, the dispatcher sends the
 (declare-const school Place)
 (declare-fun assigned (Vehicle Place Int) Bool)
 (assert (= (assigned plover school 360) true))"
-praxis view trust --name "the dispatch log" machines/dispatcher
+praxis view trust machines/dispatcher
+praxis view name machines/dispatcher "the dispatch log"
 praxis view assign machines/dispatcher '(union (union (union (union (union px-52 px-53) px-54) px-55) px-85) px-86)'
 praxis work px-52 px-53 px-54 px-55
 praxis claim --key planner "; From where it is at 06:00 on 6 April 2027, the van Kestrel can reach the clinic on its range.
@@ -385,7 +392,8 @@ praxis claim --key planner "; From where it is at 06:00 on 6 April 2027, the van
 (declare-fun reaches (Vehicle Place Int) Bool)
 (assert (= (reaches plover school 360) true))"
 praxis claim --key planner --premise px-13 --premise px-49 --premise px-1 --premise px-2 --premise px-7 --premise px-8 --premise px-50 --conclusion px-62
-praxis view trust --name "the z3 solver" "$installed/smt-decides"
+praxis view trust "$installed/smt-decides"
+praxis view name "$installed/smt-decides" "the z3 solver"
 praxis view assign "$installed/smt-decides" '(image (converse premise) *)'
 praxis work px-57 px-59 px-61 px-63
 praxis claim --key planner "; The delivery to the clinic on 6 April 2027 is covered.
@@ -489,7 +497,8 @@ praxis claim --key planner "; At 07:30 on 6 April 2027, the van Plover has 0 kg 
 (declare-fun aboard (Vehicle Int) Int)
 (assert (= (aboard plover 450) 0))"
 praxis work px-72 px-73 px-74 px-75 px-76 px-77 px-78 px-79 px-80 px-81 px-82 px-83 px-84
-praxis view trust --name "the drivers' radio log" machines/radio
+praxis view trust machines/radio
+praxis view name machines/radio "the drivers' radio log"
 praxis view assign machines/radio '(union px-81 px-78)'
 praxis work px-81 px-78
 praxis claim --key planner "; At 07:30 on 6 April 2027, the dispatcher sends the van Kestrel with the delivery to the quarry.
@@ -616,11 +625,19 @@ praxis claim --key planner "; At 09:00 on 6 April 2027, the van Plover is chargi
 (assert (= (state plover 540) charging))"
 praxis work px-98 px-99 px-100 px-101 px-102 px-103 px-104 px-105 px-106 px-107 px-108 px-109
 praxis view goal px-96
-praxis view trust --view telemetry --name "the district map" machines/map
-praxis view trust --view telemetry --name "the operations manual" machines/manual
-praxis view trust --view telemetry --name "the depot's ledger" machines/ledger
-praxis view trust --view telemetry --name "the order book" machines/orders
-praxis view trust --view telemetry --name "the vans' telemetry" machines/telemetry
-praxis view trust --view telemetry --name "the dispatch log" machines/dispatcher
-praxis view trust --view telemetry --name "the z3 solver" "$installed/smt-decides"
+praxis view trust --view telemetry machines/map
+praxis view name --view telemetry machines/map "the district map"
+praxis view trust --view telemetry machines/manual
+praxis view name --view telemetry machines/manual "the operations manual"
+praxis view trust --view telemetry machines/ledger
+praxis view name --view telemetry machines/ledger "the depot's ledger"
+praxis view trust --view telemetry machines/orders
+praxis view name --view telemetry machines/orders "the order book"
+praxis view trust --view telemetry machines/telemetry
+praxis view name --view telemetry machines/telemetry "the vans' telemetry"
+praxis view trust --view telemetry machines/dispatcher
+praxis view name --view telemetry machines/dispatcher "the dispatch log"
+praxis view trust --view telemetry "$installed/smt-decides"
+praxis view name --view telemetry "$installed/smt-decides" "the z3 solver"
+praxis view name --view telemetry planner "the fleet's planner"
 praxis view goal --view telemetry px-96
