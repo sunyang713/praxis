@@ -122,18 +122,23 @@ def whole(token):
     return [int(token)] if str(token).isdigit() else []
 
 
+def shaped(term, head, size):
+    return isinstance(term, tuple) and len(term) == size and term[0] == head
+
+
 def kind(body):
-    match body:
-        case ("=", ("cause", number), "true"):
-            return ("hypothesis", number)
-        case ("=", ("cause", number), "false"):
-            return ("denial", number)
-        case ("=", ("entails", number, place), holds):
-            return ("fact", number, place, holds)
-        case ("=", ("observed", quantity), value):
-            return ("item", quantity, value)
-        case _ if "cause" in within(body):
-            return ("rule",)
+    if shaped(body, "=", 3):
+        _, left, right = body
+        if shaped(left, "cause", 2) and right == "true":
+            return ("hypothesis", left[1])
+        if shaped(left, "cause", 2) and right == "false":
+            return ("denial", left[1])
+        if shaped(left, "entails", 3):
+            return ("fact", left[1], left[2], right)
+        if shaped(left, "observed", 2):
+            return ("item", left[1], right)
+    if "cause" in within(body):
+        return ("rule",)
     return ("other",)
 
 
@@ -175,15 +180,19 @@ def read(lines, texts):
 
 
 def fails(item, fact):
-    match fact.holds:
-        case (compared, ("observed", quantity), bound) if (
-            compared in COMPARED and quantity == item.quantity
-        ):
-            return any(
-                not COMPARED[compared](value, limit)
-                for value in whole(item.value)
-                for limit in whole(bound)
-            )
+    holds = fact.holds
+    if (
+        isinstance(holds, tuple)
+        and len(holds) == 3
+        and shaped(holds[1], "observed", 2)
+        and holds[0] in COMPARED
+        and holds[1][1] == item.quantity
+    ):
+        return any(
+            not COMPARED[holds[0]](value, limit)
+            for value in whole(item.value)
+            for limit in whole(holds[2])
+        )
     return False
 
 

@@ -5,7 +5,7 @@ import re
 import subprocess
 import sys
 from functools import reduce
-from itertools import accumulate, combinations, islice, pairwise, repeat
+from itertools import accumulate, combinations, islice, repeat
 from typing import NamedTuple
 
 LINE = re.compile(r"(px-(\d+)) \[[^\]]*\] (.*)")
@@ -170,19 +170,26 @@ def shown(term):
     return term if isinstance(term, str) else f"({' '.join(map(shown, term))})"
 
 
+def shaped(term, head, size):
+    return isinstance(term, tuple) and len(term) == size and term[0] == head
+
+
 def declaration(form):
-    match form:
-        case ("declare-sort", str() as name, str()):
-            return [Declared("sort", name, (), shown(form))]
-        case ("declare-const", str() as name, sort):
-            return [Declared("function", name, (sort,), shown(form))]
-        case ("declare-fun", str() as name, (), sort):
+    if shaped(form, "declare-sort", 3) and all(
+        isinstance(part, str) for part in form[1:]
+    ):
+        return [Declared("sort", form[1], (), shown(form))]
+    if shaped(form, "declare-const", 3) and isinstance(form[1], str):
+        return [Declared("function", form[1], (form[2],), shown(form))]
+    if shaped(form, "declare-fun", 4) and isinstance(form[1], str):
+        _, name, domain, sort = form
+        if domain == ():
             return [
                 Declared(
                     "function", name, (sort,), f"(declare-const {name} {shown(sort)})"
                 )
             ]
-        case ("declare-fun", str() as name, tuple() as domain, sort):
+        if isinstance(domain, tuple):
             return [Declared("function", name, (*domain, sort), shown(form))]
     return []
 
@@ -207,20 +214,22 @@ def counts(declared):
 
 
 def termed(term, arity):
-    match term:
-        case (str() as function, *arguments) if arity.get(function) == len(
-            arguments
-        ) and all(isinstance(argument, str) for argument in arguments):
-            return [Cell(function, tuple(arguments))]
+    if (
+        isinstance(term, tuple)
+        and term[:1]
+        and isinstance(term[0], str)
+        and arity.get(term[0]) == len(term) - 1
+        and all(isinstance(argument, str) for argument in term[1:])
+    ):
+        return [Cell(term[0], tuple(term[1:]))]
     return []
 
 
 def amount(term):
-    match term:
-        case str() if WHOLE.fullmatch(term):
-            return [int(term)]
-        case ("-", str() as digits) if WHOLE.fullmatch(digits):
-            return [-int(digits)]
+    if isinstance(term, str):
+        return [int(term)] if WHOLE.fullmatch(term) else []
+    if shaped(term, "-", 2) and isinstance(term[1], str) and WHOLE.fullmatch(term[1]):
+        return [-int(term[1])]
     return []
 
 
@@ -232,25 +241,27 @@ def mentioned(term, arity):
 
 
 def defined(part, arity):
-    match part:
-        case ("=", left, right) if not amount(right):
-            return [
-                Defined(cell, mentioned(right, arity), right)
-                for cell in termed(left, arity)
-            ]
+    if shaped(part, "=", 3) and not amount(part[2]):
+        return [
+            Defined(cell, mentioned(part[2], arity), part[2])
+            for cell in termed(part[1], arity)
+        ]
     return []
 
 
 def role(asserted, arity):
-    match asserted:
-        case (("=", left, right),) if termed(left, arity) and amount(right):
-            return ("cell", *termed(left, arity), *amount(right))
-        case (("and", *parts),) if parts and all(
-            defined(part, arity) for part in parts
+    for body in asserted if len(asserted) == 1 else ():
+        if shaped(body, "=", 3) and termed(body[1], arity) and amount(body[2]):
+            return ("cell", *termed(body[1], arity), *amount(body[2]))
+        if (
+            isinstance(body, tuple)
+            and body[:1] == ("and",)
+            and body[1:]
+            and all(defined(part, arity) for part in body[1:])
         ):
             return (
                 "rule",
-                tuple(found for part in parts for found in defined(part, arity)),
+                tuple(found for part in body[1:] for found in defined(part, arity)),
             )
     reads = frozenset(cell for body in asserted for cell in mentioned(body, arity))
     return ("check", reads) if reads else ("other",)
@@ -394,31 +405,33 @@ def valued(term, arity, values):
     parts = [valued(part, arity, values) for part in term[1:]]
     known = [value for part in parts for value in part]
     whole = len(known) == len(parts)
-    match term[:1], known:
-        case ("and",), _ if whole or False in known:
-            return [False not in known]
-        case ("or",), _ if whole or True in known:
-            return [True in known]
-        case ("=>",), _ if parts and (parts[-1] == [True] or [False] in parts[:-1]):
-            return [True]
-        case ("=>",), [_, *_] if whole:
-            return [False]
-        case ("ite",), _ if len(parts) == 3 and parts[0]:
-            return parts[1] if parts[0][0] else parts[2]
-        case ("not",), [value] if whole:
-            return [not value]
-        case ("-",), [value] if whole:
-            return [-value]
-        case ("abs",), [value] if whole:
-            return [abs(value)]
-        case ("div" | "mod",), [_, *rest] if whole and 0 in rest:
-            return []
-        case ("+" | "-" | "*" | "div" | "mod" as name,), [_, *_] if whole:
-            return [reduce(ARITHMETIC[name], known)]
-        case ("=" | "<" | "<=" | ">" | ">=" as name,), [_, _, *_] if whole:
-            return [all(COMPARED[name](left, right) for left, right in pairwise(known))]
-        case ("distinct",), [_, _, *_] if whole:
-            return [all(left != right for left, right in combinations(known, 2))]
+    if not term:
+        return []
+    name = term[0]
+    if name == "and" and (whole or False in known):
+        return [False not in known]
+    if name == "or" and (whole or True in known):
+        return [True in known]
+    if name == "=>" and parts and (parts[-1] == [True] or [False] in parts[:-1]):
+        return [True]
+    if name == "=>" and known and whole:
+        return [False]
+    if name == "ite" and len(parts) == 3 and parts[0]:
+        return parts[1] if parts[0][0] else parts[2]
+    if name == "not" and len(known) == 1 and whole:
+        return [not known[0]]
+    if name == "-" and len(known) == 1 and whole:
+        return [-known[0]]
+    if name == "abs" and len(known) == 1 and whole:
+        return [abs(known[0])]
+    if name in ("div", "mod") and known and whole and 0 in known[1:]:
+        return []
+    if name in ARITHMETIC and known and whole:
+        return [reduce(ARITHMETIC[name], known)]
+    if name in COMPARED and known[1:] and whole:
+        return [all(map(COMPARED[name], known, known[1:]))]
+    if name == "distinct" and known[1:] and whole:
+        return [all(left != right for left, right in combinations(known, 2))]
     return []
 
 
@@ -445,21 +458,29 @@ def monthly(argument):
 
 
 def english(cell, value):
-    match cell:
-        case Cell("earned", (line, at)):
+    function, arguments = cell
+    if len(arguments) == 2:
+        line, at = arguments
+        if function == "earned":
             return f"In {monthly(at)}, the budget earns {value:,} from {line}."
-        case Cell("spent", (line, at)):
+        if function == "spent":
             return f"In {monthly(at)}, the budget spends {value:,} on {line}."
-        case Cell("cash", ("0",)):
+    if len(arguments) == 1:
+        (only,) = arguments
+        if function == "cash" and only == "0":
             return f"At the start of January, the budget holds {value:,} in cash."
-        case Cell("cash", (at,)) if value < 0:
-            return f"At the end of {monthly(at)}, the budget is {-value:,} short of cash."
-        case Cell("cash", (at,)):
-            return f"At the end of {monthly(at)}, the budget holds {value:,} in cash."
-        case Cell("rate", (at,)):
-            return f"In {monthly(at)}, the rate is {value:,} percent."
-        case Cell("total", (line,)):
-            return f"The total of {line} over all the months of the budget is {value:,}."
+        if function == "cash" and value < 0:
+            return (
+                f"At the end of {monthly(only)}, the budget is {-value:,} short of cash."
+            )
+        if function == "cash":
+            return f"At the end of {monthly(only)}, the budget holds {value:,} in cash."
+        if function == "rate":
+            return f"In {monthly(only)}, the rate is {value:,} percent."
+        if function == "total":
+            return (
+                f"The total of {only} over all the months of the budget is {value:,}."
+            )
     return f"{term(cell)} is {value:,}."
 
 
