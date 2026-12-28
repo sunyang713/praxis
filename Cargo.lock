@@ -2297,6 +2297,7 @@ dependencies = [
  "fips205",
  "libc",
  "praxis-core",
+ "praxis-kit",
  "praxis-scene",
  "ratatui",
  "serde",

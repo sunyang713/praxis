@@ -27,6 +27,7 @@ test = false
 fips205 = "0.4"
 libc = "0.2"
 praxis-core = { path = "core" }
+praxis-kit = { path = "kit" }
 praxis-scene = { path = "scene" }
 ratatui = { version = "0.30", features = ["unstable-rendered-line-info"] }
 serde = { version = "1", features = ["derive"] }

@@ -143,7 +143,7 @@ A query is a claim's number or id, such as `px-3`, an s-expression, such as `'(m
 | `needed` | The claims that the goals need |
 | `work-left` | The needed claims that are not set aside and on which the key of an assigned machine whose query selects the claim has no `sign` |
 
-The relations are `premise`, `conclusion`, `accept`, and `reject`. [Queries](../SPEC.md#queries) in SPEC states the grammar.
+The relations are `premise`, `conclusion`, `accept`, and `reject`, and the named relations of the kits, such as `declares`, `uses`, `reading`, and `cell-1` of [the logic kit](36-logic-kit.md), which the command line computes from the view's statements as the web interface computes them. A member of a named relation that is no claim, such as a symbol, prints on a line as a key prints. [Queries](../SPEC.md#queries) in SPEC states the grammar.
 
 `praxis diff` exits 1 when it prints a claim that is worse, and prints `nothing made worse` and exits 0 when no claim is.
 

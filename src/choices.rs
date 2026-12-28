@@ -414,10 +414,13 @@ pub fn read(
         Err(e) => Err(e.into()),
         Ok(seen) => {
             let named = VOCABULARY.iter().try_fold(
-                View {
-                    sets: [("goals".to_owned(), trusted.goals.clone())].into(),
-                    ..seen
-                },
+                praxis_kit::within(
+                    &praxis_kit::statements(&seen.claims),
+                    View {
+                        sets: [("goals".to_owned(), trusted.goals.clone())].into(),
+                        ..seen
+                    },
+                ),
                 |read, (name, text)| -> Result<View, Box<dyn Error>> {
                     let members = query(&read, &text.parse::<Term>()?)?.into_iter().collect();
                     Ok(View {

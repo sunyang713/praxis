@@ -55,7 +55,7 @@ fn viewed(store: &Store, shell: &Shell, basis: Basis) -> Result<Read, Box<dyn Er
     match wide {
         Ok(wide) => Ok(Read {
             view,
-            wide,
+            wide: praxis_kit::within(&praxis_kit::statements(&wide.claims), wide),
             person,
             basis,
         }),

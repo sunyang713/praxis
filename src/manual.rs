@@ -203,7 +203,8 @@ pub const COMMANDS: [(&str, &str, &str); 20] = [
          praxis query '(image premise px-3)'\n\n\
          A query is a claim's number or id, a name, or an s-expression. The names of sets are \
          accepted, contested, contradiction, aside, goals, needed, and work-left, and the names \
-         of relations are premise, conclusion, accept, and reject. The second query \
+         of relations are premise, conclusion, accept, and reject, and the named relations \
+         of the kits, such as declares, uses, and reading of the logic kit. The second query \
          above selects px-3, the third the claims that are not accepted, and the fourth the \
          premises of px-3. work-left selects the needed claims that the named view does not \
          set aside and on which an assigned machine whose query selects the claim still has \
