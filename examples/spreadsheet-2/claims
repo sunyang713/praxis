@@ -149,4 +149,4 @@ praxis work px-14 px-15 px-16 px-17
 praxis view goal px-18
 praxis view trust --name "the z3 solver" "$installed/smt-decides"
 praxis view assign "$installed/smt-decides" '(image (converse premise) *)'
-"$installed/recalculate" --key member
+../spreadsheet/strategy.py --key member

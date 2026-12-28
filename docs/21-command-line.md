@@ -16,7 +16,7 @@ The `praxis` command writes claims to a store's log, runs machines and signs the
 | `praxis mcp` | A `sign` of exit 0 on each claim that a model's session writes, the `sign` actions of its tools `sign` and `work`, a store that its tool `init` makes, and a private key that its tool `key` makes | The file of the named view `default`, with the session's key trusted, where that named view has no file |
 | `praxis view mcp` | Nothing | What the five commands above write: the named view's file, with its goals, assigned machines, and machines, and its trust and claims set aside when you agree, and for the tool `machine` the program's bytes and the machine's private key |
 | `level` | A `sign` of exit 0 on each claim that it writes, through `praxis claim` | Nothing |
-| `examples/sudoku/strategy.py` and `examples/hypotheses/strategy.py` | A `sign` of exit 0 on each claim that it writes, through `praxis claim`, and what `praxis work` writes for the runs that it starts | A lock file for each of those runs |
+| `examples/sudoku/strategy.py`, `examples/hypotheses/strategy.py`, and `examples/spreadsheet/strategy.py` | A `sign` of exit 0 on each claim that it writes, through `praxis claim`, and what `praxis work` writes for the runs that it starts | A lock file for each of those runs |
 
 The log has one type of action, the `sign`. Every command reads the log in a named view, a file in the store's folder that names your four choices: the keys that you trust, the claims that you set aside, your goals, and your assigned machines. A change to a named view writes nothing to the log.
 
@@ -208,6 +208,14 @@ examples/hypotheses/strategy.py [--store DIR] [--key NAME] [--view NAME]
 ```
 
 It runs `praxis` for every read and every write, as the Sudoku's script does. Each turn runs `praxis query '*'` in the named view and `praxis context` on each statement, writes with `praxis claim` each refutation, each elimination, and each NOT that the forms of the statements give and the store lacks, runs `praxis work` on the claims that it wrote, and prints the line of each run. It exits 0 when a turn writes nothing, exits 1 when no statement asserts that a hypothesis is the cause, and exits 2, with that command's line on standard error, when a `praxis` command fails.
+
+The strategy of [the spreadsheet](39-spreadsheet.md) is a third Python script of the examples, with the same three options:
+
+```text
+examples/spreadsheet/strategy.py [--store DIR] [--key NAME] [--view NAME]
+```
+
+It runs `praxis` for every read and every write, as the other two scripts do. Each turn runs `praxis query` in the named view for every claim, for the accepted claims, for the claims that have an `accept`, and for the claims set aside, and `praxis context` on each statement. It writes with `praxis claim` one computed cell and the claim that the cell's formula and the cells that the formula reads imply the cell, or the claims of one check, as [the spreadsheet](39-spreadsheet.md#the-strategy) describes, runs `praxis work` on the claims with premises that it wrote, and prints the line of each run. It exits 0 when a turn finds no cell to compute and no check to decide, exits 1 when it is stuck, and exits 2, with a line on standard error, when a `praxis` command fails or when a statement has an operator that the script does not compute.
 
 ## What a command opens
 

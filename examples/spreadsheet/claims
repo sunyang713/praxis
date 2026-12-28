@@ -378,9 +378,9 @@ praxis work px-52 px-53 px-54 px-55
 praxis view goal px-58
 praxis view trust --name "the z3 solver" "$installed/smt-decides"
 praxis view assign "$installed/smt-decides" '(image (converse premise) *)'
-"$installed/recalculate" --key manager
+./strategy.py --key manager
 praxis view trust --name "the holiday rota" machines/rota
 praxis view assign machines/rota px-39
 praxis work px-39
 praxis view aside px-38
-"$installed/recalculate" --key manager
+./strategy.py --key manager
