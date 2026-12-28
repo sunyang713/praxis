@@ -3,9 +3,7 @@ bindir = $(prefix)/bin
 libexecdir = $(prefix)/libexec
 datarootdir = $(prefix)/share
 INSTALL = install -S
-CONFIG = --config "target.'cfg(all())'.rustflags=[\"--remap-path-prefix=$$HOME=/home\"]" --config "env.CXXFLAGS=\"-ffile-prefix-map=$$HOME=/home\""
 WRAPPER = $(if $(sccache),--config 'build.rustc-wrapper="$(sccache)"')
-CARGO = cargo $(CONFIG)
 
 programs = entails git-commit git-entails oracle smt-decides solver level
 
@@ -16,25 +14,25 @@ FORCE:
 all: target/release target/wui target/libexec/praxis
 
 target/release: . target/wui FORCE
-	$(CARGO) build --release --locked $(WRAPPER)
+	cargo --config "target.'cfg(all())'.rustflags=[\"--remap-path-prefix=$$HOME=/home\"]" --config "env.CXXFLAGS=\"-ffile-prefix-map=$$HOME=/home\"" build --release --locked $(WRAPPER)
 	target/release/praxis help --roff > target/release/praxis.1
 
 target/wui: . FORCE
-	$(CARGO) --config profile.release.strip=false --config 'profile.release.opt-level="z"' --config profile.release.codegen-units=1 build --release --locked --package praxis-islands --target wasm32-unknown-unknown $(WRAPPER)
-	$(CARGO) run --release --locked --package praxis-bind $(WRAPPER) -- target/wasm32-unknown-unknown/release/praxis_islands.wasm target/wui
+	cargo --config "target.'cfg(all())'.rustflags=[\"--remap-path-prefix=$$HOME=/home\"]" --config "env.CXXFLAGS=\"-ffile-prefix-map=$$HOME=/home\"" --config profile.release.strip=false --config 'profile.release.opt-level="z"' --config profile.release.codegen-units=1 build --release --locked --package praxis-islands --target wasm32-unknown-unknown $(WRAPPER)
+	cargo --config "target.'cfg(all())'.rustflags=[\"--remap-path-prefix=$$HOME=/home\"]" --config "env.CXXFLAGS=\"-ffile-prefix-map=$$HOME=/home\"" run --release --locked --package praxis-bind $(WRAPPER) -- target/wasm32-unknown-unknown/release/praxis_islands.wasm target/wui
 
 target/libexec/praxis: FORCE
 	mkdir -p target/libexec
 	ln -sfn ../release target/libexec/praxis
 
 check: all .
-	cargo nextest run $(CONFIG) --release $(WRAPPER)
-	$(CARGO) deny --workspace check licenses
+	cargo nextest run --config "target.'cfg(all())'.rustflags=[\"--remap-path-prefix=$$HOME=/home\"]" --config "env.CXXFLAGS=\"-ffile-prefix-map=$$HOME=/home\"" --release $(WRAPPER)
+	cargo deny --workspace check licenses
 
 site: target/site
 
 target/site: all . FORCE
-	$(CARGO) build --release --locked --package praxis-examples $(WRAPPER)
+	cargo --config "target.'cfg(all())'.rustflags=[\"--remap-path-prefix=$$HOME=/home\"]" --config "env.CXXFLAGS=\"-ffile-prefix-map=$$HOME=/home\"" build --release --locked --package praxis-examples $(WRAPPER)
 	rm -rf target/examples target/site
 	mkdir -p target/examples
 	for store in $(stores); do cp -R examples/$$store target/examples/$$store && (cd target/examples/$$store && PATH="$$OLDPWD/target/release:$$PATH" sh claims) && target/release/praxis verify --store target/examples/$$store || exit 1; done
