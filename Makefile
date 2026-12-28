@@ -6,6 +6,7 @@ INSTALL = install -S
 WRAPPER = $(if $(sccache),--config 'build.rustc-wrapper="$(sccache)"')
 
 programs = entails git-commit git-entails oracle smt-decides solver level
+built = $(addprefix target/release/,$(programs))
 
 stores = constitution drone drone-2 fleet fleet-2 hypotheses hypotheses-2 schools schools-2 spreadsheet spreadsheet-2 sudoku sudoku-2 tracker tracker-2 wardrobe wardrobe-2
 
@@ -21,9 +22,10 @@ target/wui: . FORCE
 	cargo --config "target.'cfg(all())'.rustflags=[\"--remap-path-prefix=$$HOME=/home\"]" --config "env.CXXFLAGS=\"-ffile-prefix-map=$$HOME=/home\"" --config profile.release.strip=false --config 'profile.release.opt-level="z"' --config profile.release.codegen-units=1 build --release --locked --package praxis-islands --target wasm32-unknown-unknown $(WRAPPER)
 	cargo --config "target.'cfg(all())'.rustflags=[\"--remap-path-prefix=$$HOME=/home\"]" --config "env.CXXFLAGS=\"-ffile-prefix-map=$$HOME=/home\"" run --release --locked --package praxis-bind $(WRAPPER) -- target/wasm32-unknown-unknown/release/praxis_islands.wasm target/wui
 
-target/libexec/praxis: FORCE
-	mkdir -p target/libexec
-	ln -sfn ../release target/libexec/praxis
+target/libexec/praxis: target/release FORCE
+	rm -rf target/libexec/praxis
+	mkdir -p target/libexec/praxis
+	cp $(built) target/libexec/praxis
 
 check: all .
 	cargo nextest run --config "target.'cfg(all())'.rustflags=[\"--remap-path-prefix=$$HOME=/home\"]" --config "env.CXXFLAGS=\"-ffile-prefix-map=$$HOME=/home\"" --release $(WRAPPER)
@@ -33,6 +35,7 @@ site: target/site
 
 target/site: all . FORCE
 	cargo --config "target.'cfg(all())'.rustflags=[\"--remap-path-prefix=$$HOME=/home\"]" --config "env.CXXFLAGS=\"-ffile-prefix-map=$$HOME=/home\"" build --release --locked --package praxis-examples $(WRAPPER)
+	cp target/release/recalculate target/release/refute target/release/wardrobe target/libexec/praxis
 	rm -rf target/examples target/site
 	mkdir -p target/examples
 	for store in $(stores); do cp -R examples/$$store target/examples/$$store && (cd target/examples/$$store && PATH="$$OLDPWD/target/release:$$PATH" sh claims) && target/release/praxis verify --store target/examples/$$store || exit 1; done
@@ -45,7 +48,7 @@ install: $(DESTDIR)$(prefix)
 
 $(DESTDIR)$(prefix): all skills machines FORCE
 	mkdir -p $(DESTDIR)$(bindir) $(DESTDIR)$(libexecdir)/praxis $(DESTDIR)$(datarootdir)/praxis/git $(DESTDIR)$(datarootdir)/man/man1 $(DESTDIR)$(prefix)/.claude
-	for program in $(programs); do $(INSTALL) target/release/$$program $(DESTDIR)$(libexecdir)/praxis || exit 1; done
+	$(INSTALL) $(built) $(DESTDIR)$(libexecdir)/praxis
 	$(INSTALL) machines/git/reference-transaction $(DESTDIR)$(datarootdir)/praxis/git/reference-transaction
 	cp -R skills $(DESTDIR)$(datarootdir)/praxis
 	cp -R skills $(DESTDIR)$(prefix)/.claude
