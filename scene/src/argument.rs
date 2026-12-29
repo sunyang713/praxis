@@ -52,6 +52,12 @@ impl From<Argument<'_, '_>> for Item {
                 .map(|(_, action)| {
                     let heard = view.keys.contains(&action.key);
                     let by = (context.named)(&action.key);
+                    let act = format!("trust {}", action.key);
+                    let (mark, yours, press) = if heard {
+                        ("■", "You take", "stop taking")
+                    } else {
+                        ("□", "You do not take", "take")
+                    };
                     let (class, words, verb) = praxis_log::exit(
                         action.exit,
                         || ("voice says", by.clone(), "signed this as true"),
@@ -64,15 +70,16 @@ impl From<Argument<'_, '_>> for Item {
                         },
                     );
                     item(
-                        "span",
+                        "button",
                         &format!("{class}{}", if heard { " heard" } else { "" }),
                     )
                     .key(&action.key)
-                    .text(&format!("{} {words}", if heard { "■" } else { "□" }))
+                    .text(&format!("{mark} {words}"))
                     .title(&format!(
-                        "{by} {verb}, and you {} the word of {by}",
-                        if heard { "take" } else { "do not take" }
+                        "{by} {verb}. {mark} {yours} the word of {by}: press to {press} it."
                     ))
+                    .to(&(context.to)(&act))
+                    .probe(&act)
                 })
                 .collect()
         };
@@ -102,11 +109,20 @@ impl From<Argument<'_, '_>> for Item {
                 item("span", "glyph").text(glyph(&states)),
                 item("span", "words").text(&reading),
                 item("span", "state").text(state),
-                item("span", "voices").with(voices(id)),
             ])
         };
+        let node = |id: &String, said: Item, under: Vec<Item>| -> Item {
+            item("div", "node").key(id).with(
+                [
+                    said,
+                    item("div", "voices").key("voices").with(voices(id)),
+                ]
+                .into_iter()
+                .chain(under),
+            )
+        };
         let figure =
-            |rule: &String, kind: &str, told: [&str; 3], above: Vec<Item>, below: Item| -> Item {
+            |rule: &String, kind: &str, told: [&str; 3], top: Vec<Item>, end: Vec<Item>| -> Item {
                 let states = read.states(rule);
                 let live = upheld.contains(rule);
                 let [holds, lacks, unheard] = told;
@@ -119,22 +135,22 @@ impl From<Argument<'_, '_>> for Item {
                     ),
                 )
                 .key(rule)
-                .with([
-                    item("div", "premises").with(above),
-                    item("button", "bar")
-                        .key(rule)
-                        .title(match (live, states.contains(&"accepted")) {
-                            (true, _) => holds,
-                            (false, true) => lacks,
-                            (false, false) => unheard,
-                        })
-                        .to(&(context.to)(&format!("focus {}", (context.label)(rule))))
-                        .with([
-                            item("span", "line"),
+                .with(
+                    top.into_iter()
+                        .chain([item("div", "rule").key("rule").with([
+                            item("button", "bar")
+                                .key(rule)
+                                .title(match (live, states.contains(&"accepted")) {
+                                    (true, _) => holds,
+                                    (false, true) => lacks,
+                                    (false, false) => unheard,
+                                })
+                                .to(&(context.to)(&format!("focus {}", (context.label)(rule))))
+                                .with([item("span", "line")]),
                             item("span", "voices").with(voices(rule)),
-                        ]),
-                    below,
-                ])
+                        ])])
+                        .chain(end),
+                )
             };
         let goals: BTreeSet<(usize, &String)> = match view.sets.get("goals") {
             Some(named) => named
@@ -146,7 +162,7 @@ impl From<Argument<'_, '_>> for Item {
                 .collect(),
             None => BTreeSet::new(),
         };
-        let drawn: Vec<(Item, BTreeSet<&String>)> = goals
+        let drawn: Vec<Item> = goals
             .iter()
             .map(|(_, goal)| {
                 let (under, order, _) = std::iter::successors(
@@ -202,35 +218,49 @@ impl From<Argument<'_, '_>> for Item {
                                     "step",
                                     [
                                         "This step holds here: a key whose word you take proved \
-                                         it, and each statement over the bar is accepted.",
+                                         it, and each statement under the bar is accepted.",
                                         "A key whose word you take proved this step, and a \
-                                         statement over the bar is not accepted.",
+                                         statement under the bar is not accepted.",
                                         "This step rests on the word of the keys beside the \
                                          bar, and you take the word of none of them.",
                                     ],
-                                    premises
-                                        .range((*rule, 0)..=(*rule, usize::MAX))
-                                        .flat_map(|(_, premise)| {
-                                            match (
-                                                under.get(*premise),
-                                                figures.get(*premise),
-                                                stepped.contains(*premise),
-                                            ) {
-                                                (Some(opened), Some(above), _) if opened == at => {
-                                                    above.clone()
-                                                }
-                                                (_, _, true) => vec![
-                                                    statement(premise, "leaf again").title(
-                                                        "The steps that lead to this statement \
-                                                         stand at another place in this tree, \
-                                                         nearer the question.",
+                                    Vec::new(),
+                                    vec![item("div", "premises").key("premises").with(
+                                        premises.range((*rule, 0)..=(*rule, usize::MAX)).map(
+                                            |(_, premise)| {
+                                                let (said, below) = match (
+                                                    under.get(*premise),
+                                                    figures.get(*premise),
+                                                    stepped.contains(*premise),
+                                                ) {
+                                                    (Some(opened), Some(stood), _)
+                                                        if opened == at =>
+                                                    {
+                                                        (
+                                                            statement(premise, "premise"),
+                                                            vec![
+                                                                item("div", "steps")
+                                                                    .key("steps")
+                                                                    .with(stood.clone()),
+                                                            ],
+                                                        )
+                                                    }
+                                                    (_, _, true) => (
+                                                        statement(premise, "premise again").title(
+                                                            "The steps that lead to this \
+                                                             statement stand at another place in \
+                                                             this tree, nearer the question.",
+                                                        ),
+                                                        Vec::new(),
                                                     ),
-                                                ],
-                                                (_, _, false) => vec![statement(premise, "leaf")],
-                                            }
-                                        })
-                                        .collect(),
-                                    statement(conclusion, "conclusion"),
+                                                    (_, _, false) => {
+                                                        (statement(premise, "premise"), Vec::new())
+                                                    }
+                                                };
+                                                node(premise, said, below)
+                                            },
+                                        ),
+                                    )],
                                 )
                             })
                             .collect();
@@ -248,119 +278,58 @@ impl From<Argument<'_, '_>> for Item {
                     })
                     .map(|(rule, _)| (number(rule), rule))
                     .collect();
-                let shown: BTreeSet<&String> = under
-                    .keys()
-                    .flat_map(|conclusion| {
-                        steps
-                            .range((*conclusion, 0)..=(*conclusion, usize::MAX))
-                            .map(|(_, rule)| *rule)
-                            .chain([*conclusion])
-                    })
-                    .chain(nots.iter().flat_map(|(_, not)| {
-                        premises
-                            .range((*not, 0)..=(*not, usize::MAX))
-                            .map(|(_, premise)| *premise)
-                            .chain([*not])
-                    }))
-                    .collect();
-                (
-                    item("section", "proof").key(goal).with([
-                        item("div", "question")
-                            .key("question")
-                            .with([statement(goal, "goal")]),
-                        item("div", "steps")
-                            .key("steps")
-                            .with(match figures.get(*goal) {
-                                Some(made) => made.clone(),
-                                None => vec![item("p", "none").text(
-                                    "No step in the log leads to this statement: it rests on \
-                                     the word of the keys named under it.",
+                item("section", "proof").key(goal).with([
+                    node(
+                        goal,
+                        statement(goal, "goal"),
+                        vec![
+                            item("div", "steps")
+                                .key("steps")
+                                .with(match figures.get(*goal) {
+                                    Some(made) => made.clone(),
+                                    None => vec![item("p", "none").text(
+                                        "No step in the log leads to this statement: it rests \
+                                         on the word of the keys named under it.",
+                                    )],
+                                }),
+                        ],
+                    ),
+                    item("div", "nots")
+                        .key("nots")
+                        .with(nots.iter().map(|(_, not)| {
+                            figure(
+                                not,
+                                "not",
+                                [
+                                    "A key whose word you take says that these cannot all be \
+                                     true, and each of them is accepted here, so they are in a \
+                                     contradiction.",
+                                    "A key whose word you take says that these cannot all be \
+                                     true, and one of them is not accepted here.",
+                                    "The keys beside the bar say that these cannot all be true, \
+                                     and you take the word of none of them.",
+                                ],
+                                vec![item("div", "premises").key("premises").with(
+                                    premises.range((*not, 0)..=(*not, usize::MAX)).map(
+                                        |(_, premise)| {
+                                            node(premise, statement(premise, "premise"), Vec::new())
+                                        },
+                                    ),
                                 )],
-                            }),
-                        item("div", "nots")
-                            .key("nots")
-                            .with(nots.iter().map(|(_, not)| {
-                                figure(
-                                    not,
-                                    "not",
-                                    [
-                                        "A key whose word you take says that these cannot all \
-                                         be true, and each of them is accepted here, so they \
-                                         are in a contradiction.",
-                                        "A key whose word you take says that these cannot all \
-                                         be true, and one of them is not accepted here.",
-                                        "The keys beside the bar say that these cannot all be \
-                                         true, and you take the word of none of them.",
-                                    ],
-                                    premises
-                                        .range((*not, 0)..=(*not, usize::MAX))
-                                        .map(|(_, premise)| statement(premise, "leaf"))
-                                        .collect(),
-                                    item("span", "absurd").text("⊥ These cannot all be true."),
-                                )
-                            })),
-                    ]),
-                    shown,
-                )
+                                vec![item("span", "absurd").text("⊥ These cannot all be true.")],
+                            )
+                        })),
+                ])
             })
             .collect();
-        let switches = view
-            .actions
-            .iter()
-            .enumerate()
-            .rev()
-            .filter(|(_, action)| drawn.iter().any(|(_, shown)| shown.contains(&action.claim)))
-            .map(|(at, action)| (&action.key, at))
-            .collect::<BTreeMap<&String, usize>>()
-            .into_iter()
-            .map(|(key, at)| (at, key))
-            .collect::<BTreeMap<usize, &String>>()
-            .into_values()
-            .map(|key| {
-                let on = view.keys.contains(key);
-                let name = (context.named)(key);
-                let act = format!("trust {key}");
-                item("button", if on { "switch key on" } else { "switch key" })
-                    .key(key)
-                    .title(&format!(
-                        "{name}: press to {} the word of {name}",
-                        if on { "stop taking" } else { "take" }
-                    ))
-                    .to(&(context.to)(&act))
-                    .probe(&act)
-                    .with([
-                        item("span", "held").text(if on { "■" } else { "□" }),
-                        item("span", "called").text(&name),
-                    ])
-            })
-            .collect::<Vec<Item>>();
-        item("div", "argument").with([
-            item("div", "notes").key("notes").with(
-                [
-                    item("h2", "whose").key("whose").text("Whose word do you take?"),
-                    item("p", "legend").key("voices").text(
-                        "■ before a name: you take that key's word. □ before a name: you do \
-                         not. Press a name here to change it.",
-                    ),
-                ]
-                .into_iter()
-                .chain(switches)
-                .chain([item("p", "legend").key("legend").text(
-                    "✓ accepted. ○ not accepted. ⊥ in a contradiction. The statements over a \
-                     bar lead to the statement under it, and the names beside the bar signed \
-                     that step. A heavy bar is a step that is proved and whose statements \
-                     above are all accepted.",
-                )]),
-            ),
-            item("div", "proofs")
-                .key("proofs")
-                .with(match drawn.is_empty() {
-                    true => vec![item("p", "none").text(
-                        "This view has no goal in the log at this position. Make a goal of a \
-                         claim in the row of goals above, and its argument stands here.",
-                    )],
-                    false => drawn.into_iter().map(|(proof, _)| proof).collect(),
-                }),
-        ])
+        item("div", "argument").with([item("div", "proofs").key("proofs").with(
+            match drawn.is_empty() {
+                true => vec![item("p", "none").text(
+                    "This view has no goal in the log at this position. Make a goal of a claim \
+                     in the row of goals above, and its argument stands here.",
+                )],
+                false => drawn,
+            },
+        )])
     }
 }

@@ -265,7 +265,7 @@ fn the_argument_draws_the_proof_tree_of_a_goal_under_each_trust() {
     let counts = |scene: &[u8]| -> Vec<usize> {
         [
             "title praxis-wui-argument · argument",
-            "h2.whose key=whose text=\"Whose word do you take?\"",
+            "div.notes key=notes",
             "button.statement.goal.open key=px-1",
             "button.statement.goal.accepted",
             "button.statement.goal.contradiction.accepted key=px-1",
@@ -282,10 +282,11 @@ fn the_argument_draws_the_proof_tree_of_a_goal_under_each_trust() {
             "text=\"■ the load checker\"",
             "text=\"□ the council clerk\"",
             "text=\"■ the council clerk\"",
-            "button.switch.key.on key=",
+            "button.voice.says.heard key=",
             "to=?view=argument&add=key:",
             "to=?view=argument&drop=key:",
             "span.absurd text=\"⊥ These cannot all be true.\"",
+            "button.statement.premise.",
         ]
         .iter()
         .map(|part| {
@@ -301,21 +302,28 @@ fn the_argument_draws_the_proof_tree_of_a_goal_under_each_trust() {
         .iter()
         .zip([
             (
-                "with no key trusted, the goal, the step, and the NOT are not accepted, each \
-                 name has □, no switch is on, and each of the three switches of the shell and \
-                 of the page adds its key's trust",
-                vec![1, 1, 1, 0, 0, 6, 0, 0, 1, 0, 1, 0, 2, 0, 1, 0, 5, 0, 0, 6, 0, 1],
+                "with no key trusted, the page has no column of notes, the goal is drawn once \
+                 and it, the step, and the NOT are not accepted, each name has □, and each of \
+                 the three switches of the shell and of the seven names of the page adds its \
+                 key's trust",
+                vec![
+                    1, 0, 1, 0, 0, 5, 0, 0, 1, 0, 1, 0, 2, 0, 1, 0, 4, 0, 0, 10, 0, 1, 4,
+                ],
             ),
             (
                 "with the premises' key and the step's key trusted, the goal is accepted by \
-                 the step, whose bar holds, the NOT is not accepted, and two switches of each \
-                 are on and remove their keys' trust",
-                vec![1, 1, 0, 1, 0, 1, 5, 0, 0, 1, 1, 0, 0, 2, 0, 1, 5, 0, 4, 2, 4, 1],
+                 the step, whose bar holds, the NOT is not accepted, and two switches of the \
+                 shell and three names of the page have ■ and remove their keys' trust",
+                vec![
+                    1, 0, 0, 1, 0, 1, 4, 0, 0, 1, 1, 0, 0, 2, 0, 1, 4, 0, 3, 5, 5, 1, 4,
+                ],
             ),
             (
                 "with every key trusted, the NOT holds, and the goal and the statement that \
                  it cannot be true with are in a contradiction wherever the page draws them",
-                vec![1, 1, 0, 0, 1, 0, 2, 4, 0, 1, 0, 1, 0, 2, 0, 1, 0, 5, 6, 0, 6, 1],
+                vec![
+                    1, 0, 0, 0, 1, 0, 2, 3, 0, 1, 0, 1, 0, 2, 0, 1, 0, 4, 7, 0, 10, 1, 4,
+                ],
             ),
         ])
         .for_each(|(scene, (said, counted))| {

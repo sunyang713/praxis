@@ -5,13 +5,15 @@ praxis init
 praxis key first-viewer
 praxis key second-viewer
 praxis key jastrow
+praxis key visitor
+praxis view name visitor "the visitor"
 praxis view name first-viewer "the first viewer"
 praxis view name second-viewer "the second viewer"
 praxis view name jastrow "Jastrow"
 praxis claim --key first-viewer "The two long shapes are a bill."
 praxis claim --key second-viewer "The two long shapes are ears."
-praxis claim --key first-viewer "The drawing is of a duck."
-praxis claim --key second-viewer "The drawing is of a rabbit."
+praxis claim --key visitor "The drawing is of a duck."
+praxis claim --key visitor "The drawing is of a rabbit."
 praxis claim --key first-viewer --premise px-1 --conclusion px-3
 praxis claim --key second-viewer --premise px-2 --conclusion px-4
 praxis claim --key jastrow --premise px-3 --premise px-4
