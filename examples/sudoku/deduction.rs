@@ -1,15 +1,8 @@
-use crate::draw::{Item, item, real};
-use crate::views::{Applies, Context, Surface};
-use crate::world::Mark;
 use praxis_log::{View, provenance};
+use praxis_scene::{Applies, Context, Item, Mark, Relations, item, real, staged};
 use std::collections::{BTreeMap, BTreeSet};
 
-pub const VIEW: Surface = Surface {
-    name: "deduction",
-    sheet: include_str!("deduction.css"),
-    applies: |_| Applies::No,
-    draw,
-};
+pub const SHEET: &str = include_str!("deduction.css");
 
 const REACH: usize = 9;
 
@@ -98,74 +91,32 @@ fn root(count: usize) -> usize {
         .unwrap_or(0)
 }
 
-fn board<'a>(context: &Context<'a>) -> Board<'a> {
-    let end = &context.end.view;
-    let placed: Vec<(&'a String, [usize; 3])> = (1..=REACH)
+fn placed<'a>(stated: &BTreeMap<String, &'a String>) -> Vec<(&'a String, [usize; 3])> {
+    (1..=REACH)
         .flat_map(|down| {
             (1..=REACH)
                 .flat_map(move |across| (1..=REACH).map(move |digit| [down, across, digit]))
         })
         .flat_map(|[down, across, digit]| {
-            match context.parts.get(&format!("cell-{down}-{across}-{digit}")) {
-                Some(name) => match end.claims.get_key_value(&(context.id)(name)) {
-                    Some((id, _)) => vec![(id, [down, across, digit])],
-                    None => Vec::new(),
-                },
+            match stated.get(&format!(
+                "The cell at row {down}, column {across} of the puzzle holds {digit}."
+            )) {
+                Some(id) => vec![(*id, [down, across, digit])],
                 None => Vec::new(),
             }
         })
-        .collect();
-    let axis = |of: fn(&[usize; 3]) -> usize| -> Vec<usize> {
-        placed
-            .iter()
-            .map(|(_, numbers)| of(numbers))
-            .collect::<BTreeSet<usize>>()
-            .into_iter()
-            .collect()
-    };
-    let (down, across) = (axis(|[row, _, _]| *row), axis(|[_, column, _]| *column));
-    let spot: BTreeMap<&String, Spot> = placed
-        .iter()
-        .map(|(id, [row, column, _])| {
-            (
-                *id,
-                Spot {
-                    down: down.iter().position(|value| value == row).unwrap(),
-                    across: across.iter().position(|value| value == column).unwrap(),
-                },
-            )
-        })
-        .collect();
-    let held = spot
-        .values()
-        .copied()
-        .collect::<BTreeSet<Spot>>()
-        .into_iter()
-        .map(|at| {
-            (
-                at,
-                end.order
-                    .iter()
-                    .filter(|id| spot.get(*id) == Some(&at))
-                    .collect(),
-            )
-        })
-        .collect();
-    let side = if down.len() == across.len() {
-        root(down.len())
-    } else {
-        0
-    };
-    Board {
-        rows: down.iter().map(ToString::to_string).collect(),
-        columns: across.iter().map(ToString::to_string).collect(),
-        side,
-        digit: placed
-            .iter()
-            .map(|(id, [_, _, digit])| (*id, digit.to_string()))
-            .collect(),
-        spot,
-        held,
+        .collect()
+}
+
+pub fn applies(relations: &Relations) -> Applies {
+    match relations.get("statement") {
+        Some(pairs) => match placed(&pairs.iter().map(|(id, text)| (text.clone(), id)).collect())
+            .as_slice()
+        {
+            [] => Applies::No,
+            _ => Applies::Yes,
+        },
+        None => Applies::No,
     }
 }
 
@@ -308,9 +259,67 @@ fn subject<'a>(context: &Context<'a>) -> Option<Subject<'a>> {
     Some(Subject { claim, step, role })
 }
 
-fn draw(context: &Context<'_>) -> Result<Item, String> {
+pub fn draw(context: &Context<'_>) -> Item {
     let (end, read) = (&context.end.view, context.read);
-    let board = board(context);
+    let placed = placed(
+        &end.claims
+            .iter()
+            .filter(|(_, entry)| entry.premises.is_empty())
+            .map(|(id, entry)| (String::from_utf8_lossy(&entry.statement).into_owned(), id))
+            .collect(),
+    );
+    let axis = |of: fn(&[usize; 3]) -> usize| -> Vec<usize> {
+        placed
+            .iter()
+            .map(|(_, numbers)| of(numbers))
+            .collect::<BTreeSet<usize>>()
+            .into_iter()
+            .collect()
+    };
+    let (down, across) = (axis(|[row, _, _]| *row), axis(|[_, column, _]| *column));
+    let spot: BTreeMap<&String, Spot> = placed
+        .iter()
+        .map(|(id, [row, column, _])| {
+            (
+                *id,
+                Spot {
+                    down: down.iter().position(|value| value == row).unwrap(),
+                    across: across.iter().position(|value| value == column).unwrap(),
+                },
+            )
+        })
+        .collect();
+    let held = spot
+        .values()
+        .copied()
+        .collect::<BTreeSet<Spot>>()
+        .into_iter()
+        .map(|at| {
+            (
+                at,
+                end.order
+                    .iter()
+                    .filter(|id| spot.get(*id) == Some(&at))
+                    .collect(),
+            )
+        })
+        .collect();
+    let side = if down.len() == across.len() {
+        root(down.len())
+    } else {
+        0
+    };
+    let board = Board {
+        rows: down.iter().map(ToString::to_string).collect(),
+        columns: across.iter().map(ToString::to_string).collect(),
+        side,
+        digit: placed
+            .iter()
+            .map(|(id, [_, _, digit])| (*id, digit.to_string()))
+            .collect(),
+        spot,
+        held,
+    };
     let side = board.side;
     let digits = side * side;
     let (wide, high) = (
@@ -382,7 +391,8 @@ fn draw(context: &Context<'_>) -> Result<Item, String> {
     });
     let focus = (context.id)(&context.state.focus);
     let fall: BTreeSet<String> = if read.accepted.contains(&focus) {
-        (context.probe)(&format!("aside {}", (context.label)(&focus)))?
+        (context.probe)(&format!("aside {}", (context.label)(&focus)))
+            .unwrap()
             .iter()
             .filter(|(id, mark)| **mark == Mark::Unaccepted && **id != focus)
             .map(|(id, _)| id.clone())
@@ -664,13 +674,11 @@ fn draw(context: &Context<'_>) -> Result<Item, String> {
         Some(id) => Some(*id),
         None => None,
     };
-    let goal: Option<&String> = match context.parts.get("goal") {
-        Some(name) => match end.claims.get_key_value(&(context.id)(name)) {
-            Some((id, _)) => Some(id),
-            None => None,
-        },
-        None => None,
-    };
+    let goals = (context.query)("goals").unwrap();
+    let goal: Option<&String> = end
+        .order
+        .iter()
+        .find(|id| goals.contains(*id) && !board.spot.contains_key(*id));
     let framed = |id: &String, kind: &'static str| -> String {
         std::iter::once(kind)
             .chain(read.states(id))
@@ -874,8 +882,8 @@ fn draw(context: &Context<'_>) -> Result<Item, String> {
                         .with(rays)]),
                 )]),
         );
-    Ok(crate::draw::staged("puzzle", field, [
+    staged("puzzle", field, [
         item("p", "caption").key("caption").text(&caption),
         item("p", "legend").key("legend").text(LEGEND),
-    ]))
+    ])
 }

@@ -2,7 +2,7 @@ use crate::argument;
 use crate::draw::{Item, Scene, item};
 use crate::hood;
 use crate::state::{Order, State};
-use crate::views::{Applies, Context, LIST, Surface};
+use crate::views::{Applies, Context, LIST, Relations, Surface};
 use crate::world::{Basis, Mark, Marks, Read, World, glyph};
 use praxis_log::{Action, Exit, View};
 use std::collections::{BTreeMap, BTreeSet};
@@ -12,7 +12,7 @@ const CLOCK: u32 = 300;
 
 const FEW: usize = 5;
 
-pub fn sheets() -> String {
+pub fn sheets(pages: &[Surface]) -> String {
     [
         include_str!("app.css").to_owned(),
         format!(
@@ -21,7 +21,12 @@ pub fn sheets() -> String {
         ),
     ]
     .into_iter()
-    .chain(LIST.iter().map(|surface| surface.sheet.to_owned()))
+    .chain(
+        pages
+            .iter()
+            .chain(LIST.iter())
+            .map(|surface| surface.sheet.to_owned()),
+    )
     .chain([argument::PAGE.sheet.to_owned()])
     .collect()
 }
@@ -690,6 +695,7 @@ pub fn scene(
     stores: &[String],
     state: &State,
     marks: &Marks,
+    pages: &[Surface],
 ) -> Result<Scene, String> {
     let basis = world.basis(state);
     let total = world.whole.actions.len();
@@ -699,8 +705,29 @@ pub fn scene(
         ..basis.clone()
     })?;
     let base = world.read(&world.basis(&State::default()))?;
-    let first: Vec<&Surface> = match LIST
+    let stated: Relations = base
+        .view
+        .relations
+        .clone()
+        .into_iter()
+        .chain([(
+            "statement".to_owned(),
+            base.view
+                .claims
+                .iter()
+                .filter(|(_, entry)| entry.premises.is_empty())
+                .map(|(id, entry)| {
+                    (
+                        id.clone(),
+                        String::from_utf8_lossy(&entry.statement).into_owned(),
+                    )
+                })
+                .collect(),
+        )])
+        .collect();
+    let first: Vec<&Surface> = match pages
         .iter()
+        .chain(LIST.iter())
         .map(|surface| (surface.name.to_owned(), surface))
         .collect::<BTreeMap<String, &Surface>>()
         .get(&state.render.page)
@@ -711,9 +738,9 @@ pub fn scene(
     let offered: Vec<&Surface> = first
         .iter()
         .copied()
-        .chain(LIST.iter().filter(|surface| {
+        .chain(pages.iter().chain(LIST.iter()).filter(|surface| {
             !first.iter().any(|page| std::ptr::eq(*page, *surface))
-                && matches!((surface.applies)(&base.view.relations), Applies::Yes)
+                && matches!((surface.applies)(&stated), Applies::Yes)
         }))
         .chain((!world.choices.goals.is_empty()).then_some(&argument::PAGE))
         .collect();

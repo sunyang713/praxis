@@ -1,0 +1,25 @@
+[package]
+name = "praxis-examples"
+edition = "2024"
+license = "AGPL-3.0-only"
+
+[lib]
+test = false
+
+[[bin]]
+name = "examples-wui"
+path = "src/main.rs"
+test = false
+
+[[bin]]
+name = "examples-pages"
+path = "src/pages.rs"
+test = false
+
+[dependencies]
+praxis-islands = { path = "../islands" }
+praxis-log = { path = "../log" }
+praxis-scene = { path = "../scene" }
+
+[target.'cfg(not(target_family = "wasm"))'.dependencies]
+praxis = { path = ".." }

@@ -359,14 +359,9 @@ fn the_argument_draws_the_proof_tree_of_a_goal_under_each_trust() {
 }
 
 #[test]
-fn the_deduction_draws_each_cell_that_the_render_file_names() {
+fn the_deduction_draws_each_cell_that_a_statement_of_the_store_names() {
     let made = scratch("praxis-wui-deduction", &std::env::var_os("PATH").unwrap());
-    let did = |line: &[&str]| -> String {
-        let done = ran(&made, "praxis", line);
-        assert!(done.status.success(), "praxis {line:?}: {done:?}");
-        String::from_utf8(done.stdout).unwrap()
-    };
-    let printed: Vec<String> = [
+    [
         vec!["init"],
         vec!["key", "player"],
         vec!["key", "printed"],
@@ -397,28 +392,30 @@ fn the_deduction_draws_each_cell_that_the_render_file_names() {
         vec!["sign", "--key", "printed", "px-1", "0"],
         vec!["sign", "--key", "printed", "px-3", "0"],
         vec!["view", "trust", "printed"],
+        vec!["view", "goal", "px-4"],
     ]
     .iter()
-    .map(|line| did(line.as_slice()))
-    .collect();
+    .for_each(|line| {
+        let done = ran(&made, "praxis", line);
+        assert!(done.status.success(), "praxis {line:?}: {done:?}");
+    });
     let counts = [
-        String::new(),
-        format!(
-            "deduction\ncell-1-1-8 {}cell-1-2-3 {}cell-2-2-5 {}goal {}",
-            printed[3], printed[4], printed[5], printed[6]
-        ),
+        ("praxis", vec!["wui", "--scene", ""]),
+        ("../pages/examples-wui", vec!["--scene", ""]),
     ]
-    .map(|render| {
-        std::fs::write(made.home.join("render"), render).unwrap();
-        std::fs::write(made.home.join("scene"), did(&["wui", "--scene", ""])).unwrap();
+    .map(|(program, line)| {
+        let done = ran(&made, program, &line);
+        assert!(done.status.success(), "{program} {line:?}: {done:?}");
+        std::fs::write(made.home.join("scene"), &done.stdout).unwrap();
         [
+            "title praxis-wui-deduction · argument",
             "title praxis-wui-deduction · deduction",
             "div.cell",
             "button.digit.accepted key=px-1 text=\"8\"",
             "button.digit.open key=px-2 text=\"3\"",
             "button.digit.accepted key=px-3 text=\"5\"",
             "title=\"The cell at row 2, column 1: no digit of it is in the log at this position",
-            "button.goal.open",
+            "key=px-4 title=\"The goal: The cells of the puzzle hold a solution of it.",
         ]
         .map(|part| {
             String::from_utf8(
@@ -430,15 +427,50 @@ fn the_deduction_draws_each_cell_that_the_render_file_names() {
     assert_eq!(
         counts,
         [
-            ["0\n"; 7],
-            ["1\n", "4\n", "1\n", "1\n", "1\n", "1\n", "1\n"],
+            ["1\n", "0\n", "0\n", "0\n", "0\n", "0\n", "0\n", "0\n"],
+            ["0\n", "1\n", "4\n", "1\n", "1\n", "1\n", "1\n", "1\n"],
         ],
-        "the count of the scene's lines with each part: with an empty render file, the store \
-         does not open on the deduction and no digit is drawn; with a render file that names \
-         the page, three cells, and the goal, the store opens on the deduction, whose board \
-         has two rows and two columns, the two cells that a trusted key signed as accepted \
-         digits, the third as a digit not yet accepted, the fourth cell empty, and the goal \
-         as the frame"
+        "the count of the scene's lines with each part: the program praxis opens the store on \
+         the argument and draws no cell, and the examples' application, the program \
+         examples-wui, opens it on the deduction, whose board has two rows and two columns, \
+         the two cells that a trusted key signed as accepted digits, the third as a digit not \
+         yet accepted, the fourth cell empty, and the goal of the view as the frame"
+    );
+    let site = [
+        ("../pages/examples-wui", vec!["--site", "site"]),
+        (
+            "/usr/bin/grep",
+            vec!["-q", "-F", "-e", ".puzzle .goal.open {", "site/index.html"],
+        ),
+        (
+            "/usr/bin/grep",
+            vec![
+                "-q",
+                "-F",
+                "-e",
+                "import init, {  } from \"./praxis_islands.js\";",
+                "site/index.html",
+            ],
+        ),
+        (
+            "/usr/bin/cmp",
+            vec!["site/praxis_islands.js", "../../pages/examples-pages.js"],
+        ),
+        (
+            "/usr/bin/cmp",
+            vec![
+                "site/praxis_islands_bg.wasm",
+                "../../pages/examples-pages_bg.wasm",
+            ],
+        ),
+    ]
+    .map(|(program, line)| ran(&made, program, &line).status.success());
+    assert_eq!(
+        site,
+        [true; 5],
+        "the examples' application writes a site: its page has the sheet of the deduction and \
+         imports no function of the module, which starts itself, and the module and its loader \
+         are the files that the build bound from the examples' pages"
     );
 }
 

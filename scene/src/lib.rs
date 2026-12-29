@@ -7,7 +7,7 @@ mod state;
 mod views;
 mod world;
 
-pub use draw::{Item, Scene, item, printed, real};
+pub use draw::{Item, Scene, item, printed, real, staged};
 pub use hood::opening;
 pub use shell::{acted, probe, scene, sheets, summary};
 pub use state::{Order, Render, State, decode, encode};

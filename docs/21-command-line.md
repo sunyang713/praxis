@@ -198,10 +198,10 @@ The number of lines that begin with `2 ` is the count of pairs that lack a claim
 The strategy of [the Sudoku](28-sudoku.md) is a Python script of the examples, which an install does not contain. It solves the puzzle in turns:
 
 ```text
-examples/sudoku/strategy.py [--store DIR] [--key NAME] [--view NAME] [--render FILE]
+examples/sudoku/strategy.py [--store DIR] [--key NAME] [--view NAME]
 ```
 
-It runs `praxis`, which it finds on `PATH`, for every read and every write, and links no crate of Praxis and no z3. Each turn runs `praxis query accepted` and `praxis query goals` in the named view, writes the claims of one deduction with `praxis claim` under the private key that `--key` names, runs `praxis work` on the claims with premises that it wrote, and prints the line of each run. It passes its `--store` and `--view` to each command that it runs. With `--render FILE`, it adds to FILE, the store's [`render` file](23-web-interface.md#the-render-file), a line for each cell that it states: the word `cell-R-C-D` and the id of the statement. Where its two rules give no cell, it supposes that an empty cell holds a digit and writes the refutation of the first supposition that reaches a dead end, as [the Sudoku](28-sudoku.md#the-strategy) describes; when no cell is empty, it writes the claim that the 81 cells imply the goal. It exits 0 when every goal of the named view is accepted, exits 1 when it is stuck, and exits 2, with that command's line on standard error, when a `praxis` command fails. A line on standard error states each turn.
+It runs `praxis`, which it finds on `PATH`, for every read and every write, and links no crate of Praxis and no z3. Each turn runs `praxis query accepted` and `praxis query goals` in the named view, writes the claims of one deduction with `praxis claim` under the private key that `--key` names, runs `praxis work` on the claims with premises that it wrote, and prints the line of each run. It passes its `--store` and `--view` to each command that it runs. Where its two rules give no cell, it supposes that an empty cell holds a digit and writes the refutation of the first supposition that reaches a dead end, as [the Sudoku](28-sudoku.md#the-strategy) describes; when no cell is empty, it writes the claim that the 81 cells imply the goal. It exits 0 when every goal of the named view is accepted, exits 1 when it is stuck, and exits 2, with that command's line on standard error, when a `praxis` command fails. A line on standard error states each turn.
 
 The strategy of [the competing hypotheses](40-hypotheses.md) is a second Python script of the examples, with the same three options:
 
@@ -211,7 +211,7 @@ examples/hypotheses/strategy.py [--store DIR] [--key NAME] [--view NAME]
 
 It runs `praxis` for every read and every write, as the Sudoku's script does, and it brings z3, as [a strategy brings its own solver](20-writing-a-strategy.md#a-strategy-brings-its-own-solver): its first line runs it through `uv` with one exact version of z3's package for Python, which `uv` installs for the run. A run lists the hypotheses, the denials, the rules, the facts, and the items with `praxis query`, by the logic kit's relations `cause` and `uses`, and runs `praxis context` on each. It asks z3 for the unsat core of each refutation, each elimination, and each NOT, writes each with `praxis claim`, runs `praxis work` on the claims, and prints the line of each run. It exits 0 when it has done so, and exits 2, with that command's line on standard error, when a `praxis` command fails, as `praxis query` fails where no statement asserts that a hypothesis is the cause.
 
-The strategy of [the spreadsheet](39-spreadsheet.md) is a third Python script of the examples, with the four options of the Sudoku's script:
+The strategy of [the spreadsheet](39-spreadsheet.md) is a third Python script of the examples, with those three options and a fourth, `--render FILE`:
 
 ```text
 examples/spreadsheet/strategy.py [--store DIR] [--key NAME] [--view NAME] [--render FILE]

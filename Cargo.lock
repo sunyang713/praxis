@@ -2330,6 +2330,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "praxis-examples"
+version = "0.0.0"
+dependencies = [
+ "praxis",
+ "praxis-islands",
+ "praxis-log",
+ "praxis-scene",
+]
+
+[[package]]
 name = "praxis-islands"
 version = "0.0.0"
 dependencies = [

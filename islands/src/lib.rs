@@ -2,8 +2,8 @@ use futures_channel::mpsc::{UnboundedSender, unbounded};
 use futures_util::StreamExt;
 use praxis_scene::camera::{self, Camera};
 use praxis_scene::{
-    Item, Marks, Render, Scene, State, World, acted, encode, item, opening, probe, real, renders,
-    scene, summary, world,
+    Item, Marks, Render, Scene, State, Surface, World, acted, encode, item, opening, probe, real,
+    renders, scene, summary, world,
 };
 use std::collections::BTreeMap;
 use std::rc::Rc;
@@ -35,6 +35,7 @@ struct App {
 struct Model {
     stores: Vec<String>,
     renders: BTreeMap<String, Render>,
+    pages: &'static [Surface],
     motion: u32,
     held: BTreeMap<String, Held>,
     state: State,
@@ -403,7 +404,7 @@ fn draw(model: Model, from: &[State]) -> (Model, Vec<Effect>) {
                 .marks(&held.world.basis(before), &held.world.basis(&state)),
             None => Ok(Rc::new(Marks::new())),
         } {
-            Ok(marks) => match scene(&held.world, &model.stores, &state, &marks) {
+            Ok(marks) => match scene(&held.world, &model.stores, &state, &marks, model.pages) {
                 Ok(drawn) => drawn,
                 Err(e) => failed(&e),
             },
@@ -1153,7 +1154,7 @@ fn on<E: JsCast + 'static>(
     closure.forget();
 }
 
-async fn begin() -> Done {
+async fn begin(pages: &'static [Surface]) -> Done {
     let window = web_sys::window().ok_or_else(|| told("no window"))?;
     let document = window.document().ok_or_else(|| told("no document"))?;
     let root = document
@@ -1207,6 +1208,7 @@ async fn begin() -> Done {
                     Model {
                         stores,
                         renders,
+                        pages,
                         motion,
                         held: BTreeMap::new(),
                         state,
@@ -1233,9 +1235,13 @@ async fn begin() -> Done {
     Ok(())
 }
 
+pub fn run(pages: &'static [Surface]) {
+    spawn_local(async move {
+        report(begin(pages).await);
+    });
+}
+
 #[wasm_bindgen]
 pub fn start() {
-    spawn_local(async {
-        report(begin().await);
-    });
+    run(&[]);
 }

@@ -30,7 +30,6 @@ READ = {
 class Options(NamedTuple):
     read: tuple
     write: tuple
-    render: tuple
 
 
 class Unit(NamedTuple):
@@ -94,13 +93,7 @@ def claimed(options, *words):
 
 def stated(options, fact):
     kind, *numbers = fact
-    label = claimed(options, FORMS[kind].format(*numbers))
-    for path in options.render if kind == "holds" else ():
-        line = "cell-{}-{}-{} {}\n".format(*numbers, label)
-        with open(path, "r+", encoding="utf-8") as render:
-            if line not in render.readlines():
-                render.write(line)
-    return label
+    return claimed(options, FORMS[kind].format(*numbers))
 
 
 def premised(premises):
@@ -399,11 +392,6 @@ def main(words):
     parser.add_argument("--store", metavar="DIR", help="the folder of the store")
     parser.add_argument("--key", metavar="NAME", help="the key that signs each claim")
     parser.add_argument("--view", metavar="NAME", help="the named view that it reads")
-    parser.add_argument(
-        "--render",
-        metavar="FILE",
-        help="the store's render file, which gains a line for each cell that it states",
-    )
     given = parser.parse_args(words)
     options = Options(
         read=tuple(
@@ -418,7 +406,6 @@ def main(words):
             if value is not None
             for word in (flag, value)
         ),
-        render=tuple(path for path in (given.render,) if path is not None),
     )
     try:
         ended = next(

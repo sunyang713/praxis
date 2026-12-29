@@ -1,7 +1,7 @@
 use praxis_core::{discover, entries, framed, hex, open};
 use praxis_scene::{
-    Marks, Order, Render, State, camera, decode, encode, opening, printed, probe, renders, scene,
-    sheets, summary, world,
+    Marks, Order, Render, State, Surface, camera, decode, encode, opening, printed, probe, renders,
+    scene, sheets, summary, world,
 };
 use std::collections::BTreeSet;
 use std::env;
@@ -68,6 +68,8 @@ struct Site {
     hosts: [String; 2],
     render: fn(&Path) -> Vec<String>,
     wrote: fn(&Path, &str),
+    pages: &'static [Surface],
+    starts: &'static [&'static str],
 }
 
 enum Reply {
@@ -156,6 +158,8 @@ pub fn main(
     args: &[String],
     render: fn(&Path) -> Vec<String>,
     wrote: fn(&Path, &str),
+    pages: &'static [Surface],
+    starts: &'static [&'static str],
 ) -> ExitCode {
     let ran = (|| -> Result<(), Box<dyn Error>> {
         let start = env::current_dir()?;
@@ -236,6 +240,8 @@ pub fn main(
             hosts,
             render,
             wrote,
+            pages,
+            starts,
         };
         let quiet = || site([String::new(), String::new()]);
         if let Some(out) = &options.site {
@@ -334,16 +340,21 @@ fn listed(site: &Site) -> String {
     names(site).iter().map(|name| format!("{name}\n")).collect()
 }
 
-fn page() -> String {
+fn page(site: &Site) -> String {
     format!(
         "<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n\
          <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n\
          <title>Praxis</title>\n<style>\n{TOKENS}{}</style>\n</head>\n<body>\n\
          <div id=\"app\"></div>\n<script type=\"module\">\n\
-         import init, {{ start }} from \"./praxis_islands.js\";\n\
+         import init, {{ {} }} from \"./praxis_islands.js\";\n\
          await init({{ module_or_path: new URL(\"./praxis_islands_bg.wasm\", import.meta.url) }});\n\
-         start();\n</script>\n</body>\n</html>\n",
-        sheets()
+         {}</script>\n</body>\n</html>\n",
+        sheets(site.pages),
+        site.starts.join(", "),
+        site.starts
+            .iter()
+            .map(|name| format!("{name}();\n"))
+            .collect::<String>()
     )
 }
 
@@ -424,7 +435,7 @@ fn reply(site: &Site, target: &str) -> Reply {
             .and_then(|store| site.stores.iter().find(|served| served.name == store))
     };
     match (name, ending(".log"), ending(".view")) {
-        ("" | "index.html", ..) => found(HTML, page().into_bytes()),
+        ("" | "index.html", ..) => found(HTML, page(site).into_bytes()),
         ("stores", ..) => found(TEXT, listed(site).into_bytes()),
         ("events", ..) => picked(site, &State::parse(asked).store).map_or_else(
             |e| missing(&e),
@@ -703,7 +714,7 @@ fn written(out: &Path, site: &Site) -> Result<Vec<String>, Box<dyn Error>> {
         std::fs::remove_dir_all(&next)?;
     }
     std::fs::create_dir_all(&next)?;
-    std::fs::write(next.join("index.html"), page())?;
+    (site.wrote)(&next.join("index.html"), &page(site));
     ["praxis_islands.js", "praxis_islands_bg.wasm"]
         .iter()
         .try_for_each(|name| -> Result<(), Box<dyn Error>> {
@@ -775,11 +786,11 @@ fn shown(site: &Site, options: &Options, address: &str) -> Result<String, Box<dy
             let drawn = match &options.from {
                 Some(from) => {
                     match made.marks(&made.basis(&State::parse(from)), &made.basis(&state)) {
-                        Ok(marks) => scene(&made, &names(site), &state, &marks),
+                        Ok(marks) => scene(&made, &names(site), &state, &marks, site.pages),
                         Err(e) => Err(e),
                     }
                 }
-                None => scene(&made, &names(site), &state, &Marks::new()),
+                None => scene(&made, &names(site), &state, &Marks::new(), site.pages),
             };
             match drawn {
                 Ok(drawn) => {
@@ -886,7 +897,7 @@ fn measured(site: &Site, clock: &dyn Fn() -> Instant) -> Result<Vec<String>, Box
                     };
                     let drawing = clock();
                     match made.marks(&made.basis(&before), &made.basis(&now)) {
-                        Ok(marks) => match scene(&made, &stores, &now, &marks) {
+                        Ok(marks) => match scene(&made, &stores, &now, &marks, site.pages) {
                             Ok(_) => Ok((drawing.elapsed(), sweep, at)),
                             Err(e) => Err(e),
                         },

@@ -312,6 +312,8 @@ fn main() -> ExitCode {
                 }
             },
             |path, text| std::fs::write(path, text).unwrap(),
+            &[],
+            &["start"],
         ),
         ["verify"] | ["verify", "--store", _] => {
             let start = std::env::current_dir().unwrap();

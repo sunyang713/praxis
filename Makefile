@@ -27,20 +27,26 @@ target/libexec/praxis: target/release FORCE
 	mkdir -p target/libexec/praxis
 	cp $(built) target/libexec/praxis
 
-check: all .
+target/pages: all . FORCE
+	cargo --config "target.'cfg(all())'.rustflags=[\"--remap-path-prefix=$$HOME=/home\"]" --config "env.CXXFLAGS=\"-ffile-prefix-map=$$HOME=/home\"" --config profile.release.strip=false --config 'profile.release.opt-level="z"' --config profile.release.codegen-units=1 build --release --locked --package praxis-examples --bin examples-pages --target wasm32-unknown-unknown $(WRAPPER)
+	cargo --config "target.'cfg(all())'.rustflags=[\"--remap-path-prefix=$$HOME=/home\"]" --config "env.CXXFLAGS=\"-ffile-prefix-map=$$HOME=/home\"" run --release --locked --package praxis-bind $(WRAPPER) -- target/wasm32-unknown-unknown/release/examples-pages.wasm target/pages
+	cargo --config "target.'cfg(all())'.rustflags=[\"--remap-path-prefix=$$HOME=/home\"]" --config "env.CXXFLAGS=\"-ffile-prefix-map=$$HOME=/home\"" rustc --release --locked --package praxis-examples --bin examples-wui $(WRAPPER) -- -C "link-arg=-Wl,-sectcreate,__DATA,__wui_js,$$PWD/target/pages/examples-pages.js" -C "link-arg=-Wl,-sectcreate,__DATA,__wui_wasm,$$PWD/target/pages/examples-pages_bg.wasm"
+	cp target/release/examples-wui target/pages
+
+check: all target/pages .
 	cargo nextest run --config "target.'cfg(all())'.rustflags=[\"--remap-path-prefix=$$HOME=/home\"]" --config "env.CXXFLAGS=\"-ffile-prefix-map=$$HOME=/home\"" --release $(WRAPPER)
 	cargo deny --workspace check licenses
 
 site: target/site
 
-target/site: all . FORCE
+target/site: all target/pages . FORCE
 	rm -rf target/examples target/site
 	mkdir -p target/examples
 	for store in $(stores); do cp -R examples/$$store target/examples/$$store && (cd target/examples/$$store && PATH="$$OLDPWD/target/release:$$PATH" sh claims) && target/release/praxis verify --store target/examples/$$store || exit 1; done
 	target/release/site target/site https://github.com/sunyang713/praxis/blob/master docs/README.md docs/[0-9]*.md SPEC.md
 	mkdir -p target/site/logs
 	for store in $(stores); do target/release/praxis log --store target/examples/$$store > target/site/logs/$$store.txt || exit 1; done
-	target/release/praxis wui --site target/site/stores $$(printf ' --store target/examples/%s' $(stores))
+	target/pages/examples-wui --site target/site/stores --store target/examples/constitution --store target/examples/drone --store target/examples/drone-2 --store target/examples/duck-rabbit --store target/examples/fleet --store target/examples/fleet-2 --store target/examples/hypotheses --store target/examples/hypotheses-2 --store target/examples/parcel --store target/examples/release --store target/examples/schools --store target/examples/schools-2 --store target/examples/socrates --store target/examples/spreadsheet --store target/examples/spreadsheet-2 --store target/examples/sudoku --store target/examples/sudoku-2 --store target/examples/tracker --store target/examples/tracker-2 --store target/examples/wardrobe --store target/examples/wardrobe-2
 
 install: $(DESTDIR)$(prefix)
 
