@@ -8,6 +8,8 @@ crate-type = ["cdylib", "rlib"]
 test = false
 
 [dependencies]
+futures-channel = "*"
+futures-util = "*"
 js-sys = "0.3"
 praxis-scene = { path = "../scene" }
 wasm-bindgen = "0.2"

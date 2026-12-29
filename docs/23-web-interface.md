@@ -66,7 +66,7 @@ The rows of the trust, of the claims set aside, and of the goals wrap onto as ma
 
 ## The scene
 
-The application is a pure function and a renderer. The function, `scene` of `scene/src/shell.rs`, takes the state, the log, and the view's file and returns a scene, where the state is the address with the page and the parts of the store's [`render` file](#the-render-file), and `acted` returns the state that an event leads to. The renderer, `islands/src/lib.rs`, draws a scene and reports events, and holds no view's logic: a stage's opening camera is `opening` of `scene/src/hood.rs`, a function of the scene and the size of the stage. `praxis wui --scene ADDRESS` prints the scene that the function returns, and with `--room WIDTHxHEIGHT` also the camera at which the stage of that scene opens at that many CSS pixels, so every test of the interface reads the built program and none needs a browser.
+The application is a pure function and a renderer. The function, `scene` of `scene/src/shell.rs`, takes the state, the log, the view's file, and the marks of the change that led to the state, and returns a scene, where the state is the address with the page and the parts of the store's [`render` file](#the-render-file), and `acted` returns the state that an event leads to. The renderer, `islands/src/lib.rs`, draws a scene and reports events, and holds no view's logic: a stage's opening camera is `opening` of `scene/src/hood.rs`, a function of the scene and the size of the stage. The renderer's state is one value: the state of the address, each log that the renderer has loaded, the scene that it last drew, the camera, and the timers and the feed that it has started. Each event is a function from that value to the next value and the effects to perform, such as a drawing, a request, or a timer, and the renderer applies the events in the order in which they arrive. `praxis wui --scene ADDRESS` prints the scene that the function returns, and with `--room WIDTHxHEIGHT` also the camera at which the stage of that scene opens at that many CSS pixels, so every test of the interface reads the built program and none needs a browser.
 
 A scene is data: its address, its title, its marks, and a tree of items.
 
@@ -85,7 +85,7 @@ The renderer keeps an element for each item by its tag and its key, so an item t
 
 ### The marks of a change
 
-On every change of state, of the position, the trust, the claims set aside, or the log itself, the function computes the view before and the view after and takes the core's `diff` in both directions. Each key gets at most one mark, and the renderer sets it on every element that shows the key, whichever view drew it, so no view writes a transition of its own.
+On every change of state, of the position, the trust, the claims set aside, or the log itself, `marks` of `scene/src/world.rs` computes the view before and the view after and takes the core's `diff` in both directions, and `scene` takes the marks. Each key gets at most one mark, and the renderer sets it on every element that shows the key, whichever view drew it, so no view writes a transition of its own.
 
 | Mark | The key |
 |---|---|

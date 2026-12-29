@@ -1,8 +1,9 @@
 use crate::state::{Order, Render, State};
 use praxis_kit::Parsed;
 use praxis_log::{Action, Log, Reason, Term, VOCABULARY, View, query, seen, worse};
-use std::cell::{OnceCell, RefCell};
+use quick_cache::sync::Cache;
 use std::collections::{BTreeMap, BTreeSet};
+use std::hash::{Hash, Hasher};
 use std::rc::Rc;
 
 const KEPT: usize = 512;
@@ -213,6 +214,19 @@ impl Mark {
     }
 }
 
+impl Hash for Basis {
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        (
+            self.order.word(),
+            self.count,
+            &self.keys,
+            &self.aside,
+            &self.goals,
+        )
+            .hash(state);
+    }
+}
+
 pub type Marks = BTreeMap<String, Mark>;
 
 pub struct Read {
@@ -280,7 +294,7 @@ pub fn glyph(states: &[&str]) -> &'static str {
     .map_or("○", |(_, glyph)| glyph)
 }
 
-type Memo<K, V> = RefCell<BTreeMap<K, Rc<V>>>;
+type Memo<K, V> = Cache<K, Rc<V>>;
 
 pub struct World {
     pub log: Log,
@@ -292,7 +306,7 @@ pub struct World {
     pub written: BTreeSet<String>,
     parsed: Vec<Parsed>,
     ordered: Rc<Vec<Action>>,
-    derivation: OnceCell<Result<Rc<Vec<Action>>, String>>,
+    derivation: Memo<(), Vec<Action>>,
     reads: Memo<Basis, Read>,
     marks: Memo<(Basis, Basis), Marks>,
     hits: Memo<(Basis, String), Vec<bool>>,
@@ -443,31 +457,22 @@ pub fn world(stream: &[u8], file: &str) -> Result<World, String> {
         whole,
         parsed,
         log,
-        derivation: OnceCell::new(),
-        reads: RefCell::default(),
-        marks: RefCell::default(),
-        hits: RefCell::default(),
+        derivation: Cache::new(KEPT),
+        reads: Cache::new(KEPT),
+        marks: Cache::new(KEPT),
+        hits: Cache::new(KEPT),
     })
 }
 
-fn kept<K: Ord + Clone, V>(
+fn kept<K: Hash + Eq + Clone, V>(
     memo: &Memo<K, V>,
     key: &K,
     make: impl FnOnce() -> Result<V, String>,
 ) -> Result<Rc<V>, String> {
-    let known = memo.borrow().get(key).cloned();
-    match known {
-        Some(value) => Ok(value),
-        None => {
-            let made = Rc::new(make()?);
-            let full = memo.borrow().len() >= KEPT;
-            if full {
-                memo.borrow_mut().clear();
-            }
-            memo.borrow_mut().insert(key.clone(), Rc::clone(&made));
-            Ok(made)
-        }
-    }
+    memo.get_or_insert_with(key, || match make() {
+        Ok(made) => Ok(Rc::new(made)),
+        Err(e) => Err(e),
+    })
 }
 
 fn named(read: View, (name, text): &(&str, &str)) -> Result<View, String> {
@@ -598,7 +603,9 @@ impl World {
     pub fn actions(&self, order: Order) -> Result<Rc<Vec<Action>>, String> {
         match order {
             Order::Log => Ok(Rc::clone(&self.ordered)),
-            Order::Derivation => self.derivation.get_or_init(|| self.derived()).clone(),
+            Order::Derivation => self
+                .derivation
+                .get_or_insert_with(&(), || self.derived()),
         }
     }
 

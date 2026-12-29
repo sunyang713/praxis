@@ -1,7 +1,7 @@
 use praxis_core::{discover, entries, framed, hex, open};
 use praxis_scene::{
-    Order, Render, State, camera, decode, encode, opening, printed, probe, renders, scene, sheets,
-    summary, world,
+    Marks, Order, Render, State, camera, decode, encode, opening, printed, probe, renders, scene,
+    sheets, summary, world,
 };
 use std::collections::BTreeSet;
 use std::env;
@@ -772,22 +772,30 @@ fn shown(site: &Site, options: &Options, address: &str) -> Result<String, Box<dy
                 .collect())
         }
         None => {
-            let drawn = scene(
-                &made,
-                &names(site),
-                &state,
-                options.from.as_deref().map(State::parse).as_ref(),
-            )?;
-            let aimed = options
-                .room
-                .as_deref()
-                .map(stage)
-                .transpose()?
-                .and_then(|room| opening(std::slice::from_ref(&drawn.root), room));
-            let told = aimed.map_or_else(String::new, |aim| {
-                format!("camera {}\n", camera::transform(aim))
-            });
-            Ok(format!("{}{told}", printed(&drawn, &name, &stated)))
+            let drawn = match &options.from {
+                Some(from) => {
+                    match made.marks(&made.basis(&State::parse(from)), &made.basis(&state)) {
+                        Ok(marks) => scene(&made, &names(site), &state, &marks),
+                        Err(e) => Err(e),
+                    }
+                }
+                None => scene(&made, &names(site), &state, &Marks::new()),
+            };
+            match drawn {
+                Ok(drawn) => {
+                    let aimed = options
+                        .room
+                        .as_deref()
+                        .map(stage)
+                        .transpose()?
+                        .and_then(|room| opening(std::slice::from_ref(&drawn.root), room));
+                    let told = aimed.map_or_else(String::new, |aim| {
+                        format!("camera {}\n", camera::transform(aim))
+                    });
+                    Ok(format!("{}{told}", printed(&drawn, &name, &stated)))
+                }
+                Err(e) => Err(e.into()),
+            }
         }
     }
 }
@@ -862,7 +870,7 @@ fn measured(site: &Site, clock: &dyn Fn() -> Instant) -> Result<Vec<String>, Box
                     },
                 )
             });
-            let times = sweeps
+            let timed = sweeps
                 .iter()
                 .flat_map(|(sweep, state)| {
                     (1..=total).map(move |at| (*sweep, state, at))
@@ -877,22 +885,32 @@ fn measured(site: &Site, clock: &dyn Fn() -> Instant) -> Result<Vec<String>, Box
                         ..state.clone()
                     };
                     let drawing = clock();
-                    scene(&made, &stores, &now, Some(&before))?;
-                    Ok((drawing.elapsed(), sweep, at))
+                    match made.marks(&made.basis(&before), &made.basis(&now)) {
+                        Ok(marks) => match scene(&made, &stores, &now, &marks) {
+                            Ok(_) => Ok((drawing.elapsed(), sweep, at)),
+                            Err(e) => Err(e),
+                        },
+                        Err(e) => Err(e),
+                    }
                 })
-                .collect::<Result<Vec<(Duration, &str, usize)>, String>>()?;
-            let sum: Duration = times.iter().map(|(time, ..)| *time).sum();
-            let (worst, sweep, at) = times.iter().max().copied().unwrap_or_default();
-            Ok(format!(
-                "{}: {total} actions in a log of {} bytes; the world built in {built:?}, the \
-                 order of derivation in {ordered:?}; {} scenes, the mean in {:?}, the worst in \
-                 {worst:?} at position {at} in {sweep}",
-                served.name,
-                bytes.len(),
-                times.len(),
-                sum.checked_div(u32::try_from(times.len().max(1))?)
-                    .unwrap_or_default(),
-            ))
+                .collect::<Result<Vec<(Duration, &str, usize)>, String>>();
+            match timed {
+                Ok(times) => {
+                    let sum: Duration = times.iter().map(|(time, ..)| *time).sum();
+                    let (worst, sweep, at) = times.iter().max().copied().unwrap_or_default();
+                    Ok(format!(
+                        "{}: {total} actions in a log of {} bytes; the world built in \
+                         {built:?}, the order of derivation in {ordered:?}; {} scenes, the mean \
+                         in {:?}, the worst in {worst:?} at position {at} in {sweep}",
+                        served.name,
+                        bytes.len(),
+                        times.len(),
+                        sum.checked_div(u32::try_from(times.len().max(1))?)
+                            .unwrap_or_default(),
+                    ))
+                }
+                Err(e) => Err(e.into()),
+            }
         })
         .collect()
 }

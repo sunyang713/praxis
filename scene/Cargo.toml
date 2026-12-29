@@ -9,3 +9,4 @@ test = false
 [dependencies]
 praxis-kit = { path = "../kit" }
 praxis-log = { path = "../log" }
+quick_cache = { version = "*", default-features = false }

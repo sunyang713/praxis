@@ -689,7 +689,7 @@ pub fn scene(
     world: &World,
     stores: &[String],
     state: &State,
-    from: Option<&State>,
+    marks: &Marks,
 ) -> Result<Scene, String> {
     let basis = world.basis(state);
     let total = world.whole.actions.len();
@@ -699,10 +699,6 @@ pub fn scene(
         ..basis.clone()
     })?;
     let base = world.read(&world.basis(&State::default()))?;
-    let marks = from.map_or_else(
-        || Ok(Rc::new(Marks::new())),
-        |before| world.marks(&world.basis(before), &basis),
-    )?;
     let first: Vec<&Surface> = match LIST
         .iter()
         .map(|surface| (surface.name.to_owned(), surface))
@@ -740,7 +736,7 @@ pub fn scene(
         end: &end,
         whole: &world.whole,
         depths: &world.depths,
-        marks: &marks,
+        marks,
         parts: &state.render.parts,
         query: &ask,
         probe: &look,

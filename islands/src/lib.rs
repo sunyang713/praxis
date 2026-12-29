@@ -1,9 +1,10 @@
+use futures_channel::mpsc::{UnboundedSender, unbounded};
+use futures_util::StreamExt;
 use praxis_scene::camera::{self, Camera};
 use praxis_scene::{
-    Item, Render, Scene, State, World, acted, encode, item, opening, probe, real, renders, scene,
-    summary, world,
+    Item, Marks, Render, Scene, State, World, acted, encode, item, opening, probe, real, renders,
+    scene, summary, world,
 };
-use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
 use std::rc::Rc;
 use wasm_bindgen::prelude::*;
@@ -18,14 +19,6 @@ const SVG: &str = "http://www.w3.org/2000/svg";
 
 type Done = Result<(), JsValue>;
 
-type Hit = (Option<String>, String);
-
-#[derive(Clone, Copy)]
-enum Entry {
-    Push,
-    Replace,
-}
-
 struct Held {
     world: Rc<World>,
     stream: Vec<u8>,
@@ -36,19 +29,39 @@ struct App {
     window: Window,
     document: Document,
     root: Element,
+    events: UnboundedSender<Step>,
+}
+
+struct Model {
     stores: Vec<String>,
     renders: BTreeMap<String, Render>,
-    still: bool,
-    held: RefCell<BTreeMap<String, Held>>,
-    state: RefCell<State>,
-    last: RefCell<Vec<Item>>,
-    camera: Cell<Option<Camera>>,
-    drag: Cell<Option<(Camera, f64, f64)>>,
-    scrubbing: Cell<bool>,
-    playing: Cell<Option<i32>>,
-    typing: Cell<Option<i32>>,
-    settling: Cell<Option<i32>>,
-    feed: RefCell<Option<EventSource>>,
+    motion: u32,
+    held: BTreeMap<String, Held>,
+    state: State,
+    last: Vec<Item>,
+    camera: Vec<Camera>,
+    drag: Vec<(Camera, f64, f64)>,
+    scrubbing: Vec<i32>,
+    playing: Vec<i32>,
+    typing: Vec<i32>,
+    settling: Vec<i32>,
+    feed: Vec<EventSource>,
+}
+
+type Effect = Box<dyn FnOnce(&Rc<App>, &Model)>;
+
+type Step = Box<dyn FnOnce(Model) -> (Model, Vec<Effect>)>;
+
+fn effect(run: impl FnOnce(&Rc<App>, &Model) + 'static) -> Effect {
+    Box::new(run)
+}
+
+fn send(app: &App, step: impl FnOnce(Model) -> (Model, Vec<Effect>) + 'static) {
+    app.events.unbounded_send(Box::new(step)).unwrap();
+}
+
+fn led((model, effects): (Model, Vec<Effect>), first: Effect) -> (Model, Vec<Effect>) {
+    (model, std::iter::once(first).chain(effects).collect())
 }
 
 fn report(done: Done) {
@@ -168,82 +181,95 @@ fn leave(app: &App, el: &Element, clock: u32) {
     }
 }
 
-fn sync(
-    app: &App,
-    parent: &Element,
-    old: &[Item],
-    new: &[Item],
-    clock: u32,
-    entered: &RefCell<Vec<Element>>,
-) -> Done {
+fn sync(app: &App, parent: &Element, old: &[Item], new: &[Item], clock: u32) -> Vec<Element> {
     if old == new {
-        return Ok(());
-    }
-    let live: Vec<Element> = offspring(parent)
-        .into_iter()
-        .filter(|el| !el.class_list().contains("leaving"))
-        .collect();
-    let known: BTreeMap<String, &Element> = live
-        .iter()
-        .filter_map(|el| el.get_attribute("data-slot").map(|slot| (slot, el)))
-        .collect();
-    let before: BTreeMap<String, &Item> = old
-        .iter()
-        .enumerate()
-        .map(|(index, item)| (named(item, index), item))
-        .collect();
-    let kept = new
-        .iter()
-        .enumerate()
-        .map(|(index, item)| {
-            let slot = named(item, index);
-            let (el, was) = match known.get(&slot) {
-                Some(el) => ((*el).clone(), before.get(&slot).copied()),
-                None => {
-                    let made = match item.tag {
-                        "svg" | "line" => app.document.create_element_ns(Some(SVG), item.tag),
-                        tag => app.document.create_element(tag),
-                    }?;
-                    made.set_attribute("data-slot", &slot)?;
-                    (made, None)
+        Vec::new()
+    } else {
+        let live: Vec<Element> = offspring(parent)
+            .into_iter()
+            .filter(|el| !el.class_list().contains("leaving"))
+            .collect();
+        let known: BTreeMap<String, &Element> = live
+            .iter()
+            .flat_map(|el| match el.get_attribute("data-slot") {
+                Some(slot) => vec![(slot, el)],
+                None => Vec::new(),
+            })
+            .collect();
+        let before: BTreeMap<String, &Item> = old
+            .iter()
+            .enumerate()
+            .map(|(index, item)| (named(item, index), item))
+            .collect();
+        let kept: Vec<(Element, Vec<Element>)> = new
+            .iter()
+            .enumerate()
+            .map(|(index, item)| {
+                let slot = named(item, index);
+                let was = match (known.contains_key(&slot), before.get(&slot)) {
+                    (true, Some(was)) => Some(*was),
+                    _ => None,
+                };
+                let el = match known.get(&slot) {
+                    Some(el) => (*el).clone(),
+                    None => {
+                        let made = match item.tag {
+                            "svg" | "line" => app.document.create_element_ns(Some(SVG), item.tag),
+                            tag => app.document.create_element(tag),
+                        }
+                        .unwrap();
+                        report(made.set_attribute("data-slot", &slot));
+                        made
+                    }
+                };
+                let within = if was == Some(item) {
+                    Vec::new()
+                } else {
+                    report(dress(app, &el, was, item));
+                    sync(
+                        app,
+                        &el,
+                        match was {
+                            Some(was) => was.children.as_slice(),
+                            None => &[],
+                        },
+                        &item.children,
+                        clock,
+                    )
+                };
+                match (known.contains_key(&slot), clock) {
+                    (false, 1..) => {
+                        report(el.class_list().add_1("entering"));
+                        (el.clone(), within.into_iter().chain([el]).collect())
+                    }
+                    _ => (el, within),
                 }
-            };
-            if was != Some(item) {
-                dress(app, &el, was, item)?;
-                sync(
-                    app,
-                    &el,
-                    was.map(|was| was.children.as_slice()).unwrap_or_default(),
-                    &item.children,
-                    clock,
-                    entered,
-                )?;
-            }
-            if !known.contains_key(&slot) && clock > 0 {
-                el.class_list().add_1("entering")?;
-                entered.borrow_mut().push(el.clone());
-            }
-            Ok(el)
-        })
-        .collect::<Result<Vec<Element>, JsValue>>()?;
-    if live != kept {
-        live.iter()
-            .filter(|el| !kept.contains(el))
-            .for_each(|el| leave(app, el, clock));
-        kept.iter().rev().try_fold(
-            None,
-            |next: Option<Element>, el| -> Result<Option<Element>, JsValue> {
-                if el.parent_element().as_ref() != Some(parent) || follower(el) != next {
-                    parent.insert_before(
-                        el,
-                        next.as_ref().map(|next| -> &web_sys::Node { next }),
-                    )?;
+            })
+            .collect();
+        let now: Vec<Element> = kept.iter().map(|(el, _)| el.clone()).collect();
+        if live != now {
+            live.iter()
+                .filter(|el| !now.contains(el))
+                .for_each(|el| leave(app, el, clock));
+            drop(now.iter().rev().fold(None::<Element>, |next, el| {
+                if el.parent_element() != Some(parent.clone()) || follower(el) != next {
+                    drop(
+                        parent
+                            .insert_before(
+                                el,
+                                match &next {
+                                    Some(next) => Some::<&web_sys::Node>(next),
+                                    None => None,
+                                },
+                            )
+                            .unwrap(),
+                    );
                 }
-                Ok(Some(el.clone()))
-            },
-        )?;
+                Some(el.clone())
+            }));
+        }
+        kept.into_iter().flat_map(|(_, entered)| entered).collect()
     }
-    Ok(())
 }
 
 fn follower(el: &Element) -> Option<Element> {
@@ -251,148 +277,206 @@ fn follower(el: &Element) -> Option<Element> {
         .find(|next| !next.class_list().contains("leaving"))
 }
 
-fn chosen(app: &App, state: &State) -> String {
-    if state.store.is_empty() {
-        app.stores.first().cloned().unwrap_or_default()
-    } else {
-        state.store.clone()
+fn chosen(stores: &[String], state: &State) -> String {
+    match (state.store.as_str(), stores.first()) {
+        ("", Some(first)) => first.clone(),
+        _ => state.store.clone(),
     }
 }
 
-fn current(app: &App) -> Option<Rc<World>> {
-    let name = chosen(app, &app.state.borrow());
-    app.held
-        .borrow()
-        .get(&name)
-        .map(|held| Rc::clone(&held.world))
+fn left(model: &Model) -> usize {
+    match model.held.get(&chosen(&model.stores, &model.state)) {
+        Some(held) => held
+            .world
+            .whole
+            .actions
+            .len()
+            .saturating_sub(held.world.basis(&model.state).count),
+        None => 0,
+    }
 }
 
-fn frame(app: &App) -> Done {
-    let Some(plane) = app
+fn frame(app: &Rc<App>, model: &Model) {
+    match app
         .document
-        .query_selector(".surface:not(.leaving) > .stage > .plane")?
-    else {
-        app.camera.set(None);
-        return Ok(());
-    };
-    let Some(stage) = plane.parent_element() else {
-        return Ok(());
-    };
-    let room = (
-        f64::from(stage.client_width()),
-        f64::from(stage.client_height()),
-    );
-    let aimed = app
-        .camera
-        .get()
-        .or_else(|| opening(&app.last.borrow(), room));
-    app.camera.set(aimed);
-    match (aimed, plane.dyn_ref::<HtmlElement>()) {
-        (Some(aim), Some(plane)) => plane
-            .style()
-            .set_property("transform", &camera::transform(aim)),
-        _ => Ok(()),
+        .query_selector(".surface:not(.leaving) > .stage > .plane")
+        .unwrap()
+    {
+        Some(plane) => match plane.parent_element() {
+            Some(stage) => {
+                let aimed: Vec<Camera> = match (
+                    model.camera.first(),
+                    opening(
+                        &model.last,
+                        (
+                            f64::from(stage.client_width()),
+                            f64::from(stage.client_height()),
+                        ),
+                    ),
+                ) {
+                    (Some(camera), _) => vec![*camera],
+                    (None, Some(camera)) => vec![camera],
+                    (None, None) => Vec::new(),
+                };
+                match (aimed.first(), plane.dyn_ref::<HtmlElement>()) {
+                    (Some(&aim), Some(plane)) => report(
+                        plane
+                            .style()
+                            .set_property("transform", &camera::transform(aim)),
+                    ),
+                    _ => (),
+                }
+                send(app, move |model| {
+                    (
+                        Model {
+                            camera: aimed,
+                            ..model
+                        },
+                        Vec::new(),
+                    )
+                });
+            }
+            None => (),
+        },
+        None => send(app, |model| {
+            (
+                Model {
+                    camera: Vec::new(),
+                    ..model
+                },
+                Vec::new(),
+            )
+        }),
     }
 }
 
-fn lit(app: &App) -> Done {
-    match app.document.query_selector(".play")? {
-        Some(button) => button.set_attribute(
+fn lit(app: &Rc<App>, model: &Model) {
+    match app.document.query_selector(".play").unwrap() {
+        Some(button) => report(attribute(
+            &button,
             "data-on",
-            if app.playing.get().is_some() {
-                "1"
-            } else {
-                "0"
+            match model.playing.first() {
+                Some(_) => "1",
+                None => "0",
             },
-        ),
-        None => Ok(()),
+        )),
+        None => (),
     }
 }
 
-fn draw(app: &App, from: Option<&State>) -> Done {
+fn readout(app: &App, text: String) {
+    match app.document.query_selector(".readout").unwrap() {
+        Some(readout) => readout.set_text_content(Some(&text)),
+        None => (),
+    }
+}
+
+fn replaced(app: &App, url: String) {
+    let history = app.window.history().unwrap();
+    report(history.replace_state_with_url(&JsValue::NULL, "", Some(&url)));
+}
+
+fn failed(cause: &str) -> Scene {
+    Scene {
+        title: "Praxis".to_owned(),
+        root: item("main", "failed").with([
+            item("h1", "").text("praxis wui could not draw the store"),
+            item("pre", "").text(cause),
+        ]),
+        ..Scene::default()
+    }
+}
+
+fn draw(model: Model, from: &[State]) -> (Model, Vec<Effect>) {
+    let name = chosen(&model.stores, &model.state);
     let state = State {
-        render: match app
-            .renders
-            .get(&encode(&chosen(app, &app.state.borrow())))
-        {
+        render: match model.renders.get(&encode(&name)) {
             Some(render) => render.clone(),
             None => Render::default(),
         },
-        ..app.state.borrow().clone()
+        ..model.state.clone()
     };
-    let drawn = current(app)
-        .ok_or_else(|| {
-            format!(
-                "the store {} is not loaded; the console has the cause",
-                chosen(app, &state)
-            )
-        })
-        .and_then(|world| scene(&world, &app.stores, &state, from))
-        .unwrap_or_else(|e| Scene {
-            title: "Praxis".to_owned(),
-            root: item("main", "failed").with([
-                item("h1", "").text("praxis wui could not draw the store"),
-                item("pre", "").text(&e),
-            ]),
-            ..Scene::default()
-        });
-    let clock = if app.still { 0 } else { drawn.clock };
-    app.document.set_title(&drawn.title);
-    let entered = RefCell::new(Vec::new());
-    let before = app.last.take();
-    let now = vec![drawn.root];
-    sync(app, &app.root, &before, &now, clock, &entered)?;
-    drop(app.last.replace(now));
-    app.root.client_height();
-    entered
-        .borrow()
-        .iter()
-        .try_for_each(|el: &Element| el.class_list().remove_1("entering"))?;
-    each(&app.document.query_selector_all("[data-mark]")?)
-        .iter()
-        .try_for_each(|el| el.remove_attribute("data-mark"))?;
-    app.root.client_height();
-    drawn.marks.iter().try_for_each(|(key, mark)| {
-        each(
-            &app.document
-                .query_selector_all(&format!("[data-key=\"{key}\"]"))?,
-        )
-        .iter()
-        .try_for_each(|el| el.set_attribute("data-mark", mark))
-    })?;
-    frame(app)?;
-    lit(app)
+    let drawn = match model.held.get(&name) {
+        Some(held) => match match from.first() {
+            Some(before) => held
+                .world
+                .marks(&held.world.basis(before), &held.world.basis(&state)),
+            None => Ok(Rc::new(Marks::new())),
+        } {
+            Ok(marks) => match scene(&held.world, &model.stores, &state, &marks) {
+                Ok(drawn) => drawn,
+                Err(e) => failed(&e),
+            },
+            Err(e) => failed(&e),
+        },
+        None => failed(&format!(
+            "the store {name} is not loaded; the console has the cause"
+        )),
+    };
+    (
+        Model {
+            last: vec![drawn.root],
+            ..model
+        },
+        vec![effect(move |app, next| {
+            app.document.set_title(&drawn.title);
+            let entered = sync(
+                app,
+                &app.root,
+                &model.last,
+                &next.last,
+                drawn.clock * next.motion,
+            );
+            drop(app.root.get_bounding_client_rect());
+            entered
+                .iter()
+                .for_each(|el: &Element| report(el.class_list().remove_1("entering")));
+            each(&app.document.query_selector_all("[data-mark]").unwrap())
+                .iter()
+                .for_each(|el| report(el.remove_attribute("data-mark")));
+            drop(app.root.get_bounding_client_rect());
+            drawn.marks.iter().for_each(|(key, mark)| {
+                match app
+                    .document
+                    .query_selector_all(&format!("[data-key=\"{key}\"]"))
+                {
+                    Ok(shown) => each(&shown)
+                        .iter()
+                        .for_each(|el| report(el.set_attribute("data-mark", mark))),
+                    Err(e) => web_sys::console::error_1(&e),
+                }
+            });
+            frame(app, next);
+            lit(app, next);
+        })],
+    )
 }
 
-fn trail(app: &App, target: &Element) -> Vec<Hit> {
-    let slots: Vec<String> =
-        std::iter::successors(target.closest("[data-slot]").ok().flatten(), |el| {
-            el.parent_element()
-        })
-        .take_while(|el| *el != app.root)
-        .filter_map(|el| el.get_attribute("data-slot"))
-        .collect();
-    let last = app.last.borrow();
+fn path(app: &App, target: &Element) -> Vec<String> {
+    std::iter::successors(target.closest("[data-slot]").unwrap(), |el| {
+        el.parent_element()
+    })
+    .take_while(|el| *el != app.root)
+    .filter_map(|el| el.get_attribute("data-slot"))
+    .collect()
+}
+
+fn trail<'a>(last: &'a [Item], slots: &[String]) -> Vec<&'a Item> {
     slots
         .iter()
         .rev()
         .fold(
-            (Vec::new(), Some(last.as_slice())),
-            |(found, level): (Vec<Hit>, Option<&[Item]>), slot| {
-                match level.and_then(|items| {
-                    items
-                        .iter()
-                        .enumerate()
-                        .find(|(index, item)| named(item, *index) == *slot)
-                }) {
-                    Some((_, item)) => (
-                        std::iter::once((item.to.clone(), item.probe.clone()))
-                            .chain(found)
-                            .collect(),
-                        Some(item.children.as_slice()),
-                    ),
-                    None => (found, None),
-                }
+            (Vec::new(), last),
+            |(found, level): (Vec<&'a Item>, &'a [Item]), slot| match level
+                .iter()
+                .enumerate()
+                .find(|(index, item)| [named(item, *index)].contains(slot))
+            {
+                Some((_, item)) => (
+                    std::iter::once(item).chain(found).collect(),
+                    item.children.as_slice(),
+                ),
+                None => (found, &[]),
             },
         )
         .0
@@ -404,16 +488,7 @@ fn aimed(event: &Event) -> Option<Element> {
         .and_then(|target| target.dyn_into::<Element>().ok())
 }
 
-fn addressed(app: &App, entry: Entry) -> Done {
-    let url = format!("?{}", app.state.borrow());
-    let history = app.window.history()?;
-    match entry {
-        Entry::Push => history.push_state_with_url(&JsValue::NULL, "", Some(&url)),
-        Entry::Replace => history.replace_state_with_url(&JsValue::NULL, "", Some(&url)),
-    }
-}
-
-fn arrived(app: &Rc<App>, store: &str, data: &str) -> Done {
+fn arrived(model: Model, store: &str, data: &str) -> (Model, Vec<Effect>) {
     let (offset, hex) = data.split_once(' ').unwrap_or((data, ""));
     let more: Vec<u8> = (0..hex.len() / 2)
         .filter_map(|at| {
@@ -421,69 +496,108 @@ fn arrived(app: &Rc<App>, store: &str, data: &str) -> Done {
                 .and_then(|pair| u8::from_str_radix(pair, 16).ok())
         })
         .collect();
-    let grown = app.held.borrow().get(store).and_then(|held| {
-        offset
-            .parse::<usize>()
-            .ok()
-            .filter(|offset| *offset <= held.stream.len())
-            .and_then(|offset| more.get(held.stream.len() - offset..))
-            .filter(|rest| !rest.is_empty())
-            .map(|rest| {
-                (
-                    [held.stream.as_slice(), rest].concat(),
-                    held.file.clone(),
-                    held.world.whole.actions.len(),
+    match (model.held.get(store), offset.parse::<usize>()) {
+        (Some(held), Ok(offset)) => {
+            let stream: Vec<u8> = held
+                .stream
+                .iter()
+                .chain(
+                    more.iter()
+                        .skip(match held.stream.len().checked_sub(offset) {
+                            Some(known) => known,
+                            None => more.len(),
+                        }),
                 )
-            })
-    });
-    let Some((stream, file, total)) = grown else {
-        return Ok(());
-    };
-    let made = world(&stream, &file).map_err(|e| told(&e))?;
-    drop(app.held.borrow_mut().insert(
-        store.to_owned(),
-        Held {
-            world: Rc::new(made),
-            stream,
-            file,
-        },
-    ));
-    let state = app.state.borrow().clone();
-    if chosen(app, &state) == store {
-        draw(
-            app,
-            Some(&State {
-                at: Some(state.at.unwrap_or(total)),
-                ..state.clone()
-            }),
-        )
-    } else {
-        Ok(())
+                .copied()
+                .collect();
+            if stream.len() > held.stream.len() {
+                match world(&stream, &held.file) {
+                    Ok(made) => {
+                        let before = State {
+                            at: Some(match model.state.at {
+                                Some(at) => at,
+                                None => held.world.whole.actions.len(),
+                            }),
+                            ..model.state.clone()
+                        };
+                        let file = held.file.clone();
+                        let grown = Model {
+                            held: model
+                                .held
+                                .into_iter()
+                                .chain([(
+                                    store.to_owned(),
+                                    Held {
+                                        world: Rc::new(made),
+                                        stream,
+                                        file,
+                                    },
+                                )])
+                                .collect(),
+                            ..model
+                        };
+                        if [chosen(&grown.stores, &grown.state)].contains(&store.to_owned()) {
+                            draw(grown, &[before])
+                        } else {
+                            (grown, Vec::new())
+                        }
+                    }
+                    Err(e) => (
+                        model,
+                        vec![effect(move |_, _| web_sys::console::error_1(&told(&e)))],
+                    ),
+                }
+            } else {
+                (model, Vec::new())
+            }
+        }
+        _ => (model, Vec::new()),
     }
 }
 
-fn listen(app: &Rc<App>, name: &str) -> Done {
-    if let Some(old) = app.feed.take() {
-        old.close();
-    }
-    let after = app
-        .held
-        .borrow()
-        .get(name)
-        .map_or(0, |held| held.stream.len());
+fn listen(app: &Rc<App>, next: &Model, name: &str) -> Done {
+    let after = match next.held.get(name) {
+        Some(held) => held.stream.len(),
+        None => 0,
+    };
     let source = EventSource::new(&format!("events?store={}&after={after}", encode(name)))?;
-    let (heard, store) = (Rc::clone(app), name.to_owned());
-    let on = Closure::<dyn FnMut(MessageEvent)>::new(move |event: MessageEvent| {
-        report(arrived(
-            &heard,
-            &store,
-            &event.data().as_string().unwrap_or_default(),
-        ));
+    let store = name.to_owned();
+    on::<MessageEvent>(
+        Rc::clone(app),
+        &source,
+        "message",
+        move |app, event| match (store.clone(), event.data().as_string()) {
+            (store, Some(data)) => send(app, move |model| arrived(model, &store, &data)),
+            (_, None) => (),
+        },
+    );
+    send(app, move |model| {
+        (
+            Model {
+                feed: vec![source],
+                ..model
+            },
+            Vec::new(),
+        )
     });
-    source.set_onmessage(Some(on.as_ref().unchecked_ref()));
-    on.forget();
-    drop(app.feed.replace(Some(source)));
     Ok(())
+}
+
+fn opened(model: Model, store: String) -> (Model, Vec<Effect>) {
+    led(
+        draw(
+            Model {
+                camera: Vec::new(),
+                feed: Vec::new(),
+                ..model
+            },
+            &[],
+        ),
+        effect(move |app, next| {
+            model.feed.iter().for_each(EventSource::close);
+            report(listen(app, next, &store));
+        }),
+    )
 }
 
 async fn fetched(window: &Window, url: &str) -> Result<Vec<u8>, JsValue> {
@@ -500,339 +614,543 @@ async fn fetched(window: &Window, url: &str) -> Result<Vec<u8>, JsValue> {
     }
 }
 
-async fn enter(app: &Rc<App>) -> Done {
-    let name = chosen(app, &app.state.borrow());
-    let loaded = app.held.borrow().contains_key(&name);
-    if !loaded {
-        let stream = fetched(&app.window, &format!("{}.log", encode(&name))).await?;
-        let file = String::from_utf8_lossy(
-            &fetched(&app.window, &format!("{}.view", encode(&name))).await?,
+fn enter(model: Model) -> (Model, Vec<Effect>) {
+    let name = chosen(&model.stores, &model.state);
+    if model.held.contains_key(&name) {
+        opened(model, name)
+    } else {
+        (
+            model,
+            vec![effect(move |app, _| {
+                let app = Rc::clone(app);
+                spawn_local(async move {
+                    let loaded = match fetched(&app.window, &format!("{}.log", encode(&name)))
+                        .await
+                    {
+                        Ok(stream) => {
+                            match fetched(&app.window, &format!("{}.view", encode(&name))).await {
+                                Ok(file) => {
+                                    Ok((stream, String::from_utf8_lossy(&file).into_owned()))
+                                }
+                                Err(e) => Err(e),
+                            }
+                        }
+                        Err(e) => Err(e),
+                    };
+                    send(&app, move |model| {
+                        match match loaded {
+                            Ok((stream, file)) => match world(&stream, &file) {
+                                Ok(made) => Ok(Held {
+                                    world: Rc::new(made),
+                                    stream,
+                                    file,
+                                }),
+                                Err(e) => Err(told(&e)),
+                            },
+                            Err(e) => Err(e),
+                        } {
+                            Ok(held) => opened(
+                                Model {
+                                    held: model
+                                        .held
+                                        .into_iter()
+                                        .chain([(name.clone(), held)])
+                                        .collect(),
+                                    ..model
+                                },
+                                name,
+                            ),
+                            Err(e) => led(
+                                draw(model, &[]),
+                                effect(move |_, _| web_sys::console::error_1(&e)),
+                            ),
+                        }
+                    });
+                });
+            })],
         )
-        .into_owned();
-        let made = world(&stream, &file).map_err(|e| told(&e))?;
-        drop(app.held.borrow_mut().insert(
-            name.clone(),
-            Held {
-                world: Rc::new(made),
-                stream,
-                file,
-            },
-        ));
     }
-    listen(app, &name)?;
-    app.camera.set(None);
-    draw(app, None)
 }
 
-fn shown(app: &Rc<App>, before: &State) -> Done {
-    if let Some(readout) = app.document.query_selector(".readout")? {
-        readout.set_text_content(None);
-    }
-    let moved = {
-        let now = app.state.borrow();
-        (&before.view, before.hood) != (&now.view, now.hood)
+fn shown(model: Model, before: &State) -> (Model, Vec<Effect>) {
+    let turned = Model {
+        camera: if [&before.view].contains(&&model.state.view)
+            && before.hood == model.state.hood
+        {
+            model.camera.clone()
+        } else {
+            Vec::new()
+        },
+        ..model
     };
-    if moved {
-        app.camera.set(None);
-    }
-    if chosen(app, before) == chosen(app, &app.state.borrow()) {
-        draw(app, Some(before))
-    } else {
-        let entering = Rc::clone(app);
-        spawn_local(async move {
-            let entered = enter(&entering).await;
-            if entered.is_err() {
-                report(draw(&entering, None));
+    led(
+        if [chosen(&turned.stores, before)].contains(&chosen(&turned.stores, &turned.state)) {
+            draw(turned, std::slice::from_ref(before))
+        } else {
+            enter(turned)
+        },
+        effect(|app, _| readout(app, String::new())),
+    )
+}
+
+fn timed(
+    app: &Rc<App>,
+    wait: i32,
+    step: impl FnOnce(Model) -> (Model, Vec<Effect>) + 'static,
+    keep: fn(Model, Vec<i32>) -> Model,
+) {
+    let heard = Rc::clone(app);
+    let handle = later(app, wait, move || send(&heard, step)).unwrap();
+    send(app, move |model| (keep(model, vec![handle]), Vec::new()));
+}
+
+fn act(model: Model, what: &str) -> (Model, Vec<Effect>) {
+    match model.held.get(&chosen(&model.stores, &model.state)) {
+        Some(held) => {
+            let next = acted(&held.world, &model.state, what);
+            if next == model.state {
+                (model, Vec::new())
+            } else {
+                led(
+                    shown(
+                        Model {
+                            state: State::parse(&next.to_string()),
+                            settling: Vec::new(),
+                            ..model
+                        },
+                        &model.state.clone(),
+                    ),
+                    effect(move |app, _| {
+                        model
+                            .settling
+                            .iter()
+                            .for_each(|handle| app.window.clear_timeout_with_handle(*handle));
+                        timed(
+                            app,
+                            300,
+                            |model| {
+                                (
+                                    Model {
+                                        settling: Vec::new(),
+                                        ..model
+                                    },
+                                    vec![effect(|app, next| {
+                                        replaced(app, format!("?{}", next.state));
+                                    })],
+                                )
+                            },
+                            |model, settling| Model { settling, ..model },
+                        );
+                    }),
+                )
             }
-            report(entered);
-        });
-        Ok(())
-    }
-}
-
-fn go(app: &Rc<App>, to: &str, entry: Entry) -> Done {
-    if let Some(handle) = app.settling.take() {
-        app.window.clear_timeout_with_handle(handle);
-        if matches!(entry, Entry::Push) {
-            addressed(app, Entry::Replace)?;
         }
+        None => (model, Vec::new()),
     }
-    let before = app.state.replace(State::parse(to));
-    match entry {
-        Entry::Push => addressed(app, Entry::Push)?,
-        Entry::Replace => {
-            let settled = Rc::clone(app);
-            app.settling.set(Some(later(app, 300, move || {
-                settled.settling.set(None);
-                report(addressed(&settled, Entry::Replace));
-            })?));
+}
+
+fn follow(app: &Rc<App>, slots: Vec<String>) {
+    send(app, move |model| {
+        match trail(&model.last, &slots)
+            .into_iter()
+            .find_map(|item| match &item.to {
+                Some(to) => Some(to.clone()),
+                None => None,
+            }) {
+            Some(to) => led(
+                shown(
+                    Model {
+                        state: State::parse(&to),
+                        settling: Vec::new(),
+                        ..model
+                    },
+                    &model.state.clone(),
+                ),
+                effect(move |app, next| {
+                    model.settling.iter().for_each(|handle| {
+                        app.window.clear_timeout_with_handle(*handle);
+                        replaced(app, format!("?{}", model.state));
+                    });
+                    let (history, url) =
+                        (app.window.history().unwrap(), format!("?{}", next.state));
+                    report(history.push_state_with_url(&JsValue::NULL, "", Some(&url)));
+                }),
+            ),
+            None => (model, Vec::new()),
         }
-    }
-    shown(app, &before)
-}
-
-fn act(app: &Rc<App>, what: &str, entry: Entry) -> Done {
-    let state = app.state.borrow().clone();
-    match current(app).map(|world| acted(&world, &state, what)) {
-        Some(next) if next != state => go(app, &next.to_string(), entry),
-        Some(_) | None => Ok(()),
-    }
-}
-
-fn advance(app: &Rc<App>) -> Done {
-    let ended = current(app).is_none_or(|world| {
-        world.basis(&app.state.borrow()).count >= world.whole.actions.len()
     });
-    if ended {
-        if let Some(handle) = app.playing.take() {
-            app.window.clear_interval_with_handle(handle);
-        }
-        lit(app)
-    } else {
-        act(app, "step 1", Entry::Replace)
+}
+
+fn paused(model: Model) -> (Model, Vec<Effect>) {
+    (
+        Model {
+            playing: Vec::new(),
+            ..model
+        },
+        vec![
+            effect(move |app, _| {
+                model
+                    .playing
+                    .iter()
+                    .for_each(|handle| app.window.clear_interval_with_handle(*handle));
+            }),
+            effect(lit),
+        ],
+    )
+}
+
+fn advance(model: Model) -> (Model, Vec<Effect>) {
+    match left(&model) {
+        0 => paused(model),
+        _ => act(model, "step 1"),
     }
 }
 
-fn play(app: &Rc<App>) -> Done {
-    match app.playing.take() {
-        Some(handle) => app.window.clear_interval_with_handle(handle),
-        None => {
-            let ticking = Rc::clone(app);
-            let tick = Closure::<dyn FnMut()>::new(move || report(advance(&ticking)));
-            app.playing.set(Some(
-                app.window
+fn play(model: Model) -> (Model, Vec<Effect>) {
+    match model.playing.first() {
+        Some(_) => paused(model),
+        None => led(
+            match left(&model) {
+                0 => act(model, "at 1"),
+                _ => (model, Vec::new()),
+            },
+            effect(|app, _| {
+                let ticking = Rc::clone(app);
+                let tick = Closure::<dyn FnMut()>::new(move || send(&ticking, advance));
+                let handle = app
+                    .window
                     .set_interval_with_callback_and_timeout_and_arguments_0(
                         tick.as_ref().unchecked_ref(),
                         125,
-                    )?,
-            ));
-            tick.forget();
-            let ended = current(app).is_none_or(|world| {
-                world.basis(&app.state.borrow()).count >= world.whole.actions.len()
-            });
-            if ended {
-                act(app, "at 1", Entry::Replace)?;
+                    )
+                    .unwrap();
+                tick.forget();
+                send(app, move |model| {
+                    (
+                        Model {
+                            playing: vec![handle],
+                            ..model
+                        },
+                        vec![effect(lit)],
+                    )
+                });
+            }),
+        ),
+    }
+}
+
+fn clicked(app: &Rc<App>, event: &MouseEvent) {
+    match aimed(event) {
+        Some(target) => match (
+            target.closest(".ticks, select, input").unwrap(),
+            target.closest(".play").unwrap(),
+        ) {
+            (Some(_), _) => (),
+            (None, Some(_)) => send(app, play),
+            (None, None) => follow(app, path(app, &target)),
+        },
+        None => (),
+    }
+}
+
+fn refit(app: &Rc<App>, event: &MouseEvent) {
+    match aimed(event) {
+        Some(target) => match (
+            target.closest("button").unwrap(),
+            target.closest(".stage").unwrap(),
+        ) {
+            (None, Some(_)) => send(app, |model| {
+                (
+                    Model {
+                        camera: Vec::new(),
+                        ..model
+                    },
+                    vec![effect(frame)],
+                )
+            }),
+            _ => (),
+        },
+        None => (),
+    }
+}
+
+fn chose(app: &Rc<App>, event: &Event) {
+    match aimed(event) {
+        Some(target) => match target.dyn_ref::<HtmlSelectElement>() {
+            Some(select) => offspring(select)
+                .into_iter()
+                .zip(0..)
+                .filter(|(_, index)| *index == select.selected_index())
+                .for_each(|(option, _)| follow(app, path(app, &option))),
+            None => (),
+        },
+        None => (),
+    }
+}
+
+fn typed(app: &Rc<App>, event: &Event) {
+    match aimed(event) {
+        Some(target) => match target.dyn_ref::<HtmlInputElement>() {
+            Some(input) => {
+                let text = input.value();
+                send(app, move |model| {
+                    (
+                        Model {
+                            typing: Vec::new(),
+                            ..model
+                        },
+                        vec![effect(move |app, _| {
+                            model
+                                .typing
+                                .iter()
+                                .for_each(|handle| app.window.clear_timeout_with_handle(*handle));
+                            timed(
+                                app,
+                                160,
+                                move |model| {
+                                    act(
+                                        Model {
+                                            typing: Vec::new(),
+                                            ..model
+                                        },
+                                        &format!("q {text}"),
+                                    )
+                                },
+                                |model, typing| Model { typing, ..model },
+                            );
+                        })],
+                    )
+                });
             }
-        }
+            None => (),
+        },
+        None => (),
     }
-    lit(app)
 }
 
-fn clicked(app: &Rc<App>, event: &MouseEvent) -> Done {
-    let Some(target) = aimed(event) else {
-        return Ok(());
-    };
+fn keyed(app: &Rc<App>, event: &KeyboardEvent) {
     match (
-        target.closest(".ticks, select, input")?,
-        target.closest(".play")?,
+        match aimed(event) {
+            Some(target) => target.tag_name(),
+            None => String::new(),
+        }
+        .as_str(),
+        event.key().as_str(),
     ) {
-        (Some(_), _) => Ok(()),
-        (None, Some(_)) => play(app),
-        (None, None) => trail(app, &target)
-            .into_iter()
-            .find_map(|(to, _)| to)
-            .map_or(Ok(()), |to| go(app, &to, Entry::Push)),
+        ("INPUT" | "SELECT", _) => (),
+        (_, "ArrowLeft") => send(app, |model| act(model, "step -1")),
+        (_, "ArrowRight") => send(app, |model| act(model, "step 1")),
+        _ => (),
     }
 }
 
-fn refit(app: &Rc<App>, event: &MouseEvent) -> Done {
-    let Some(target) = aimed(event) else {
-        return Ok(());
-    };
-    if target.closest("button")?.is_none() && target.closest(".stage")?.is_some() {
-        app.camera.set(None);
-        frame(app)
-    } else {
-        Ok(())
-    }
-}
-
-fn chose(app: &Rc<App>, event: &Event) -> Done {
-    aimed(event)
-        .and_then(|target| target.dyn_into::<HtmlSelectElement>().ok())
-        .and_then(|select| {
-            usize::try_from(select.selected_index())
-                .ok()
-                .and_then(|index| offspring(&select).into_iter().nth(index))
-        })
-        .and_then(|option| trail(app, &option).into_iter().find_map(|(to, _)| to))
-        .map_or(Ok(()), |to| go(app, &to, Entry::Push))
-}
-
-fn typed(app: &Rc<App>, event: &Event) -> Done {
-    let Some(input) = aimed(event).and_then(|target| target.dyn_into::<HtmlInputElement>().ok())
-    else {
-        return Ok(());
-    };
-    if let Some(handle) = app.typing.take() {
-        app.window.clear_timeout_with_handle(handle);
-    }
-    let (asking, text) = (Rc::clone(app), input.value());
-    app.typing.set(Some(later(app, 160, move || {
-        asking.typing.set(None);
-        report(act(&asking, &format!("q {text}"), Entry::Replace));
-    })?));
-    Ok(())
-}
-
-fn keyed(app: &Rc<App>, event: &KeyboardEvent) -> Done {
-    let free = aimed(event)
-        .is_none_or(|target| !["INPUT", "SELECT"].contains(&target.tag_name().as_str()));
-    match (free, event.key().as_str()) {
-        (true, "ArrowLeft") => act(app, "step -1", Entry::Replace),
-        (true, "ArrowRight") => act(app, "step 1", Entry::Replace),
-        _ => Ok(()),
-    }
-}
-
-fn sought(app: &Rc<App>, ticks: &Element, event: &PointerEvent) -> Done {
+fn sought(app: &Rc<App>, ticks: &Element, x: f64) {
     let around = ticks.get_bounding_client_rect();
     let total = offspring(ticks)
         .iter()
         .filter(|tick| !tick.class_list().contains("leaving"))
         .count();
-    let part = camera::clamp(
-        0.0,
-        1.0,
-        (f64::from(event.client_x()) - around.left()) / around.width().max(1.0),
-    ) * real(total);
-    let at = (1..=total).find(|at| real(*at) >= part).unwrap_or(total);
-    act(app, &format!("at {at}"), Entry::Replace)
-}
-
-fn pressed(app: &Rc<App>, event: &PointerEvent) -> Done {
-    let Some(target) = aimed(event) else {
-        return Ok(());
+    let part =
+        camera::clamp(0.0, 1.0, (x - around.left()) / around.width().max(1.0)) * real(total);
+    let at = match (1..=total).find(|at| real(*at) >= part) {
+        Some(at) => at,
+        None => total,
     };
-    match (
-        target.closest(".ticks")?,
-        target.closest("button")?,
-        target.closest(".stage")?,
-    ) {
-        (Some(ticks), ..) => {
-            app.scrubbing.set(true);
-            sought(app, &ticks, event)
-                .and_then(|()| ticks.set_pointer_capture(event.pointer_id()))
-        }
-        (None, None, Some(stage)) => {
-            app.drag.set(app.camera.get().map(|camera| {
-                (
-                    camera,
-                    f64::from(event.client_x()),
-                    f64::from(event.client_y()),
-                )
-            }));
-            stage.set_pointer_capture(event.pointer_id())
-        }
-        _ => Ok(()),
+    send(app, move |model| act(model, &format!("at {at}")));
+}
+
+fn pressed(app: &Rc<App>, event: &PointerEvent) {
+    match aimed(event) {
+        Some(target) => match (
+            target.closest(".ticks").unwrap(),
+            target.closest("button").unwrap(),
+            target.closest(".stage").unwrap(),
+        ) {
+            (Some(ticks), ..) => {
+                let pointer = event.pointer_id();
+                send(app, move |model| {
+                    (
+                        Model {
+                            scrubbing: vec![pointer],
+                            ..model
+                        },
+                        Vec::new(),
+                    )
+                });
+                sought(app, &ticks, f64::from(event.client_x()));
+                report(ticks.set_pointer_capture(pointer));
+            }
+            (None, None, Some(stage)) => {
+                let (x, y) = (f64::from(event.client_x()), f64::from(event.client_y()));
+                send(app, move |model| {
+                    (
+                        Model {
+                            drag: model
+                                .camera
+                                .iter()
+                                .map(|camera| (*camera, x, y))
+                                .collect(),
+                            ..model
+                        },
+                        Vec::new(),
+                    )
+                });
+                report(stage.set_pointer_capture(event.pointer_id()));
+            }
+            _ => (),
+        },
+        None => (),
     }
 }
 
-fn moved(app: &Rc<App>, event: &PointerEvent) -> Done {
-    match (
-        app.scrubbing.get(),
-        app.drag.get(),
-        app.document.query_selector(".ticks")?,
-    ) {
-        (true, _, Some(ticks)) => sought(app, &ticks, event),
-        (false, Some((start, x, y)), _) => {
-            app.camera.set(Some(camera::panned(
-                start,
-                f64::from(event.client_x()) - x,
-                f64::from(event.client_y()) - y,
-            )));
-            frame(app)
+fn moved(app: &Rc<App>, event: &PointerEvent) {
+    let (x, y) = (f64::from(event.client_x()), f64::from(event.client_y()));
+    send(app, move |model| {
+        match (model.scrubbing.first(), model.drag.first()) {
+            (Some(_), _) => (
+                model,
+                vec![effect(move |app, _| {
+                    match app.document.query_selector(".ticks").unwrap() {
+                        Some(ticks) => sought(app, &ticks, x),
+                        None => (),
+                    }
+                })],
+            ),
+            (None, Some((start, from, top))) => (
+                Model {
+                    camera: vec![camera::panned(*start, x - from, y - top)],
+                    ..model
+                },
+                vec![effect(frame)],
+            ),
+            (None, None) => (model, Vec::new()),
         }
-        _ => Ok(()),
-    }
-}
-
-fn released(app: &Rc<App>, _: &PointerEvent) -> Done {
-    app.scrubbing.set(false);
-    app.drag.set(None);
-    Ok(())
-}
-
-fn wheeled(app: &Rc<App>, event: &WheelEvent) -> Done {
-    let stage = aimed(event)
-        .map(|target| target.closest(".stage"))
-        .transpose()?
-        .flatten();
-    match (stage, app.camera.get()) {
-        (Some(stage), Some(at)) => {
-            event.prevent_default();
-            let around = stage.get_bounding_client_rect();
-            let pointer = (
-                f64::from(event.client_x()) - around.left(),
-                f64::from(event.client_y()) - around.top(),
-            );
-            let rate = if event.ctrl_key() || event.meta_key() {
-                0.01
-            } else {
-                0.002
-            };
-            let turned = event.delta_y() * if event.delta_mode() == 1 { 16.0 } else { 1.0 };
-            app.camera.set(Some(camera::zoomed(
-                at,
-                pointer,
-                camera::clamp(
-                    camera::FAR,
-                    camera::NEAR,
-                    at.s * (-camera::clamp(-60.0, 60.0, turned) * rate).exp(),
-                ),
-            )));
-            frame(app)
-        }
-        _ => Ok(()),
-    }
-}
-
-fn hovered(app: &Rc<App>, event: &PointerEvent) -> Done {
-    let change = aimed(event).and_then(|target| {
-        trail(app, &target)
-            .into_iter()
-            .map(|(_, probe)| probe)
-            .find(|probe| !probe.is_empty())
     });
-    let text = match (change, current(app)) {
-        (Some(change), Some(world)) => probe(&world, &app.state.borrow(), &change)
-            .map_or_else(|e| e, |marks| format!("if pressed: {}", summary(&marks))),
-        _ => String::new(),
-    };
-    if let Some(readout) = app.document.query_selector(".readout")? {
-        readout.set_text_content(Some(&text));
-    }
-    Ok(())
 }
 
-fn popped(app: &Rc<App>, _: &Event) -> Done {
-    let before = app
-        .state
-        .replace(State::parse(&app.window.location().search()?));
-    shown(app, &before)
+fn released(app: &Rc<App>, _: &PointerEvent) {
+    send(app, |model| {
+        (
+            Model {
+                scrubbing: Vec::new(),
+                drag: Vec::new(),
+                ..model
+            },
+            Vec::new(),
+        )
+    });
+}
+
+fn wheeled(app: &Rc<App>, event: &WheelEvent) {
+    match aimed(event) {
+        Some(target) => match target.closest(".stage").unwrap() {
+            Some(stage) => {
+                event.prevent_default();
+                let around = stage.get_bounding_client_rect();
+                let pointer = (
+                    f64::from(event.client_x()) - around.left(),
+                    f64::from(event.client_y()) - around.top(),
+                );
+                let rate = if event.ctrl_key() || event.meta_key() {
+                    0.01
+                } else {
+                    0.002
+                };
+                let turned = event.delta_y() * if event.delta_mode() == 1 { 16.0 } else { 1.0 };
+                send(app, move |model| match model.camera.first() {
+                    Some(at) => (
+                        Model {
+                            camera: vec![camera::zoomed(
+                                *at,
+                                pointer,
+                                camera::clamp(
+                                    camera::FAR,
+                                    camera::NEAR,
+                                    at.s * (-camera::clamp(-60.0, 60.0, turned) * rate).exp(),
+                                ),
+                            )],
+                            ..model
+                        },
+                        vec![effect(frame)],
+                    ),
+                    None => (model, Vec::new()),
+                });
+            }
+            None => (),
+        },
+        None => (),
+    }
+}
+
+fn hovered(app: &Rc<App>, event: &PointerEvent) {
+    let slots = match aimed(event) {
+        Some(target) => path(app, &target),
+        None => Vec::new(),
+    };
+    send(app, move |model| {
+        (
+            model,
+            vec![effect(move |app, next| {
+                readout(
+                    app,
+                    match (
+                        trail(&next.last, &slots)
+                            .into_iter()
+                            .find(|item| match item.probe.as_str() {
+                                "" => false,
+                                _ => true,
+                            }),
+                        next.held.get(&chosen(&next.stores, &next.state)),
+                    ) {
+                        (Some(item), Some(held)) => {
+                            match probe(&held.world, &next.state, &item.probe) {
+                                Ok(marks) => format!("if pressed: {}", summary(&marks)),
+                                Err(e) => e,
+                            }
+                        }
+                        _ => String::new(),
+                    },
+                );
+            })],
+        )
+    });
+}
+
+fn popped(app: &Rc<App>, _: &Event) {
+    let search = app.window.location().search().unwrap();
+    send(app, move |model| {
+        shown(
+            Model {
+                state: State::parse(&search),
+                ..model
+            },
+            &model.state.clone(),
+        )
+    });
 }
 
 fn on<E: JsCast + 'static>(
-    app: &Rc<App>,
+    app: Rc<App>,
     target: &EventTarget,
     name: &str,
-    handle: fn(&Rc<App>, &E) -> Done,
-) -> Done {
-    let heard = Rc::clone(app);
+    handle: impl Fn(&Rc<App>, &E) + 'static,
+) {
     let closure = Closure::<dyn FnMut(Event)>::new(move |event: Event| {
-        if let Some(event) = event.dyn_ref::<E>() {
-            report(handle(&heard, event));
+        match event.dyn_ref::<E>() {
+            Some(event) => handle(&app, event),
+            None => (),
         }
     });
     let options = AddEventListenerOptions::new();
     options.set_passive(false);
-    target.add_event_listener_with_callback_and_add_event_listener_options(
-        name,
-        closure.as_ref().unchecked_ref(),
-        &options,
-    )?;
+    report(
+        target.add_event_listener_with_callback_and_add_event_listener_options(
+            name,
+            closure.as_ref().unchecked_ref(),
+            &options,
+        ),
+    );
     closure.forget();
-    Ok(())
 }
 
 async fn begin() -> Done {
@@ -854,45 +1172,65 @@ async fn begin() -> Done {
             Vec::new()
         }
     });
-    let still = window
-        .match_media("(prefers-reduced-motion: reduce)")?
-        .is_some_and(|query| query.matches());
+    let motion = match window
+        .match_media("(prefers-reduced-motion: reduce)")
+        .unwrap()
+    {
+        Some(query) if query.matches() => 0,
+        _ => 1,
+    };
     let state = State::parse(&window.location().search()?);
+    let (events, heard) = unbounded::<Step>();
     let app = Rc::new(App {
         window,
         document,
         root,
-        stores,
-        renders,
-        still,
-        held: RefCell::default(),
-        state: RefCell::new(state),
-        last: RefCell::default(),
-        camera: Cell::new(None),
-        drag: Cell::new(None),
-        scrubbing: Cell::new(false),
-        playing: Cell::new(None),
-        typing: Cell::new(None),
-        settling: Cell::new(None),
-        feed: RefCell::new(None),
+        events,
     });
-    on::<MouseEvent>(&app, &app.document, "click", clicked)?;
-    on::<MouseEvent>(&app, &app.document, "dblclick", refit)?;
-    on::<Event>(&app, &app.document, "change", chose)?;
-    on::<Event>(&app, &app.document, "input", typed)?;
-    on::<KeyboardEvent>(&app, &app.document, "keydown", keyed)?;
-    on::<PointerEvent>(&app, &app.document, "pointerdown", pressed)?;
-    on::<PointerEvent>(&app, &app.document, "pointermove", moved)?;
-    on::<PointerEvent>(&app, &app.document, "pointerup", released)?;
-    on::<PointerEvent>(&app, &app.document, "pointercancel", released)?;
-    on::<PointerEvent>(&app, &app.document, "pointerover", hovered)?;
-    on::<WheelEvent>(&app, &app.document, "wheel", wheeled)?;
-    on::<Event>(&app, &app.window, "popstate", popped)?;
-    let entered = enter(&app).await;
-    if entered.is_err() {
-        draw(&app, None)?;
-    }
-    entered
+    on::<MouseEvent>(Rc::clone(&app), &app.document, "click", clicked);
+    on::<MouseEvent>(Rc::clone(&app), &app.document, "dblclick", refit);
+    on::<Event>(Rc::clone(&app), &app.document, "change", chose);
+    on::<Event>(Rc::clone(&app), &app.document, "input", typed);
+    on::<KeyboardEvent>(Rc::clone(&app), &app.document, "keydown", keyed);
+    on::<PointerEvent>(Rc::clone(&app), &app.document, "pointerdown", pressed);
+    on::<PointerEvent>(Rc::clone(&app), &app.document, "pointermove", moved);
+    on::<PointerEvent>(Rc::clone(&app), &app.document, "pointerup", released);
+    on::<PointerEvent>(Rc::clone(&app), &app.document, "pointercancel", released);
+    on::<PointerEvent>(Rc::clone(&app), &app.document, "pointerover", hovered);
+    on::<WheelEvent>(Rc::clone(&app), &app.document, "wheel", wheeled);
+    on::<Event>(Rc::clone(&app), &app.window, "popstate", popped);
+    send(&app, enter);
+    spawn_local(async move {
+        drop(
+            heard
+                .fold(
+                    Model {
+                        stores,
+                        renders,
+                        motion,
+                        held: BTreeMap::new(),
+                        state,
+                        last: Vec::new(),
+                        camera: Vec::new(),
+                        drag: Vec::new(),
+                        scrubbing: Vec::new(),
+                        playing: Vec::new(),
+                        typing: Vec::new(),
+                        settling: Vec::new(),
+                        feed: Vec::new(),
+                    },
+                    |model, step| {
+                        let (next, effects) = step(model);
+                        effects
+                            .into_iter()
+                            .for_each(|effect| effect(&app, &next));
+                        std::future::ready(next)
+                    },
+                )
+                .await,
+        );
+    });
+    Ok(())
 }
 
 #[wasm_bindgen]

@@ -2333,6 +2333,8 @@ dependencies = [
 name = "praxis-islands"
 version = "0.0.0"
 dependencies = [
+ "futures-channel",
+ "futures-util",
  "js-sys",
  "praxis-scene",
  "wasm-bindgen",
@@ -2383,6 +2385,7 @@ version = "0.0.0"
 dependencies = [
  "praxis-kit",
  "praxis-log",
+ "quick_cache",
 ]
 
 [[package]]
@@ -2488,6 +2491,16 @@ dependencies = [
  "bitflags 2.13.2",
  "memchr",
  "unicase",
+]
+
+[[package]]
+name = "quick_cache"
+version = "1.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9bf42689db56e1988eb14837165702f166f594d42935d3a6e60b9038584a9506"
+dependencies = [
+ "equivalent",
+ "hashbrown 0.17.2",
 ]
 
 [[package]]
