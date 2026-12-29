@@ -211,15 +211,15 @@ examples/hypotheses/strategy.py [--store DIR] [--key NAME] [--view NAME]
 
 It runs `praxis` for every read and every write, as the Sudoku's script does, and it brings z3, as [a strategy brings its own solver](20-writing-a-strategy.md#a-strategy-brings-its-own-solver): its first line runs it through `uv` with one exact version of z3's package for Python, which `uv` installs for the run. A run lists the hypotheses, the denials, the rules, the facts, and the items with `praxis query`, by the logic kit's relations `cause` and `uses`, and runs `praxis context` on each. It asks z3 for the unsat core of each refutation, each elimination, and each NOT, writes each with `praxis claim`, runs `praxis work` on the claims, and prints the line of each run. It exits 0 when it has done so, and exits 2, with that command's line on standard error, when a `praxis` command fails, as `praxis query` fails where no statement asserts that a hypothesis is the cause.
 
-The strategy of [the spreadsheet](39-spreadsheet.md) is a third Python script of the examples, with the same three options:
+The strategy of [the spreadsheet](39-spreadsheet.md) is a third Python script of the examples, with the four options of the Sudoku's script:
 
 ```text
-examples/spreadsheet/strategy.py [--store DIR] [--key NAME] [--view NAME]
+examples/spreadsheet/strategy.py [--store DIR] [--key NAME] [--view NAME] [--render FILE]
 ```
 
-It runs `praxis` for every read and every write, as the other two scripts do, and it brings z3 as the second script does. Each turn runs `praxis query` in the named view for the statements in SMT-LIB, for the accepted claims, for the claims that have an `accept`, and for the claims set aside, and `praxis context` on each statement. It writes with `praxis claim` each cell that z3 computes from the accepted cells, with the claim that the cell's formula and the cells of z3's unsat core imply the cell, or, when z3 computes no cell, the claims of the checks, as [the spreadsheet](39-spreadsheet.md#the-strategy) describes, runs `praxis work` on the claims with premises that it wrote, and prints the line of each run. It exits 0 when a turn finds no cell to compute and no new claim of a check, exits 1 when it is stuck, and exits 2, with a line on standard error, when a `praxis` command fails.
+It runs `praxis` for every read and every write, as the other two scripts do, and it links no z3, as the Sudoku's script links none: it is plain Python with the standard library alone. Each turn runs `praxis query` in the named view for every claim, for the accepted claims, for the claims that have an `accept`, and for the claims set aside, and it knows each statement by its sentence. With `--render FILE`, it adds to FILE, the store's [`render` file](23-web-interface.md#the-render-file), four lines for each cell that it reads and that the file lacks: the cell's kind, its line, its month, and its amount, each after a word that ends in the number of the cell's statement. It writes with `praxis claim` each cell that a formula computes from the accepted cells, with the claim that the cell's formula and the cells that the formula reads imply the cell, or, when it computes no cell, the claims of the checks, as [the spreadsheet](39-spreadsheet.md#the-strategy) describes, runs `praxis work` on the claims with premises that it wrote, and prints the line of each run. It exits 0 when a turn finds no cell to compute and no new claim of a check, exits 1 when it is stuck, and exits 2, with a line on standard error, when a `praxis` command fails.
 
-The strategy of [the wardrobe](41-wardrobe.md) is a fourth Python script of the examples, with the same three options:
+The strategy of [the wardrobe](41-wardrobe.md) is a fourth Python script of the examples, with the three options of the second script:
 
 ```text
 examples/wardrobe/strategy.py [--store DIR] [--key NAME] [--view NAME]

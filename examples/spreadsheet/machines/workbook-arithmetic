@@ -1,0 +1,529 @@
+#!/usr/bin/env python3
+import re
+import sys
+from functools import reduce
+from itertools import product
+from math import gcd
+
+ONE = ()
+YEAR = range(1, 13)
+MONTHS = (
+    "January",
+    "February",
+    "March",
+    "April",
+    "May",
+    "June",
+    "July",
+    "August",
+    "September",
+    "October",
+    "November",
+    "December",
+)
+
+SAID = (
+    "The workbook's arithmetic, which reads the premises and the conclusion of one "
+    "claim as equations and bounds on the cells of one year of a budget, and proves "
+    "the claim exactly when no whole numbers in the cells make every premise true and "
+    "the conclusion false, or for a NOT when none make every premise true. A cell is "
+    "the cash at the start of January or at the end of a month, what the budget earns "
+    "from a line or spends on a line in a month, the rate at which it sets tax aside "
+    "in a month, or the total of a line from one month to another. A cell about which "
+    "the claim says nothing may hold any whole number, a negative one too. The cash "
+    "that the budget held when a month began is the cash at the end of the month "
+    "before, or for January the cash at the start of January, and each month is each "
+    "of the twelve from January to December.\n"
+    "It decides that by a calculation of its own, which is complete for equations and "
+    "bounds between whole numbers: it solves the equations in whole numbers and "
+    "eliminates the cells from the bounds by the Omega test. The tax of a month is no "
+    "such equation, since it multiplies the month's rate by the month's sales. Where "
+    "the claim's equations fix the rate or the sales of the month to one number, the "
+    "arithmetic multiplies by that number. Where they fix neither, it leaves that "
+    "month's tax out, which can leave a true claim unproved and proves no false one.\n"
+    "It knows fourteen forms of sentence, each by its whole text: seven of a cell and "
+    'its amount, as "In March, the budget earns 10,000 from sales." is; the formulas '
+    "of each month for a share of what a line earns, for the tax, and for the cash; "
+    "the formula of the totals; and the checks that the cash is at least 0, that the "
+    "rate is one rate, and that the budget balances. It proves no statement without "
+    "premises and no claim with a sentence of another form.\n"
+)
+
+AMOUNT = r"(0|[1-9][0-9]{0,2}(?:,[0-9]{3})*)"
+SHORT = r"([1-9][0-9]{0,2}(?:,[0-9]{3})*)"
+MONTH = "(" + "|".join(MONTHS) + ")"
+LINE = r"(?!and\b)[a-z]+"
+LINES = f"({LINE}|{LINE} and {LINE}|(?:{LINE}, )+and {LINE})"
+
+
+def linear(terms, constant=0):
+    summed = reduce(
+        lambda held, term: {**held, term[1]: held.get(term[1], 0) + term[0]},
+        [*terms, (constant, ONE)],
+        {},
+    )
+    return {name: factor for name, factor in summed.items() if factor}
+
+
+def terms(summed, by=1):
+    return [(factor * by, name) for name, factor in summed.items()]
+
+
+def names(summed):
+    return [name for name in summed if name != ONE]
+
+
+def amount(text):
+    return int(text.replace(",", ""))
+
+
+def month(name):
+    return MONTHS.index(name) + 1
+
+
+def listed(text):
+    return re.split(", and | and |, ", text)
+
+
+def cell(name, value):
+    return [("eq", linear([(1, name)], -value))]
+
+
+def span(first, last, atoms):
+    return atoms(month(first), month(last)) if month(first) <= month(last) else None
+
+
+def share(spent, percent, earned):
+    return [
+        ("ge", bound)
+        for at in YEAR
+        for part in [
+            linear([(amount(percent), ("earned", earned, at)), (-100, ("spent", spent, at))])
+        ]
+        for bound in (part, linear(terms(part, -1), 99))
+    ]
+
+
+def flow(earned, spent):
+    return [
+        (
+            "eq",
+            linear(
+                [
+                    (1, ("cash", at)),
+                    (-1, ("cash", at - 1)),
+                    *((-1, ("earned", line, at)) for line in listed(earned)),
+                    *((1, ("spent", line, at)) for line in listed(spent)),
+                ]
+            ),
+        )
+        for at in YEAR
+    ]
+
+
+def totals(first, last, earned, spent):
+    return [
+        (
+            "eq",
+            linear(
+                [
+                    (1, ("total", line, first, last)),
+                    *((-1, (kind, line, at)) for at in range(first, last + 1)),
+                ]
+            ),
+        )
+        for kind, lines in (("earned", earned), ("spent", spent))
+        for line in listed(lines)
+    ]
+
+
+def balance(first, last, earned, spent):
+    return [
+        (
+            "eq",
+            linear(
+                [
+                    (1, ("cash", first - 1)),
+                    (-1, ("cash", last)),
+                    *((1, ("total", line, first, last)) for line in listed(earned)),
+                    *((-1, ("total", line, first, last)) for line in listed(spent)),
+                ]
+            ),
+        )
+    ]
+
+
+FORMS = (
+    (
+        f"At the start of January, the budget holds {AMOUNT} in cash\\.",
+        lambda held: cell(("cash", 0), amount(held)),
+    ),
+    (
+        f"At the end of {MONTH}, the budget holds {AMOUNT} in cash\\.",
+        lambda at, held: cell(("cash", month(at)), amount(held)),
+    ),
+    (
+        f"At the end of {MONTH}, the budget is {SHORT} short of cash\\.",
+        lambda at, short: cell(("cash", month(at)), -amount(short)),
+    ),
+    (
+        f"In {MONTH}, the budget earns {AMOUNT} from ({LINE})\\.",
+        lambda at, earned, line: cell(("earned", line, month(at)), amount(earned)),
+    ),
+    (
+        f"In {MONTH}, the budget spends {AMOUNT} on ({LINE})\\.",
+        lambda at, spent, line: cell(("spent", line, month(at)), amount(spent)),
+    ),
+    (
+        f"In {MONTH}, the budget sets tax aside at {AMOUNT} percent of its sales\\.",
+        lambda at, rate: cell(("rate", month(at)), amount(rate)),
+    ),
+    (
+        f"From {MONTH} to {MONTH}, the total of ({LINE}) is {AMOUNT}\\.",
+        lambda first, last, line, total: span(
+            first, last, lambda low, high: cell(("total", line, low, high), amount(total))
+        ),
+    ),
+    (
+        (
+            f"In each month, the budget spends on ({LINE}) {AMOUNT} percent of what it "
+            f"earns from ({LINE}), rounded down\\."
+        ),
+        share,
+    ),
+    (
+        (
+            "In each month, the budget spends on tax the rate at which it sets tax aside "
+            "in that month, in percent, of what it earns from sales, rounded down\\."
+        ),
+        lambda: [("tax", at) for at in YEAR],
+    ),
+    (
+        (
+            "At the end of each month, the budget holds the cash that it held when the "
+            f"month began, plus what it earns from {LINES}, less what it spends on {LINES}\\."
+        ),
+        flow,
+    ),
+    (
+        (
+            f"From {MONTH} to {MONTH}, the total of a line is the sum of what the budget "
+            f"earns from it in each month, for {LINES}, and the sum of what the budget "
+            f"spends on it in each month, for {LINES}\\."
+        ),
+        lambda first, last, earned, spent: span(
+            first, last, lambda low, high: totals(low, high, earned, spent)
+        ),
+    ),
+    (
+        (
+            f"At the end of every month from {MONTH} to {MONTH}, the budget holds at "
+            "least 0 in cash\\."
+        ),
+        lambda first, last: span(
+            first,
+            last,
+            lambda low, high: [
+                ("ge", linear([(1, ("cash", at))])) for at in range(low, high + 1)
+            ],
+        ),
+    ),
+    (
+        f"The budget sets tax aside at one rate in every month from {MONTH} to {MONTH}\\.",
+        lambda first, last: span(
+            first,
+            last,
+            lambda low, high: [
+                ("eq", linear([(1, ("rate", at)), (-1, ("rate", at + 1))]))
+                for at in range(low, high)
+            ],
+        ),
+    ),
+    (
+        (
+            f"From {MONTH} to {MONTH}, the budget balances: the cash at the start of \\1 "
+            f"and the totals? of {LINES} come to the totals? of {LINES} and the cash at "
+            "the end of \\2\\."
+        ),
+        lambda first, last, earned, spent: span(
+            first, last, lambda low, high: balance(low, high, earned, spent)
+        ),
+    ),
+)
+
+
+def records(context):
+    if not context:
+        return []
+    head, _, rest = context.partition(b"\n")
+    word, _, length = head.partition(b" ")
+    size = int(length)
+    return [(word.decode(), rest[:size].decode()), *records(rest[size:])]
+
+
+def read(text):
+    return [
+        atoms
+        for form, made in FORMS
+        for found in [re.fullmatch(form, text)]
+        if found is not None
+        for atoms in [made(*found.groups())]
+        if atoms is not None
+    ]
+
+
+def replaced(summed, name, by):
+    if name not in summed:
+        return summed
+    return linear(
+        [
+            *((factor, other) for other, factor in summed.items() if other != name),
+            *terms(by, summed[name]),
+        ]
+    )
+
+
+def eliminated(equations, bounds, solved):
+    if not equations:
+        return bounds, solved
+    first, *rest = equations
+    held = names(first)
+    if not held:
+        return None if first.get(ONE, 0) else eliminated(rest, bounds, solved)
+    common = reduce(gcd, (abs(first[name]) for name in held))
+    if first.get(ONE, 0) % common:
+        return None
+    equation = {name: factor // common for name, factor in first.items()}
+    least = min(held, key=lambda name: (abs(equation[name]), repr(name)))
+    by = (
+        linear(terms({**equation, least: 0}, -equation[least]))
+        if abs(equation[least]) == 1
+        else linear(
+            [
+                (1, ("whole", least)),
+                *(
+                    (-(factor // equation[least]), name)
+                    for name, factor in equation.items()
+                    if name not in (least, ONE)
+                ),
+            ]
+        )
+    )
+    return eliminated(
+        [replaced(other, least, by) for other in (equation, *rest)],
+        [replaced(bound, least, by) for bound in bounds],
+        {**{name: replaced(known, least, by) for name, known in solved.items()}, least: by},
+    )
+
+
+def key(summed):
+    return tuple(sorted(((name, summed[name]) for name in names(summed)), key=repr))
+
+
+def tightened(bounds):
+    def one(best, bound):
+        held = names(bound)
+        if best is None or not held:
+            return None if best is None or bound.get(ONE, 0) < 0 else best
+        common = reduce(gcd, (abs(bound[name]) for name in held))
+        tight = linear(
+            ((bound[name] // common, name) for name in held), bound.get(ONE, 0) // common
+        )
+        return {
+            **best,
+            key(tight): min(
+                tight, best.get(key(tight), tight), key=lambda kept: kept.get(ONE, 0)
+            ),
+        }
+
+    return reduce(one, bounds, {})
+
+
+def grouped(bounds):
+    def one(groups, bound):
+        held = set(names(bound))
+        near = [group for group in groups if group[0] & held]
+        return [
+            *(group for group in groups if not group[0] & held),
+            (
+                held.union(*(group[0] for group in near)),
+                [bound, *(other for group in near for other in group[1])],
+            ),
+        ]
+
+    return [group[1] for group in reduce(one, bounds, [])]
+
+
+def feasible(bounds):
+    best = tightened(bounds)
+    if best is None:
+        return False
+    for bound in best.values():
+        against = best.get(key(linear(terms(bound, -1))))
+        if against is not None and bound.get(ONE, 0) + against.get(ONE, 0) < 0:
+            return False
+        if against is not None and bound.get(ONE, 0) + against.get(ONE, 0) == 0:
+            return decided([bound], list(best.values()))
+    return all(shadowed(group) for group in grouped(list(best.values())))
+
+
+def shadowed(bounds):
+    held = sorted({name for bound in bounds for name in names(bound)}, key=repr)
+    sides = {
+        name: (
+            [bound for bound in bounds if bound.get(name, 0) > 0],
+            [bound for bound in bounds if bound.get(name, 0) < 0],
+        )
+        for name in held
+    }
+    for name in held:
+        if not sides[name][0] or not sides[name][1]:
+            return feasible([bound for bound in bounds if name not in bound])
+
+    def exact(name):
+        return all(bound[name] == 1 for bound in sides[name][0]) or all(
+            bound[name] == -1 for bound in sides[name][1]
+        )
+
+    chosen = min(
+        held,
+        key=lambda name: (not exact(name), len(sides[name][0]) * len(sides[name][1])),
+    )
+    lowers, uppers = sides[chosen]
+
+    def shadow(dark):
+        return [
+            *(bound for bound in bounds if chosen not in bound),
+            *(
+                linear(
+                    [*terms(lower, -upper[chosen]), *terms(upper, lower[chosen])],
+                    -dark * (-upper[chosen] - 1) * (lower[chosen] - 1),
+                )
+                for lower in lowers
+                for upper in uppers
+            ),
+        ]
+
+    real = feasible(shadow(0))
+    if exact(chosen) or not real:
+        return real
+    most = max(-upper[chosen] for upper in uppers)
+    return feasible(shadow(1)) or any(
+        decided([linear(terms(lower), -near)], bounds)
+        for lower in lowers
+        for near in range((most * lower[chosen] - most - lower[chosen]) // most + 1)
+    )
+
+
+def decided(equations, bounds):
+    solved = eliminated(equations, bounds, {})
+    return solved is not None and feasible(solved[0])
+
+
+def multiplied(solved, at):
+    def fixed(name):
+        known = solved.get(name)
+        return [known.get(ONE, 0)] if known is not None and not names(known) else []
+
+    rates, sales = fixed(("rate", at)), fixed(("earned", "sales", at))
+    return [
+        *(linear([], rate * sold) for rate in rates for sold in sales),
+        *(linear([(rate, ("earned", "sales", at))]) for rate in rates),
+        *(linear([(sold, ("rate", at))]) for sold in sales),
+    ][:1]
+
+
+def possible(atoms):
+    equations = [summed for kind, summed in atoms if kind == "eq"]
+    solved = eliminated(equations, [], {})
+    if solved is None:
+        return False
+    taxes = [
+        (kind, ("spent", "tax", at), times)
+        for kind, at in atoms
+        if kind in ("tax", "untax")
+        for times in multiplied(solved[1], at)
+    ]
+    for kind, tax, times in taxes:
+        if kind == "tax" and not names(times):
+            return possible(
+                [
+                    *(atom for atom in atoms if atom != (kind, tax[2])),
+                    ("eq", linear([(1, tax)], -(times.get(ONE, 0) // 100))),
+                ]
+            )
+    return any(
+        decided(
+            equations,
+            [
+                *(summed for kind, summed in atoms if kind == "ge"),
+                *(
+                    bound
+                    for kind, tax, times in taxes
+                    if kind == "tax"
+                    for bound in (
+                        linear([(-100, tax), *terms(times)]),
+                        linear([(100, tax), *terms(times, -1)], 99),
+                    )
+                ),
+                *sides,
+            ],
+        )
+        for sides in product(
+            *(
+                (
+                    linear([(100, tax), *terms(times, -1)], -1),
+                    linear([(-100, tax), *terms(times)], -100),
+                )
+                for kind, tax, times in taxes
+                if kind == "untax"
+            )
+        )
+    )
+
+
+def denied(atom):
+    kind, held = atom
+    return {
+        "eq": lambda: [
+            ("ge", linear(terms(held), -1)),
+            ("ge", linear(terms(held, -1), -1)),
+        ],
+        "ge": lambda: [("ge", linear(terms(held, -1), -1))],
+        "tax": lambda: [("untax", held)],
+    }[kind]()
+
+
+def proved(premises, conclusions):
+    if not conclusions:
+        return not possible(premises)
+    return not any(
+        possible([*premises, denial])
+        for atoms in conclusions
+        for atom in atoms
+        for denial in denied(atom)
+    )
+
+
+def main(context):
+    sys.stderr.write(SAID)
+    given = [(word, read(text)) for word, text in records(context)]
+    words = [word for word, _ in given]
+    if (
+        not set(words) <= {"premise", "conclusion"}
+        or "premise" not in words
+        or words.count("conclusion") > 1
+        or not all(len(atoms) == 1 for _, atoms in given)
+    ):
+        return 1
+    return int(
+        not proved(
+            [atom for word, (atoms,) in given if word == "premise" for atom in atoms],
+            [atoms for word, (atoms,) in given if word == "conclusion"],
+        )
+    )
+
+
+if __name__ == "__main__":
+    sys.setrecursionlimit(100000)
+    sys.exit(main(sys.stdin.buffer.read()))

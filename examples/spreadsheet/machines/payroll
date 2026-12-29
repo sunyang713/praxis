@@ -5,12 +5,8 @@ case $claim in
   "statement "*) ;;
   *) exit 1 ;;
 esac
-while read -r month name value written; do
-  cell="; In $name, the budget spends $written on wages.
-(declare-sort Line 0)
-(declare-const wages Line)
-(declare-fun spent (Line Int) Int)
-(assert (= (spent wages $month) $value))"
+while read -r _ name _ written; do
+  cell="In $name, the budget spends $written on wages."
   [ "$claim" != "statement ${#cell}
 $cell" ] || exit 0
 done <<'EOF'

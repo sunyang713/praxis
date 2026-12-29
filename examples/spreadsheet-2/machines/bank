@@ -5,9 +5,7 @@ case $claim in
   "statement "*) ;;
   *) exit 1 ;;
 esac
-opening='; At the start of January, the budget holds 1,200 in cash.
-(declare-fun cash (Int) Int)
-(assert (= (cash 0) 1200))'
+opening='At the start of January, the budget holds 1,200 in cash.'
 [ "$claim" != "statement ${#opening}
 $opening" ] || exit 0
 exit 1

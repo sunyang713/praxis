@@ -5,11 +5,7 @@ case $claim in
   "statement "*) ;;
   *) exit 1 ;;
 esac
-cell='; In December, the budget spends 5,400 on wages.
-(declare-sort Line 0)
-(declare-const wages Line)
-(declare-fun spent (Line Int) Int)
-(assert (= (spent wages 12) 5400))'
+cell='In December, the budget spends 5,400 on wages.'
 [ "$claim" != "statement ${#cell}
 $cell" ] || exit 0
 exit 1

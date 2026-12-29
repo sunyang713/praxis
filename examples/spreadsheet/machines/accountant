@@ -5,10 +5,8 @@ case $claim in
   "statement "*) ;;
   *) exit 1 ;;
 esac
-while read -r month name; do
-  cell="; In $name, the budget sets tax aside at 8 percent of its sales.
-(declare-fun rate (Int) Int)
-(assert (= (rate $month) 8))"
+while read -r _ name; do
+  cell="In $name, the budget sets tax aside at 8 percent of its sales."
   [ "$claim" != "statement ${#cell}
 $cell" ] || exit 0
 done <<'EOF'

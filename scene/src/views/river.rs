@@ -1,5 +1,5 @@
 use crate::draw::{Item, item, real};
-use crate::views::{Applies, Context, Relations, Surface};
+use crate::views::{Applies, Context, Surface};
 use crate::world::Mark;
 use praxis_log::{Claim, View};
 use std::collections::{BTreeMap, BTreeSet};
@@ -7,13 +7,9 @@ use std::collections::{BTreeMap, BTreeSet};
 pub const VIEW: Surface = Surface {
     name: "river",
     sheet: include_str!("river.css"),
-    applies,
+    applies: |_| Applies::No,
     draw,
 };
-
-const VOCABULARY: [&str; 8] = [
-    "earned", "earned-1", "earned-2", "spent", "spent-1", "spent-2", "cash", "cash-1",
-];
 
 const SHORT: [&str; 12] = [
     "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
@@ -142,35 +138,6 @@ type Defines<'a> = BTreeMap<&'a String, BTreeSet<(Measure, String)>>;
 
 type Amount<'a> = (&'a String, &'a Key, i64);
 
-fn applies(relations: &Relations) -> Applies {
-    if VOCABULARY
-        .iter()
-        .all(|name| relations.get(*name).is_some_and(|pairs| !pairs.is_empty()))
-    {
-        Applies::Yes
-    } else {
-        Applies::No
-    }
-}
-
-fn relation<'a>(end: &'a View, name: &str) -> BTreeMap<&'a String, &'a String> {
-    end.relations
-        .get(name)
-        .into_iter()
-        .flatten()
-        .map(|(claim, value)| (claim, value))
-        .collect()
-}
-
-fn amount(text: &str) -> Option<i64> {
-    text.parse::<i64>().ok().or_else(|| {
-        text.strip_prefix("(-")
-            .and_then(|rest| rest.strip_suffix(')'))
-            .and_then(|digits| digits.trim().parse::<i64>().ok())
-            .map(|digits| -digits)
-    })
-}
-
 fn money(value: i64) -> f64 {
     i32::try_from(value).map_or_else(
         |_| {
@@ -278,41 +245,71 @@ fn outcome<'a>(end: &'a View, id: &'a String) -> &'a String {
         .map_or(id, |(found, _)| found)
 }
 
-fn tabled<'a>(end: &'a View, number: &dyn Fn(&String) -> usize) -> Sheet<'a> {
-    let measures = [
-        (Measure::Earned, "earned", Some("earned-1"), Some("earned-2")),
-        (Measure::Spent, "spent", Some("spent-1"), Some("spent-2")),
-        (Measure::Cash, "cash", None, Some("cash-1")),
-        (Measure::Rate, "rate", None, Some("rate-1")),
-        (Measure::Total, "total", Some("total-1"), None),
-    ];
-    let found: Vec<(&'a String, Key, i64)> = measures
-        .iter()
-        .flat_map(|(measure, valued, lined, dated)| {
-            let lines = lined.map(|name| relation(end, name)).unwrap_or_default();
-            let dates = dated.map(|name| relation(end, name)).unwrap_or_default();
-            relation(end, valued)
-                .into_iter()
-                .filter_map(|(id, text)| {
-                    let line = match lined {
-                        Some(_) => lines.get(id)?.to_string(),
-                        None => String::new(),
-                    };
-                    let month = match dated {
-                        Some(_) => Some(dates.get(id)?.parse::<i64>().ok()?),
-                        None => None,
-                    };
-                    Some((
-                        id,
-                        Key {
-                            measure: *measure,
-                            line,
-                            month,
-                        },
-                        amount(text)?,
-                    ))
-                })
-                .collect::<Vec<_>>()
+fn tabled<'a>(context: &Context<'a>, number: &dyn Fn(&String) -> usize) -> Sheet<'a> {
+    let found: Vec<(&'a String, Key, i64)> = context
+        .end
+        .view
+        .claims
+        .keys()
+        .flat_map(|id| {
+            let name = (context.label)(id);
+            let whole = |word: &str| -> Vec<i64> {
+                match context.parts.get(&format!("{word}-{name}")) {
+                    Some(text) => match text.parse::<i64>() {
+                        Ok(value) => vec![value],
+                        Err(_) => Vec::new(),
+                    },
+                    None => Vec::new(),
+                }
+            };
+            let lines: Vec<String> = match context.parts.get(&format!("line-{name}")) {
+                Some(line) => vec![line.clone()],
+                None => Vec::new(),
+            };
+            let cells = |keys: Vec<Key>| -> Vec<(&'a String, Key, i64)> {
+                keys.into_iter()
+                    .flat_map(|key| {
+                        whole("amount")
+                            .into_iter()
+                            .map(move |value| (id, key.clone(), value))
+                    })
+                    .collect()
+            };
+            let dated = |measure: Measure, lines: &[String]| -> Vec<(&'a String, Key, i64)> {
+                cells(
+                    lines
+                        .iter()
+                        .flat_map(|line| {
+                            whole("month").into_iter().map(move |month| Key {
+                                measure,
+                                line: line.clone(),
+                                month: Some(month),
+                            })
+                        })
+                        .collect(),
+                )
+            };
+            let lineless = [String::new()];
+            match context.parts.get(&format!("measure-{name}")) {
+                Some(measure) => match measure.as_str() {
+                    "earned" => dated(Measure::Earned, &lines),
+                    "spent" => dated(Measure::Spent, &lines),
+                    "cash" => dated(Measure::Cash, &lineless),
+                    "rate" => dated(Measure::Rate, &lineless),
+                    "total" => cells(
+                        lines
+                            .iter()
+                            .map(|line| Key {
+                                measure: Measure::Total,
+                                line: line.clone(),
+                                month: None,
+                            })
+                            .collect(),
+                    ),
+                    _ => Vec::new(),
+                },
+                None => Vec::new(),
+            }
         })
         .collect();
     let keys: BTreeSet<Key> = found.iter().map(|(_, key, _)| key.clone()).collect();
@@ -590,7 +587,7 @@ fn draw(context: &Context<'_>) -> Result<Item, String> {
             .copied()
             .unwrap_or(usize::MAX)
     };
-    let sheet = &tabled(end, &number);
+    let sheet = &tabled(context, &number);
     let sound = read.upheld();
     let bases = &rested(end, context.depths, sheet, &number, &context.end.upheld());
     let grounds = &rested(end, context.depths, sheet, &number, &sound);
