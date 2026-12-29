@@ -218,8 +218,17 @@ fn the_score_draws_a_week_of_garments_at_each_focus_and_position() {
 #[test]
 fn the_argument_draws_the_proof_tree_of_a_goal_under_each_trust() {
     let made = scratch("praxis-wui-argument", &std::env::var_os("PATH").unwrap());
+    std::fs::write(made.home.join("rules"), "#!/bin/sh\nexit 0\n").unwrap();
+    std::fs::set_permissions(
+        made.home.join("rules"),
+        <std::fs::Permissions as std::os::unix::fs::PermissionsExt>::from_mode(0o700),
+    )
+    .unwrap();
     [
         &["init"][..],
+        &["view", "machine", "./rules"],
+        &["view", "name", "./rules", "the rules of loading"],
+        &["view", "assign", "./rules", "(image (converse premise) *)"],
         &["key", "surveyor"],
         &["key", "checker"],
         &["key", "clerk"],
@@ -237,6 +246,7 @@ fn the_argument_draws_the_proof_tree_of_a_goal_under_each_trust() {
             "--conclusion",
             "px-1",
         ],
+        &["work", "px-4"],
         &["claim", "--key", "clerk", "The bridge is closed for repair."],
         &["claim", "--key", "clerk", "--premise", "px-1", "--premise", "px-5"],
         &["view", "name", "surveyor", "the surveyor"],
@@ -287,6 +297,12 @@ fn the_argument_draws_the_proof_tree_of_a_goal_under_each_trust() {
             "to=?view=argument&drop=key:",
             "span.absurd text=\"⊥ These cannot all be true.\"",
             "button.statement.premise.",
+            "span.machine text=\"machine\"",
+            "button.switch.key.machine key=",
+            "the rules of loading, a machine,",
+            "button.pointer.",
+            "button.pointer.contradiction.accepted key=px-1",
+            "span.letter text=\"a\"",
         ]
         .iter()
         .map(|part| {
@@ -303,11 +319,14 @@ fn the_argument_draws_the_proof_tree_of_a_goal_under_each_trust() {
         .zip([
             (
                 "with no key trusted, the page has no column of notes, the goal is drawn once \
-                 and it, the step, and the NOT are not accepted, each name has □, and each of \
-                 the three switches of the shell and of the seven names of the page adds its \
-                 key's trust",
+                 with the letter a and the NOT points to it by that letter, the goal, the step \
+                 and the NOT are not accepted, each name has □, each of the four switches of \
+                 the shell and of the seven names of the page adds its key's trust, and the \
+                 machine is marked as one beside the step's bar, on its switch and in the \
+                 description of each",
                 vec![
-                    1, 0, 1, 0, 0, 5, 0, 0, 1, 0, 1, 0, 2, 0, 1, 0, 4, 0, 0, 10, 0, 1, 4,
+                    1, 0, 1, 0, 0, 4, 0, 0, 1, 0, 1, 0, 2, 0, 1, 0, 3, 0, 0, 11, 0, 1, 3, 1, 1,
+                    2, 1, 0, 2,
                 ],
             ),
             (
@@ -315,14 +334,17 @@ fn the_argument_draws_the_proof_tree_of_a_goal_under_each_trust() {
                  the step, whose bar holds, the NOT is not accepted, and two switches of the \
                  shell and three names of the page have ■ and remove their keys' trust",
                 vec![
-                    1, 0, 0, 1, 0, 1, 4, 0, 0, 1, 1, 0, 0, 2, 0, 1, 4, 0, 3, 5, 5, 1, 4,
+                    1, 0, 0, 1, 0, 1, 3, 0, 0, 1, 1, 0, 0, 2, 0, 1, 3, 0, 3, 6, 5, 1, 3, 1, 1,
+                    2, 1, 0, 2,
                 ],
             ),
             (
                 "with every key trusted, the NOT holds, and the goal and the statement that \
-                 it cannot be true with are in a contradiction wherever the page draws them",
+                 it cannot be true with are in a contradiction, as is the NOT's pointer to the \
+                 goal; the machine's key is not trusted",
                 vec![
-                    1, 0, 0, 0, 1, 0, 2, 3, 0, 1, 0, 1, 0, 2, 0, 1, 0, 4, 7, 0, 10, 1, 4,
+                    1, 0, 0, 0, 1, 0, 2, 2, 0, 1, 0, 1, 0, 2, 0, 1, 0, 3, 6, 2, 9, 1, 3, 1, 1,
+                    2, 1, 1, 2,
                 ],
             ),
         ])

@@ -32,6 +32,7 @@ pub struct Context<'a> {
     pub label: &'a dyn Fn(&str) -> String,
     pub reading: &'a dyn Fn(&str) -> String,
     pub named: &'a dyn Fn(&str) -> String,
+    pub machines: &'a BTreeMap<String, String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

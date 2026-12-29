@@ -26,7 +26,9 @@ button:hover, select:hover, input:hover { box-shadow: inset 0 0 0 1px var(--ink)
 .strip .switch { flex: 0 1 auto; min-width: 0; max-width: 100%; }
 .trust .switch { display: inline-flex; align-items: center; gap: .75ch; white-space: nowrap; }
 .trust .switch.key { padding: 0 1.25ch; border-radius: calc(var(--u) / 2); }
+.trust .switch.key.machine { border-radius: 0; }
 .trust .held { flex: none; }
+.trust .kind { flex: none; padding: 0 .5ch; font-size: 11px; line-height: 14px; color: var(--muted); box-shadow: inset 0 0 0 1px var(--muted); }
 .trust .words { display: flex; flex: 0 1 auto; flex-wrap: wrap; align-content: start; column-gap: 1ch; min-width: 0; height: var(--u); overflow: hidden; }
 .trust .called { flex: 0 1 auto; min-width: min(28ch, 100%); max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .trust .deed { flex: none; }

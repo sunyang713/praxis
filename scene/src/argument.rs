@@ -39,10 +39,118 @@ impl From<Argument<'_, '_>> for Item {
             .map(|(at, action)| ((&action.claim, at), action))
             .collect();
         let concluders: BTreeSet<&String> = view.conclusion.iter().map(|(rule, _)| rule).collect();
-        let stepped: BTreeSet<&String> = view
-            .conclusion
+        let goals: BTreeSet<(usize, &String)> = match view.sets.get("goals") {
+            Some(named) => named
+                .iter()
+                .flat_map(|goal| match view.claims.get_key_value(&(context.id)(goal)) {
+                    Some((id, _)) => vec![(number(id), id)],
+                    None => Vec::new(),
+                })
+                .collect(),
+            None => BTreeSet::new(),
+        };
+        let roots: Vec<&String> = goals.iter().map(|(_, goal)| *goal).collect();
+        let (under, order, _) = std::iter::successors(
+            Some((
+                roots
+                    .iter()
+                    .map(|goal| (*goal, ((usize::MAX, usize::MAX), *goal)))
+                    .collect::<BTreeMap<&String, ((usize, usize), &String)>>(),
+                roots.clone(),
+                roots.clone(),
+            )),
+            |(under, order, frontier)| match frontier.is_empty() {
+                true => None,
+                false => Some(frontier.iter().fold(
+                    (under.clone(), order.clone(), Vec::new()),
+                    |grown, conclusion| {
+                        steps
+                            .range((*conclusion, 0)..=(*conclusion, usize::MAX))
+                            .fold(grown, |grown, ((_, at), rule)| {
+                                premises.range((*rule, 0)..=(*rule, usize::MAX)).fold(
+                                    grown,
+                                    |(under, order, next), (_, premise)| {
+                                        let tree = match under.get(*conclusion) {
+                                            Some((_, tree)) => *tree,
+                                            None => *conclusion,
+                                        };
+                                        match under.contains_key(*premise) {
+                                            true => (under, order, next),
+                                            false => (
+                                                under
+                                                    .into_iter()
+                                                    .chain([(
+                                                        *premise,
+                                                        ((*at, number(*conclusion)), tree),
+                                                    )])
+                                                    .collect(),
+                                                order.into_iter().chain([*premise]).collect(),
+                                                next.into_iter().chain([*premise]).collect(),
+                                            ),
+                                        }
+                                    },
+                                )
+                            })
+                    },
+                )),
+            },
+        )
+        .last()
+        .unwrap();
+        let nots: BTreeSet<(usize, usize, &String)> = view
+            .premise
             .iter()
-            .map(|(_, concluded)| concluded)
+            .filter(|(rule, _)| !concluders.contains(rule))
+            .flat_map(|(rule, premise)| match under.get(premise) {
+                Some((_, tree)) => vec![(rule, number(*tree))],
+                None => Vec::new(),
+            })
+            .collect::<BTreeSet<(&String, usize)>>()
+            .into_iter()
+            .rev()
+            .collect::<BTreeMap<&String, usize>>()
+            .into_iter()
+            .map(|(not, tree)| (tree, number(not), not))
+            .collect();
+        let beside: BTreeMap<&String, usize> =
+            nots.iter()
+                .fold(BTreeMap::new(), |beside, (_, at, not)| {
+                    premises
+                        .range((*not, 0)..=(*not, usize::MAX))
+                        .fold(beside, |beside, (_, premise)| {
+                            match under.contains_key(*premise) || beside.contains_key(*premise) {
+                                true => beside,
+                                false => beside.into_iter().chain([(*premise, *at)]).collect(),
+                            }
+                        })
+                });
+        let home = |id: &String| -> (usize, usize) {
+            match (under.get(id), beside.get(id)) {
+                (Some((opened, _)), _) => *opened,
+                (None, Some(at)) => (*at, usize::MAX),
+                (None, None) => (usize::MAX, usize::MAX),
+            }
+        };
+        let letters: BTreeMap<&String, String> = steps
+            .iter()
+            .filter(|((concluded, _), _)| under.contains_key(*concluded))
+            .map(|((concluded, at), rule)| ((*at, number(*concluded)), *rule))
+            .chain(nots.iter().map(|(_, at, not)| ((*at, usize::MAX), *not)))
+            .flat_map(|(place, rule)| {
+                premises
+                    .range((rule, 0)..=(rule, usize::MAX))
+                    .filter(move |(_, premise)| home(**premise) != place)
+                    .map(|(_, premise)| (number(*premise), *premise))
+            })
+            .collect::<BTreeSet<(usize, &String)>>()
+            .into_iter()
+            .zip((0_usize..).flat_map(|round| {
+                ('a'..='z').map(move |letter| match round {
+                    0 => letter.to_string(),
+                    _ => format!("{letter}{round}"),
+                })
+            }))
+            .map(|((_, id), letter)| (id, letter))
             .collect();
         let upheld = read.upheld();
         let focus = BTreeSet::from([(context.id)(&context.state.focus)]);
@@ -52,6 +160,8 @@ impl From<Argument<'_, '_>> for Item {
                 .map(|(_, action)| {
                     let heard = view.keys.contains(&action.key);
                     let by = (context.named)(&action.key);
+                    let machine = context.machines.contains_key(&action.key);
+                    let kind = if machine { ", a machine," } else { "" };
                     let act = format!("trust {}", action.key);
                     let (mark, yours, press) = if heard {
                         ("■", "You take", "stop taking")
@@ -74,25 +184,70 @@ impl From<Argument<'_, '_>> for Item {
                         &format!("{class}{}", if heard { " heard" } else { "" }),
                     )
                     .key(&action.key)
-                    .text(&format!("{mark} {words}"))
                     .title(&format!(
-                        "{by} {verb}. {mark} {yours} the word of {by}: press to {press} it."
+                        "{by}{kind} {verb}. {mark} {yours} the word of {by}: press to {press} it."
                     ))
                     .to(&(context.to)(&act))
                     .probe(&act)
+                    .with(
+                        [item("span", "signer").text(&format!("{mark} {words}"))]
+                            .into_iter()
+                            .chain(machine.then(|| item("span", "machine").text("machine"))),
+                    )
                 })
                 .collect()
         };
-        let statement = |id: &String, role: &str| -> Item {
-            let states = read.states(id);
-            let reading = (context.reading)(id);
-            let state = match (
+        let standing = |states: &[&str]| -> &'static str {
+            match (
                 states.contains(&"contradiction"),
                 states.contains(&"accepted"),
             ) {
                 (true, _) => "in a contradiction",
                 (false, true) => "accepted",
                 (false, false) => "not accepted",
+            }
+        };
+        let pointer = |id: &String| -> Item {
+            let states = read.states(id);
+            let letter = match letters.get(id) {
+                Some(letter) => letter.as_str(),
+                None => "",
+            };
+            item(
+                "button",
+                &format!(
+                    "pointer {}{}",
+                    states.join(" "),
+                    if focus.contains(id) { " focus" } else { "" }
+                ),
+            )
+            .key(id)
+            .title(&format!(
+                "This figure uses the statement marked {letter}, which the page draws once: {} \
+                 It is {}. Press to bring it into focus.",
+                (context.reading)(id),
+                standing(&states)
+            ))
+            .to(&(context.to)(&format!("focus {}", (context.label)(id))))
+            .with([
+                item("span", "glyph").text(glyph(&states)),
+                item("span", "arrow").text("→"),
+                item("span", "letter").text(letter),
+            ])
+        };
+        let statement = |id: &String, role: &str| -> Item {
+            let states = read.states(id);
+            let reading = (context.reading)(id);
+            let state = standing(&states);
+            let (lettered, marked) = match letters.get(id) {
+                Some(letter) => (
+                    vec![item("span", "letter").text(letter)],
+                    format!(
+                        " The page draws it once, here, marked {letter}: each other figure that \
+                         uses it shows → {letter}."
+                    ),
+                ),
+                None => (Vec::new(), String::new()),
             };
             item(
                 "button",
@@ -103,13 +258,17 @@ impl From<Argument<'_, '_>> for Item {
                 ),
             )
             .key(id)
-            .title(&format!("{reading} It is {state}."))
+            .title(&format!("{reading} It is {state}.{marked}"))
             .to(&(context.to)(&format!("focus {}", (context.label)(id))))
-            .with([
-                item("span", "glyph").text(glyph(&states)),
-                item("span", "words").text(&reading),
-                item("span", "state").text(state),
-            ])
+            .with(
+                [item("span", "glyph").text(glyph(&states))]
+                    .into_iter()
+                    .chain(lettered)
+                    .chain([
+                        item("span", "words").text(&reading),
+                        item("span", "state").text(state),
+                    ]),
+            )
         };
         let node = |id: &String, said: Item, under: Vec<Item>| -> Item {
             item("div", "stated").key(id).with(
@@ -152,132 +311,57 @@ impl From<Argument<'_, '_>> for Item {
                         .chain(end),
                 )
             };
-        let goals: BTreeSet<(usize, &String)> = match view.sets.get("goals") {
-            Some(named) => named
-                .iter()
-                .flat_map(|goal| match view.claims.get_key_value(&(context.id)(goal)) {
-                    Some((id, _)) => vec![(number(id), id)],
-                    None => Vec::new(),
-                })
-                .collect(),
-            None => BTreeSet::new(),
-        };
+        let figures = order.iter().rev().fold(
+            BTreeMap::<&String, Vec<Item>>::new(),
+            |figures, conclusion| {
+                let made: Vec<Item> = steps
+                    .range((*conclusion, 0)..=(*conclusion, usize::MAX))
+                    .map(|((_, at), rule)| {
+                        figure(
+                            rule,
+                            "step",
+                            [
+                                "This step holds here: a key whose word you take proved it, and \
+                                 each statement under the bar is accepted.",
+                                "A key whose word you take proved this step, and a statement \
+                                 under the bar is not accepted.",
+                                "This step rests on the word of the keys beside the bar, and you \
+                                 take the word of none of them.",
+                            ],
+                            Vec::new(),
+                            vec![item("div", "premises").key("premises").with(
+                                premises.range((*rule, 0)..=(*rule, usize::MAX)).map(
+                                    |(_, premise)| {
+                                        match home(*premise) == (*at, number(*conclusion)) {
+                                            true => node(
+                                                premise,
+                                                statement(premise, "premise"),
+                                                match figures.get(*premise) {
+                                                    Some(stood) => vec![
+                                                        item("div", "steps")
+                                                            .key("steps")
+                                                            .with(stood.clone()),
+                                                    ],
+                                                    None => Vec::new(),
+                                                },
+                                            ),
+                                            false => pointer(premise),
+                                        }
+                                    },
+                                ),
+                            )],
+                        )
+                    })
+                    .collect();
+                match made.is_empty() {
+                    true => figures,
+                    false => figures.into_iter().chain([(*conclusion, made)]).collect(),
+                }
+            },
+        );
         let drawn: Vec<Item> = goals
             .iter()
-            .map(|(_, goal)| {
-                let (under, order, _) = std::iter::successors(
-                    Some((
-                        BTreeMap::from([(*goal, usize::MAX)]),
-                        vec![*goal],
-                        vec![*goal],
-                    )),
-                    |(under, order, frontier)| match frontier.is_empty() {
-                        true => None,
-                        false => Some(frontier.iter().fold(
-                            (under.clone(), order.clone(), Vec::new()),
-                            |grown, conclusion| {
-                                steps
-                                    .range((*conclusion, 0)..=(*conclusion, usize::MAX))
-                                    .fold(grown, |grown, ((_, at), rule)| {
-                                        premises.range((*rule, 0)..=(*rule, usize::MAX)).fold(
-                                            grown,
-                                            |(under, order, next), (_, premise)| {
-                                                match under.contains_key(*premise) {
-                                                    true => (under, order, next),
-                                                    false => (
-                                                        under
-                                                            .into_iter()
-                                                            .chain([(*premise, *at)])
-                                                            .collect(),
-                                                        order
-                                                            .into_iter()
-                                                            .chain([*premise])
-                                                            .collect(),
-                                                        next.into_iter()
-                                                            .chain([*premise])
-                                                            .collect(),
-                                                    ),
-                                                }
-                                            },
-                                        )
-                                    })
-                            },
-                        )),
-                    },
-                )
-                .last()
-                .unwrap();
-                let figures = order.iter().rev().fold(
-                    BTreeMap::<&String, Vec<Item>>::new(),
-                    |figures, conclusion| {
-                        let made: Vec<Item> = steps
-                            .range((*conclusion, 0)..=(*conclusion, usize::MAX))
-                            .map(|((_, at), rule)| {
-                                figure(
-                                    rule,
-                                    "step",
-                                    [
-                                        "This step holds here: a key whose word you take proved \
-                                         it, and each statement under the bar is accepted.",
-                                        "A key whose word you take proved this step, and a \
-                                         statement under the bar is not accepted.",
-                                        "This step rests on the word of the keys beside the \
-                                         bar, and you take the word of none of them.",
-                                    ],
-                                    Vec::new(),
-                                    vec![item("div", "premises").key("premises").with(
-                                        premises.range((*rule, 0)..=(*rule, usize::MAX)).map(
-                                            |(_, premise)| {
-                                                let (said, below) = match (
-                                                    under.get(*premise),
-                                                    figures.get(*premise),
-                                                    stepped.contains(*premise),
-                                                ) {
-                                                    (Some(opened), Some(stood), _)
-                                                        if opened == at =>
-                                                    {
-                                                        (
-                                                            statement(premise, "premise"),
-                                                            vec![
-                                                                item("div", "steps")
-                                                                    .key("steps")
-                                                                    .with(stood.clone()),
-                                                            ],
-                                                        )
-                                                    }
-                                                    (_, _, true) => (
-                                                        statement(premise, "premise again").title(
-                                                            "The steps that lead to this \
-                                                             statement stand at another place in \
-                                                             this tree, nearer the question.",
-                                                        ),
-                                                        Vec::new(),
-                                                    ),
-                                                    (_, _, false) => {
-                                                        (statement(premise, "premise"), Vec::new())
-                                                    }
-                                                };
-                                                node(premise, said, below)
-                                            },
-                                        ),
-                                    )],
-                                )
-                            })
-                            .collect();
-                        match made.is_empty() {
-                            true => figures,
-                            false => figures.into_iter().chain([(*conclusion, made)]).collect(),
-                        }
-                    },
-                );
-                let nots: BTreeSet<(usize, &String)> = view
-                    .premise
-                    .iter()
-                    .filter(|(rule, premise)| {
-                        under.contains_key(premise) && !concluders.contains(rule)
-                    })
-                    .map(|(rule, _)| (number(rule), rule))
-                    .collect();
+            .map(|(tree, goal)| {
                 item("section", "proof").key(goal).with([
                     node(
                         goal,
@@ -296,7 +380,7 @@ impl From<Argument<'_, '_>> for Item {
                     ),
                     item("div", "nots")
                         .key("nots")
-                        .with(nots.iter().map(|(_, not)| {
+                        .with(nots.iter().filter(|(of, _, _)| of == tree).map(|(_, at, not)| {
                             figure(
                                 not,
                                 "not",
@@ -311,8 +395,13 @@ impl From<Argument<'_, '_>> for Item {
                                 ],
                                 vec![item("div", "premises").key("premises").with(
                                     premises.range((*not, 0)..=(*not, usize::MAX)).map(
-                                        |(_, premise)| {
-                                            node(premise, statement(premise, "premise"), Vec::new())
+                                        |(_, premise)| match home(*premise) == (*at, usize::MAX) {
+                                            true => node(
+                                                premise,
+                                                statement(premise, "premise"),
+                                                Vec::new(),
+                                            ),
+                                            false => pointer(premise),
                                         },
                                     ),
                                 )],

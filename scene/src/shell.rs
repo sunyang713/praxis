@@ -749,6 +749,7 @@ pub fn scene(
         label: &label,
         reading: &reading,
         named: &named,
+        machines: &world.choices.machines,
     };
     let surface = match (lifted, own) {
         (false, Some(own)) => {
@@ -841,20 +842,28 @@ pub fn scene(
         let on = basis.keys.contains(id);
         let act = format!("trust {id}");
         let name = world.called(id);
+        let machine = world.choices.machines.contains_key(id);
         item(
             "button",
-            &format!("switch key{}", if on { " on" } else { "" }),
+            &format!(
+                "switch key{}{}",
+                if machine { " machine" } else { "" },
+                if on { " on" } else { "" }
+            ),
         )
         .key(id)
-        .with([
-            item("span", "held").text(if on { "■" } else { "□" }),
-            item("span", "words").with([
-                item("span", "called").text(&name),
-                item("span", "deed").text(&deed),
-            ]),
-        ])
+        .with(
+            [item("span", "held").text(if on { "■" } else { "□" })]
+                .into_iter()
+                .chain(machine.then(|| item("span", "kind").text("machine")))
+                .chain([item("span", "words").with([
+                    item("span", "called").text(&name),
+                    item("span", "deed").text(&deed),
+                ])]),
+        )
         .title(&format!(
-            "{name}, {deed}: {sentence} in this store{}; press to {} it",
+            "{name}, {}{deed}: {sentence} in this store{}; press to {} it",
+            if machine { "a machine, " } else { "" },
             if lifted {
                 format!("; under the hood, the key {id}")
             } else {
