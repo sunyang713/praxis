@@ -1,0 +1,14 @@
+#!/usr/bin/env sh
+set -eu
+set -o pipefail
+echo "The receipt, which reads the file signed-receipt in the folder where it runs, the record of one delivery of parcel 7731, and proves the statement that the parcel was delivered on Monday, by the whole text of the statement, exactly when the record names the parcel, gives Monday as the day of delivery, and has one signature. It proves no other claim." >&2
+awk '
+BEGIN { RS = "\001"; count = split(ARGV[1], given, "\n\n"); ARGV[1] = "" }
+{ claim = claim $0 }
+END { for (i = 1; i <= count; i++) if (claim == "statement " length(given[i]) "\n" given[i]) exit 0; exit 1 }' "The parcel was delivered on Monday."
+awk '
+NR == 1 { named = $0 == "parcel 7731"; next }
+$0 == "delivered Monday" { delivered++; next }
+$1 == "signed" && NF > 1 { signed++; next }
+{ other = 1 }
+END { exit !(named && delivered == 1 && signed == 1 && !other) }' signed-receipt

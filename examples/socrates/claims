@@ -3,17 +3,13 @@ set -eu
 set -o pipefail
 praxis init
 praxis key plato
-praxis key skeptic
 praxis key aristotle
 praxis key student
 praxis view name plato "Plato"
-praxis view name skeptic "the skeptic"
 praxis view name aristotle "Aristotle"
 praxis view name student "the student"
 praxis claim --key plato "Socrates is a man."
 praxis claim --key plato "All men are mortal."
 praxis claim --key student "Socrates is mortal."
 praxis claim --key aristotle --premise px-1 --premise px-2 --conclusion px-3
-praxis claim --key skeptic "Socrates is immortal."
-praxis claim --key aristotle --premise px-3 --premise px-5
 praxis view goal px-3

@@ -1,0 +1,18 @@
+#!/usr/bin/env sh
+set -eu
+set -o pipefail
+praxis init
+praxis key courier
+praxis key customer
+praxis key clerk
+praxis view name courier "the courier"
+praxis view name customer "the customer"
+praxis view name clerk "the clerk"
+praxis view machine machines/receipt
+praxis view name machines/receipt "the receipt"
+praxis claim --key courier "The parcel was delivered on Monday."
+praxis claim --key customer "The parcel was not delivered."
+praxis claim --key clerk --premise px-1 --premise px-2
+praxis view assign machines/receipt px-1
+praxis work px-1
+praxis view goal px-1
