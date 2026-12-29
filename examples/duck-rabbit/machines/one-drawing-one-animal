@@ -1,0 +1,34 @@
+#!/usr/bin/env sh
+set -eu
+set -o pipefail
+echo "One drawing, one animal, which reads the premises of one claim and proves the claim exactly when it is a NOT of two statements that this rule excludes together: each says that the drawing is of an animal, as \"The drawing is of a duck.\" and \"The drawing is of a rabbit.\" say, and the two animals differ." >&2
+echo "It proves no statement, no claim with a conclusion, and no NOT of other statements, and it knows each animal in its table and no other animal." >&2
+LC_ALL=C awk '
+function drawn(text,    word, name) {
+  if (split(text, word, " ") != 6 || text != "The drawing is of " word[5] " " word[6]) return ""
+  if (word[5] != "a" && word[5] != "an") return ""
+  if (word[6] !~ /^[a-z]+\.$/) return ""
+  name = substr(word[6], 1, length(word[6]) - 1)
+  return (name in animal) ? name : ""
+}
+BEGIN {
+  RS = "\001"
+  count = split("duck rabbit hare goose swan hen owl eagle cat dog fox mouse horse cow pig sheep goat deer frog fish", listed, " ")
+  for (i = 1; i <= count; i++) animal[listed[i]] = 1
+}
+{ rest = rest $0 }
+END {
+  while (rest != "") {
+    cut = index(rest, "\n")
+    if (cut == 0 || split(substr(rest, 1, cut - 1), head, " ") != 2 || head[2] !~ /^[0-9]+$/) exit 1
+    text = substr(rest, cut + 1, head[2])
+    if (length(text) != head[2] + 0) exit 1
+    if (head[1] == "premise") premise[++premises] = text
+    else exit 1
+    rest = substr(rest, cut + 1 + head[2])
+  }
+  if (premises != 2) exit 1
+  first = drawn(premise[1])
+  second = drawn(premise[2])
+  exit (first == "" || second == "" || first == second)
+}'

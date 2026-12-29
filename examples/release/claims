@@ -3,17 +3,16 @@ set -eu
 set -o pipefail
 praxis init
 praxis key agent
-praxis key lead
-praxis key manager
 praxis view name agent "the agent"
-praxis view name lead "the lead"
-praxis view name manager "the release manager"
 praxis view machine machines/tests
-praxis claim --key manager "The tests pass at commit 4f2a."
-praxis view trust machines/tests
 praxis view name machines/tests "the test run"
+praxis view machine machines/release-policy
+praxis view name machines/release-policy "the release policy"
+praxis claim --key agent "The tests pass at commit 4f2a."
+praxis claim --key agent "Release 12, built from commit 4f2a, may ship."
+praxis claim --key agent --premise px-1 --conclusion px-2
 praxis view assign machines/tests px-1
+praxis view assign machines/release-policy px-3
 praxis work px-1
-praxis claim --key agent "Release 12 may ship."
-praxis claim --key lead --premise px-1 --conclusion px-2
+praxis work px-3
 praxis view goal px-2

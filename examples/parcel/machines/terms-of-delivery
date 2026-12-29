@@ -1,0 +1,28 @@
+#!/usr/bin/env sh
+set -eu
+set -o pipefail
+echo "The terms of delivery, which read the premises of one claim and prove the claim exactly when it is a NOT of two statements that the terms rule out together: one says that the parcel was delivered, on a day of the week or with no day, as \"The parcel was delivered on Monday.\" says, and the other says \"The parcel was not delivered.\"" >&2
+echo "They prove no statement, no claim with a conclusion, and no NOT of other statements." >&2
+LC_ALL=C awk '
+function delivered(text,    word, count) {
+  count = split(text, word, " ")
+  if (count == 4) return text == "The parcel was delivered."
+  if (count != 6 || text != "The parcel was delivered on " word[6]) return 0
+  return word[6] ~ /^(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)\.$/
+}
+BEGIN { RS = "\001" }
+{ rest = rest $0 }
+END {
+  while (rest != "") {
+    cut = index(rest, "\n")
+    if (cut == 0 || split(substr(rest, 1, cut - 1), head, " ") != 2 || head[2] !~ /^[0-9]+$/) exit 1
+    text = substr(rest, cut + 1, head[2])
+    if (length(text) != head[2] + 0) exit 1
+    if (head[1] == "premise") premise[++premises] = text
+    else exit 1
+    rest = substr(rest, cut + 1 + head[2])
+  }
+  if (premises != 2) exit 1
+  denial = "The parcel was not delivered."
+  exit !((delivered(premise[1]) && premise[2] == denial) || (delivered(premise[2]) && premise[1] == denial))
+}'

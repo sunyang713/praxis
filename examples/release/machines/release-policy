@@ -1,0 +1,36 @@
+#!/usr/bin/env sh
+set -eu
+set -o pipefail
+echo "The release policy, which reads the premise and the conclusion of one claim and proves the claim exactly when they are one use of this rule: from a sentence that the tests pass at a commit, as \"The tests pass at commit 4f2a.\" says, it follows that a release built from that same commit may ship, as \"Release 12, built from commit 4f2a, may ship.\" says." >&2
+echo "It proves no statement without premises, no claim of another shape, and no claim whose two sentences name different commits." >&2
+LC_ALL=C awk '
+function tested(text,    word) {
+  if (split(text, word, " ") != 6 || text != "The tests pass at commit " word[6]) return 0
+  if (word[6] !~ /^[0-9a-f]+\.$/) return 0
+  commit = substr(word[6], 1, length(word[6]) - 1)
+  return 1
+}
+function shippable(text,    word) {
+  if (split(text, word, " ") != 8) return 0
+  if (text != "Release " word[2] " built from commit " word[6] " may ship.") return 0
+  if (word[2] !~ /^[0-9]+,$/ || word[6] !~ /^[0-9a-f]+,$/) return 0
+  built = substr(word[6], 1, length(word[6]) - 1)
+  return 1
+}
+BEGIN { RS = "\001" }
+{ rest = rest $0 }
+END {
+  while (rest != "") {
+    cut = index(rest, "\n")
+    if (cut == 0 || split(substr(rest, 1, cut - 1), head, " ") != 2 || head[2] !~ /^[0-9]+$/) exit 1
+    text = substr(rest, cut + 1, head[2])
+    if (length(text) != head[2] + 0) exit 1
+    if (head[1] == "premise") premise[++premises] = text
+    else if (head[1] == "conclusion") { conclusion = text; conclusions++ }
+    else exit 1
+    rest = substr(rest, cut + 1 + head[2])
+  }
+  if (premises != 1 || conclusions != 1) exit 1
+  if (!tested(premise[1]) || !shippable(conclusion)) exit 1
+  exit (commit != built)
+}'

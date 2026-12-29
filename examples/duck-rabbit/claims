@@ -4,19 +4,21 @@ set -o pipefail
 praxis init
 praxis key first-viewer
 praxis key second-viewer
-praxis key jastrow
+praxis view machine machines/one-drawing-one-animal
 praxis claim --key first-viewer "The drawing is of a duck."
 praxis claim --key second-viewer "The drawing is of a rabbit."
-praxis claim --key jastrow --premise px-1 --premise px-2
+praxis claim --key first-viewer --premise px-1 --premise px-2
 praxis view trust first-viewer
 praxis view name first-viewer "the first viewer"
-praxis view trust jastrow
-praxis view name jastrow "Jastrow"
+praxis view trust machines/one-drawing-one-animal
+praxis view name machines/one-drawing-one-animal "one drawing, one animal"
 praxis view name second-viewer "the second viewer"
+praxis view assign machines/one-drawing-one-animal px-3
+praxis work px-3
 praxis view goal px-1
 praxis view trust --view rabbit second-viewer
 praxis view name --view rabbit second-viewer "the second viewer"
-praxis view trust --view rabbit jastrow
-praxis view name --view rabbit jastrow "Jastrow"
+praxis view trust --view rabbit machines/one-drawing-one-animal
+praxis view name --view rabbit machines/one-drawing-one-animal "one drawing, one animal"
 praxis view name --view rabbit first-viewer "the first viewer"
 praxis view goal --view rabbit px-2

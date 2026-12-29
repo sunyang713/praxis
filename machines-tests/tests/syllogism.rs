@@ -1,17 +1,16 @@
 use std::process::{Command, Stdio};
 
 #[test]
-fn the_syllogism_proves_one_correct_use_of_its_rule_and_no_other_claim() {
-    let machine = std::fs::canonicalize("../examples/socrates/machines/syllogism").unwrap();
+fn each_machine_of_a_rule_proves_one_correct_use_of_its_rule_and_no_other_claim() {
     let dir = std::fs::canonicalize("../target")
         .unwrap()
         .join("tmp")
         .join("praxis-syllogism");
     std::fs::create_dir_all(&dir).unwrap();
-    let exit = |name: &str, context: &str| {
+    let exit = |machine: &str, name: &str, context: &str| {
         let file = dir.join(name);
         std::fs::write(&file, context).unwrap();
-        Command::new(&machine)
+        Command::new(std::fs::canonicalize(machine).unwrap())
             .stdin(Stdio::from(std::fs::File::open(&file).unwrap()))
             .stdout(Stdio::null())
             .stderr(Stdio::null())
@@ -22,6 +21,7 @@ fn the_syllogism_proves_one_correct_use_of_its_rule_and_no_other_claim() {
     };
     assert_eq!(
         exit(
+            "../examples/socrates/machines/syllogism",
             "step",
             "premise 18\nSocrates is a man.premise 19\nAll men are mortal.conclusion 19\nSocrates \
              is mortal."
@@ -31,6 +31,7 @@ fn the_syllogism_proves_one_correct_use_of_its_rule_and_no_other_claim() {
     );
     assert_ne!(
         exit(
+            "../examples/socrates/machines/syllogism",
             "another-kind",
             "premise 18\nSocrates is a man.premise 20\nAll dogs are mortal.conclusion \
              19\nSocrates is mortal."
@@ -39,8 +40,70 @@ fn the_syllogism_proves_one_correct_use_of_its_rule_and_no_other_claim() {
         "the syllogism proves no step whose kind differs between the premises"
     );
     assert_ne!(
-        exit("statement", "statement 19\nSocrates is mortal."),
+        exit(
+            "../examples/socrates/machines/syllogism",
+            "statement",
+            "statement 19\nSocrates is mortal."
+        ),
         0,
         "the syllogism proves no statement without premises"
+    );
+    assert_eq!(
+        exit(
+            "../examples/parcel/machines/terms-of-delivery",
+            "parcel",
+            "premise 35\nThe parcel was delivered on Monday.premise 29\nThe parcel was not \
+             delivered."
+        ),
+        0,
+        "the terms of delivery prove the NOT of the courier's statement and the customer's"
+    );
+    assert_ne!(
+        exit(
+            "../examples/parcel/machines/terms-of-delivery",
+            "two-days",
+            "premise 35\nThe parcel was delivered on Monday.premise 36\nThe parcel was delivered \
+             on Tuesday."
+        ),
+        0,
+        "the terms of delivery prove no NOT of two statements that the parcel was delivered"
+    );
+    assert_eq!(
+        exit(
+            "../examples/release/machines/release-policy",
+            "release",
+            "premise 30\nThe tests pass at commit 4f2a.conclusion 45\nRelease 12, built from \
+             commit 4f2a, may ship."
+        ),
+        0,
+        "the release policy proves the step from the tests at commit 4f2a to release 12"
+    );
+    assert_ne!(
+        exit(
+            "../examples/release/machines/release-policy",
+            "another-commit",
+            "premise 30\nThe tests pass at commit 4f2a.conclusion 45\nRelease 12, built from \
+             commit 9c1e, may ship."
+        ),
+        0,
+        "the release policy proves no step to a release built from another commit"
+    );
+    assert_eq!(
+        exit(
+            "../examples/duck-rabbit/machines/one-drawing-one-animal",
+            "drawing",
+            "premise 25\nThe drawing is of a duck.premise 27\nThe drawing is of a rabbit."
+        ),
+        0,
+        "one drawing, one animal proves the NOT of the two viewers' statements"
+    );
+    assert_ne!(
+        exit(
+            "../examples/duck-rabbit/machines/one-drawing-one-animal",
+            "no-animal",
+            "premise 25\nThe drawing is of a duck.premise 26\nThe drawing is of a table."
+        ),
+        0,
+        "one drawing, one animal proves no NOT of a statement that names no animal"
     );
 }
