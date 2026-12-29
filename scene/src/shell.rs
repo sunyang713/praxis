@@ -5,7 +5,7 @@ use crate::state::{Order, State};
 use crate::views::{Applies, Context, LIST, Surface};
 use crate::world::{Basis, Mark, Marks, Read, World, glyph};
 use praxis_log::{Action, Exit, View};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 
 const CLOCK: u32 = 300;
@@ -703,9 +703,22 @@ pub fn scene(
         || Ok(Rc::new(Marks::new())),
         |before| world.marks(&world.basis(before), &basis),
     )?;
-    let offered: Vec<&Surface> = LIST
+    let first: Vec<&Surface> = match LIST
         .iter()
-        .filter(|surface| matches!((surface.applies)(&base.view.relations), Applies::Yes))
+        .map(|surface| (surface.name.to_owned(), surface))
+        .collect::<BTreeMap<String, &Surface>>()
+        .get(&state.render.page)
+    {
+        Some(page) => vec![*page],
+        None => Vec::new(),
+    };
+    let offered: Vec<&Surface> = first
+        .iter()
+        .copied()
+        .chain(LIST.iter().filter(|surface| {
+            !first.iter().any(|page| std::ptr::eq(*page, *surface))
+                && matches!((surface.applies)(&base.view.relations), Applies::Yes)
+        }))
         .chain((!world.choices.goals.is_empty()).then_some(&argument::PAGE))
         .collect();
     let own = offered
@@ -728,6 +741,7 @@ pub fn scene(
         whole: &world.whole,
         depths: &world.depths,
         marks: &marks,
+        parts: &state.render.parts,
         query: &ask,
         probe: &look,
         to: &to,

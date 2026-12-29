@@ -4,7 +4,7 @@
 
 ## What a deployment supplies
 
-A deployment supplies the application's files and, for each store, the log and the view's file. `praxis wui` serves them, and `praxis wui --site DIR` writes the same files to DIR, all at its top level, and nothing else.
+A deployment supplies the application's files and, for each store, the log and the view's file, and one file of the stores' [`render` files](#the-render-file). `praxis wui` serves them, and `praxis wui --site DIR` writes the same files to DIR, all at its top level, and nothing else.
 
 | File | Content |
 |---|---|
@@ -12,6 +12,7 @@ A deployment supplies the application's files and, for each store, the log and t
 | `stores` | The name of each store, one to a line. A store's name is its folder's name |
 | `NAME.log` | The store's claims and actions, as one stream of bytes |
 | `NAME.view` | The view's file: the lines `trust <key>`, `to <key> <id>`, `aside <id>`, `goal <id>`, `assign <key> <query>`, `machine <key> <hash>`, and `name <key> <name>`, where a name is the reader's noun phrase for a key and a `to` line names one action of the limit on a key, as [SPEC's named views](../SPEC.md#named-views) states |
+| `renders` | Each line of each store's [`render` file](#the-render-file), after the store's name, percent-encoded, and a space. A store whose folder has no such file has no line |
 | `events?store=NAME&after=N` | Served, and in no site: the bytes that the log's stream gains after its first N bytes, as server-sent events |
 
 The application verifies no signature. The store that served the log checked each signature when it took the action in, as [SPEC's keys and signatures](../SPEC.md#keys-and-signatures) require, and the application reads the log as that store's.
@@ -35,7 +36,7 @@ The whole state of the page is the query of its address, and no path names a sta
 | Part | Value | Without it |
 |---|---|---|
 | `store` | A store's name | The first store |
-| `view` | The name of a view of the store's own, or `argument` | The first view that applies to the store, or else [the argument](#the-argument) where the named view has a goal |
+| `view` | The name of a view of the store's own, or `argument` | The page that the store's [`render` file](#the-render-file) names, or else the first view that applies to the store, or else [the argument](#the-argument) where the named view has a goal |
 | `at` | A position: the count of the actions read | The end of the log, which the page follows as the log grows |
 | `order` | `log`: the actions in the order in which the store took them in | The order of derivation, `(sort (topo (union (converse premise) conclusion)) *)`, each premise before the claims that rest on it |
 | `add`, `drop` | Keys to trust and to stop trusting, as `key:<key>` | The trust of the view's file |
@@ -65,7 +66,7 @@ The rows of the trust, of the claims set aside, and of the goals wrap onto as ma
 
 ## The scene
 
-The application is a pure function and a renderer. The function, `scene` of `scene/src/shell.rs`, takes the state, the log, and the view's file and returns a scene, and `acted` returns the state that an event leads to. The renderer, `islands/src/lib.rs`, draws a scene and reports events, and holds no view's logic: a stage's opening camera is `opening` of `scene/src/hood.rs`, a function of the scene and the size of the stage. `praxis wui --scene ADDRESS` prints the scene that the function returns, and with `--room WIDTHxHEIGHT` also the camera at which the stage of that scene opens at that many CSS pixels, so every test of the interface reads the built program and none needs a browser.
+The application is a pure function and a renderer. The function, `scene` of `scene/src/shell.rs`, takes the state, the log, and the view's file and returns a scene, where the state is the address with the page and the parts of the store's [`render` file](#the-render-file), and `acted` returns the state that an event leads to. The renderer, `islands/src/lib.rs`, draws a scene and reports events, and holds no view's logic: a stage's opening camera is `opening` of `scene/src/hood.rs`, a function of the scene and the size of the stage. `praxis wui --scene ADDRESS` prints the scene that the function returns, and with `--room WIDTHxHEIGHT` also the camera at which the stage of that scene opens at that many CSS pixels, so every test of the interface reads the built program and none needs a browser.
 
 A scene is data: its address, its title, its marks, and a tree of items.
 
@@ -126,6 +127,7 @@ pub struct Context<'a> {
     pub whole: &'a View,
     pub depths: &'a BTreeMap<String, usize>,
     pub marks: &'a Marks,
+    pub parts: &'a BTreeMap<String, String>,
     pub query: &'a dyn Fn(&str) -> Result<Vec<String>, String>,
     pub probe: &'a dyn Fn(&str) -> Result<Rc<Marks>, String>,
     pub to: &'a dyn Fn(&str) -> String,
@@ -148,6 +150,7 @@ pub struct Context<'a> {
 | `whole` | Every claim and every action of the log, with nothing trusted |
 | `depths` | Each claim's depth in the Horn graph |
 | `marks` | The marks of the change that led to this scene |
+| `parts` | The parts that the store's [`render` file](#the-render-file) gives the page: each word of the file with the id or the number of its claim, as the file writes it, and no part for a store without the file |
 | `query`, `probe` | The query function at the position, and the probe |
 | `to` | The address after an event, for an item's `to`. The events are `focus px-3`, `aside px-3`, `goal px-3`, `trust <key>`, `at 24`, `step -1`, `order`, `hood`, `view NAME`, `store NAME`, and `q TEXT` |
 | `id`, `label`, `reading` | A claim's id from its number, its number from its id, and its line of English |
@@ -162,6 +165,20 @@ A view obeys five rules.
 - It uses no emoji, no radio button, and no bar of links, and it is usable in a window 1,000 points wide.
 
 A view's colour and motion follow [Colour and motion for claim-store interfaces](37-colour-and-motion.md). The program `colour` computes the figures of each token that a view's sheet draws with and fails when one misses its rule, and that page's last section lists where the application differs from the rules today.
+
+## The render file
+
+A store's folder may contain a file named `render`, beside the folder `.praxis`. The file names the page on which the store opens, and for each part of that page the claim that is the part. A page that finds its parts by the logic kit's relations needs no such file. The statements of `examples/guards` are sentences of English, which the kit relates to nothing, so that store has the file.
+
+```text
+render = page "\n" { word " " id "\n" }
+```
+
+`page` is the name of a page of `LIST`. `word` is the page's word for one of its parts. `id` is the id of the claim that is that part, as `praxis claim` prints it, or the claim's number, such as px-3. The script `examples/guards/claims` writes the file as it writes the claims: it writes the page's name and each word to the file, and after each word the id that `praxis claim` prints for that part.
+
+`praxis wui` reads the lines of each store's file from the store's folder each time that it answers a request for `renders` or prints a scene, and `praxis wui --site` writes the file `renders`. `renders` holds each line of each store's file after the store's name, percent-encoded, and a space. The application fetches `renders` once, when it starts, and `renders` of `scene/src/world.rs` reads its lines. A line that has no space after the store's name names the store's page, and each other line gives the word before that space the claim that the rest of the line names. The state from which `scene` draws a store holds the store's page and parts as `render`, which is no part of the address.
+
+The shell offers the page that the file names first, before each view that applies to the store by the store's relations, so the store opens on that page, and the page receives the parts as `parts` of `Context`. A first line that names no page of `LIST` offers no page. The file changes nothing else: each view of `LIST` is offered where its `applies` holds, with or without the file, and [the argument](#the-argument) where the named view has a goal.
 
 ## The hood
 
@@ -198,6 +215,7 @@ The list `LIST` of `scene/src/views.rs` holds each view of a store's own.
 | `elimination` | The logic kit's relations `cause`, `cause-1`, `entails-1`, `entails-2`, and `observed-1` have members, as in [the two investigations of competing hypotheses](40-hypotheses.md) | A clock face on whose rim the evidence arrives, from which each refutation cuts the hypothesis that it refutes, and at whose centre the one hypothesis that alone stands is concluded |
 | `terrain` | The logic kit's relation `declares` relates a statement to the sort `Case` and a statement to `actual`, as in [the schools and its second text](32-schools.md) | The debate as a map of its schools: each statement placed by the schools whose ground holds it, that ground lit as each school is trusted, a fault line where a machine proved that two accepted positions cannot both be true, and the argument of the claim in focus drawn from its premises, broken where a premise is not accepted |
 | `airframe` | The logic kit's relations `frame`, `arms`, `arm-length`, `diameter`, `full-thrust`, and `all-up-mass` have members, as in [the drone and the second drone](34-drone.md) | The drone from above, to scale from the parts chosen, with each part where it sits in its state, an hour's dial of its flight times against the brief, four columns of lift, current, voltage, and price against their limits, a red line through the parts that cannot all be true, and the claim in focus explained from its step |
+| `doors` | The store's [`render` file](#the-render-file) names it, as the file of `examples/guards` does | Two doors side by side under the question of which is safe: a guard beside each door with his statement that his door is safe, between the doors the traveller's statements, a door open where its statement is accepted, and both doors in `--no` where the statements are in a contradiction |
 | `score` | The logic kit's relations `date-1`, `temp-1`, `layer-1`, and `warmth-1` have members, as in [the wardrobe and the second wardrobe](41-wardrobe.md) | The week as a sheet of lines: each garment one line across the days, as heavy as its warmth, each piece of an outfit a mark on its garment's line in its day's column, the day's readings and appointments above the column, the laundry a bar, a wish a hollow mark with a flag, a day forked into a leaf for each of two keys that proved different readings of it, and the sign ⊥ joined to the statements that cannot all be true |
 
 Every other example store opens on the hood, or on [the argument](#the-argument) where its named view has a goal, until a view of its own is written.
@@ -333,6 +351,29 @@ The score, `scene/src/views/score.rs` with its sheet `score.css`, draws a store 
 - **Motion.** A change of a mark's state is a transition of `--enter`, eased out, a line of a contradiction fades in over `--enter`, and under `prefers-reduced-motion` each change is instant.
 - **Size.** The sheet is 276 points of names and facts and 76 points for each day and for each leaf of a forked day: 892 points across for seven days with one fork of two leaves, on [a stage](#the-stage) that opens on the whole sheet. Every mark, token, line of a garment, sign, and rule is a button, so the keyboard reaches each claim that the score draws.
 
+### The doors
+
+The doors, `scene/src/views/doors.rs` with its sheet `doors.css`, draws a store in which two speakers each say that their own door is safe, as `examples/guards` is. Its entry in `LIST` applies to no store by the store's relations, so the shell offers it only where a store's [`render` file](#the-render-file) names it. It reads the text of no claim and holds no state. It finds each claim by the word that the file gives it, and each state that it draws is the core's at the position: a claim's state is `read.states`, a step that holds and a NOT that is a contradiction are the members of `read.upheld()`, the keys that signed a claim are the keys of the view's actions on it, and a key whose `sign` counts is a key of the view.
+
+| Word | The claim | Where the page draws it |
+|---|---|---|
+| `left-door`, `right-door` | The statement that the door is safe | The door, and the words of the guard beside it |
+| `exactly-one` | The statement that exactly one door is safe | Between the doors, at the top |
+| `left-answer`, `right-answer` | The statement of each guard's answer to the one question, as the transcript records it | Between the doors, under `exactly-one` |
+| `rule` | The traveller's rule about that question | Between the doors, at the bottom |
+
+- **The question.** The line "Which door is safe?" is above the doors, at 28 points. It is the page's own text, and the page writes no other sentence about the puzzle.
+- **The doors.** Each door is a frame 180 by 340 points with a leaf and a knob, the left door at the left and the right door at the right. A door whose statement is not accepted is shut. A door whose statement is accepted is open: its leaf turns on its hinge. Under the door are the glyph and the words of the statement's state, as [the argument](#the-argument) codes them. Where the statement is in a contradiction, the frame, the leaf's edge, and those words are in `--no`, so a reader who takes the word of both guards and of the traveller sees both doors open and both in `--no`.
+- **The guards.** A guard, a figure of a head and six lines, stands on the outer side of each door. Over his head, in a box, is the statement of his door, in the store's words, and under the statement is the name of each key that signed it.
+- **What the traveller brings.** Between the doors, from the top, are the four statements of `exactly-one`, `left-answer`, `right-answer`, and `rule`, each in the store's words with the name of each key that signed it under it, so each answer has the traveller's name and the name of the transcript's key. A statement is in `--ink` with ✓ when it is accepted, in `--muted` with ○ when it is not, and in `--no` with ⊥ and a 1 px outline when it is in a contradiction.
+- **The names.** Each name is the switch of its key, as on the argument: ■ before the name of a key that the view trusts and □ before the name of a key that it does not, and a press sends the event `trust <key>`, the event of the shell's own toggle, with the same probe. The name's title says how the key signed the claim and whose word the press takes or stops taking.
+- **The steps.** Each claim that concludes the statement of a door is a bar beside that door, on the side of the traveller's statements. A line joins each premise of the step among the four statements to the bar, and a line joins the bar to the door. The bar and its lines are 2 px or more in `--ink` where `read.upheld()` answers the step, 1 px in `--muted` where the step is accepted and one of its premises is not, and 1 px dashed in `--faint` where the step is not accepted. The bar is a button that puts its step in focus, and its title says the same in words.
+- **The contradiction.** Each NOT that names the statement of a door is the line "⊥ These cannot all be true." under the question, in `--muted`, and in `--no` where `read.upheld()` answers the NOT. It is a button that puts the NOT in focus, and its title names the statements.
+- **A part without a claim.** A part that the file gives no claim, or a claim that the log does not hold at the position, is drawn as its place alone: a door is shut, and a statement, a bar, and a line are hidden.
+- **The focus.** Each door, each statement, each bar, and each line of a NOT puts its claim in focus when pressed, with a 1 px ring in `--focus` on a door and on a statement, and the shell's pane says why the claim is accepted or is not.
+- **Motion.** A door's leaf turns over `--enter`, eased out, and a line changes its colour over `--enter`. Under `prefers-reduced-motion` each change is instant.
+- **Size.** The field is 1,240 by 560 points, on [a stage](#the-stage) that opens on the whole field, and the page has no column of notes. No browser has drawn this sheet yet: a test of `machines-tests/tests/wui.rs` has the built program draw its scene.
+
 ## A served store
 
 `praxis wui` watches each store that it serves. When the store gains an action, the application reads the new records from the stream of events and draws the change by its marks. At the end of the log the position follows the log. At an earlier position the view stays, and the timeline gains the new ticks.
@@ -352,6 +393,7 @@ The tests of `machines-tests/tests/wui.rs` read the built program on a store tha
 | `an_action_appended_to_a_served_store_reaches_the_stream` | The served files, and the event of an action added |
 | `the_logic_kit_relates_each_smt_lib_statement_by_the_rules_of_its_page` | A query of each rule of the logic kit, drawn through the scene |
 | `the_argument_draws_the_proof_tree_of_a_goal_under_each_trust` | The argument of a store of six claims in English under three named keys: the goal drawn once with its state, the step's figure, the NOT, and the names, each of them a switch, with no key trusted, with the premises' key and the step's key trusted, and with every key trusted |
+| `the_doors_open_by_the_keys_whose_word_the_view_takes` | The doors of a store of the shape of `examples/guards`, with its `render` file, which opens on the doors with no `view` in the address: both doors shut with no key trusted; both open and in a contradiction with both guards' keys and the traveller's trusted; and the right door open and the left shut, by the two steps, with the key that signed the two answers and the traveller's trusted |
 
 No test reads an example store. `make site` builds the example stores for the site.
 

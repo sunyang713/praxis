@@ -1,0 +1,43 @@
+.surface.own.doors { grid-template-columns: minmax(0, 1fr); }
+.doorway .threshold > * { position: absolute; }
+.doorway button, .doorway button:hover { height: auto; padding: 0; background: none; box-shadow: none; }
+.doorway button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.doorway .tracery { overflow: visible; pointer-events: none; }
+.doorway .limb { stroke: var(--ink); stroke-width: 2; stroke-linecap: round; }
+.doorway .sentry { border: 2px solid var(--ink); border-radius: 50%; background: var(--surface); }
+.doorway .asking { font-size: 28px; line-height: 40px; font-weight: 600; text-align: center; }
+.doorway .impossible { text-align: center; color: var(--muted); }
+.doorway .impossible.met { color: var(--no); font-weight: 600; }
+.doorway .unmade, .doorway .unwritten { opacity: 0; visibility: hidden; pointer-events: none; }
+.doorway .portal { display: block; border: 3px solid var(--ink); border-bottom-width: 1px; background: var(--surface); perspective: 700px; overflow: visible; transition: border-color var(--enter) ease-out; }
+.doorway .panel { position: absolute; inset: 0; display: block; background: var(--paper); box-shadow: inset 0 0 0 1px var(--ink), inset 0 0 0 14px var(--paper), inset 0 0 0 15px var(--faint); transform-origin: 0 50%; transition: transform var(--enter) ease-out, box-shadow var(--enter) ease-out; }
+.doorway .portal.swung > .panel { transform: rotateY(-68deg); }
+.doorway .portal:hover > .panel { box-shadow: inset 0 0 0 2px var(--ink), inset 0 0 0 14px var(--paper), inset 0 0 0 15px var(--faint); }
+.doorway .knob { position: absolute; right: 18px; top: 50%; width: 12px; height: 12px; border: 2px solid var(--ink); border-radius: 50%; background: var(--surface); }
+.doorway .plaque { position: absolute; left: 0; right: 0; top: calc(100% + 8px); text-align: center; white-space: nowrap; color: var(--muted); }
+.doorway .portal.swung > .plaque { color: var(--ink); font-weight: 600; }
+.doorway .portal.barred { border-color: var(--no); }
+.doorway .portal.barred > .panel { box-shadow: inset 0 0 0 2px var(--no), inset 0 0 0 14px var(--paper), inset 0 0 0 15px var(--no); }
+.doorway .portal.barred > .panel > .knob { border-color: var(--no); }
+.doorway .portal.barred > .plaque { color: var(--no); }
+.doorway .portal.sought { outline: 1px solid var(--focus); outline-offset: 6px; }
+.doorway .utterance { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+.doorway .utterance.boast { padding: 8px; border: 1px solid var(--ink); border-radius: 12px; background: var(--surface); }
+.doorway .uttered { display: grid; grid-template-columns: 1em minmax(0, 1fr); column-gap: .75ch; align-items: baseline; width: 100%; white-space: normal; color: var(--muted); transition: color var(--enter) ease-out; }
+.doorway .uttered:hover { box-shadow: inset 2px 0 var(--ink); }
+.doorway .uttered > .speech { overflow-wrap: break-word; }
+.doorway .uttered.believed { color: var(--ink); }
+.doorway .uttered.barred { color: var(--no); outline: 1px solid var(--no); outline-offset: 2px; }
+.doorway .uttered.sought { outline: 1px solid var(--focus); outline-offset: 4px; }
+.doorway .speakers { display: flex; flex-wrap: wrap; gap: 0 .5ch; padding-left: calc(1em + .75ch); font-size: 12px; line-height: 16px; }
+.doorway .speaker { flex: none; padding: 0 .5ch; color: var(--muted); white-space: nowrap; }
+.doorway .speaker:hover { box-shadow: inset 0 -1px var(--ink); }
+.doorway .speaker.trusted { color: var(--ink); }
+.doorway .crossbar { display: grid; justify-items: center; }
+.doorway .rod { width: 0; height: 100%; border-left: 1px dashed var(--faint); transition: border-color var(--enter) ease-out; }
+.doorway .crossbar.slack > .rod { border-left: 1px solid var(--muted); }
+.doorway .crossbar.taut > .rod { border-left: 3px solid var(--ink); }
+.doorway .crossbar:hover > .rod { border-left-color: var(--ink); }
+.doorway .thread { stroke: var(--faint); stroke-width: 1; stroke-dasharray: 4 3; transition: stroke var(--enter) ease-out; }
+.doorway .thread.slack { stroke: var(--muted); stroke-dasharray: none; }
+.doorway .thread.taut { stroke: var(--ink); stroke-width: 2; stroke-dasharray: none; }

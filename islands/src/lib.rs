@@ -1,6 +1,7 @@
 use praxis_scene::camera::{self, Camera};
 use praxis_scene::{
-    Item, Scene, State, World, acted, encode, item, opening, probe, real, scene, summary, world,
+    Item, Render, Scene, State, World, acted, encode, item, opening, probe, real, renders, scene,
+    summary, world,
 };
 use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
@@ -36,6 +37,7 @@ struct App {
     document: Document,
     root: Element,
     stores: Vec<String>,
+    renders: BTreeMap<String, Render>,
     still: bool,
     held: RefCell<BTreeMap<String, Held>>,
     state: RefCell<State>,
@@ -308,7 +310,16 @@ fn lit(app: &App) -> Done {
 }
 
 fn draw(app: &App, from: Option<&State>) -> Done {
-    let state = app.state.borrow().clone();
+    let state = State {
+        render: match app
+            .renders
+            .get(&encode(&chosen(app, &app.state.borrow())))
+        {
+            Some(render) => render.clone(),
+            None => Render::default(),
+        },
+        ..app.state.borrow().clone()
+    };
     let drawn = current(app)
         .ok_or_else(|| {
             format!(
@@ -834,6 +845,15 @@ async fn begin() -> Done {
         .lines()
         .map(str::to_owned)
         .collect();
+    let renders = renders(&match fetched(&window, "renders").await {
+        Ok(bytes) => std::io::BufRead::lines(bytes.as_slice())
+            .map(|line| line.unwrap())
+            .collect::<Vec<String>>(),
+        Err(e) => {
+            report(Err(e));
+            Vec::new()
+        }
+    });
     let still = window
         .match_media("(prefers-reduced-motion: reduce)")?
         .is_some_and(|query| query.matches());
@@ -843,6 +863,7 @@ async fn begin() -> Done {
         document,
         root,
         stores,
+        renders,
         still,
         held: RefCell::default(),
         state: RefCell::new(state),

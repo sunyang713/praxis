@@ -298,7 +298,21 @@ fn main() -> ExitCode {
                 refused,
             )
         }
-        ["wui", ..] => praxis::wui::main(&rest),
+        ["wui", ..] => praxis::wui::main(
+            &rest,
+            |folder| {
+                if folder.join("render").is_file() {
+                    std::io::BufRead::lines(std::io::BufReader::new(
+                        std::fs::File::open(folder.join("render")).unwrap(),
+                    ))
+                    .map(|line| line.unwrap())
+                    .collect()
+                } else {
+                    Vec::new()
+                }
+            },
+            |path, text| std::fs::write(path, text).unwrap(),
+        ),
         ["verify"] | ["verify", "--store", _] => {
             let start = std::env::current_dir().unwrap();
             let named: Vec<std::path::PathBuf> =

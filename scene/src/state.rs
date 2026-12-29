@@ -1,4 +1,4 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
@@ -18,6 +18,12 @@ impl Order {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Render {
+    pub page: String,
+    pub parts: BTreeMap<String, String>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct State {
     pub store: String,
     pub view: String,
@@ -32,6 +38,7 @@ pub struct State {
     pub focus: String,
     pub q: String,
     pub hood: bool,
+    pub render: Render,
 }
 
 pub fn encode(text: &str) -> String {
@@ -114,6 +121,7 @@ impl State {
             focus: value("focus").to_owned(),
             q: value("q").to_owned(),
             hood: value("hood") == "1",
+            render: Render::default(),
         }
     }
 }

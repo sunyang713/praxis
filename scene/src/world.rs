@@ -1,4 +1,4 @@
-use crate::state::{Order, State};
+use crate::state::{Order, Render, State};
 use praxis_kit::Parsed;
 use praxis_log::{Action, Log, Reason, Term, VOCABULARY, View, query, seen, worse};
 use std::cell::{OnceCell, RefCell};
@@ -145,6 +145,38 @@ pub fn choices(file: &str) -> Result<Choices, String> {
         }
         Err(why) => Err(why),
     }
+}
+
+pub fn renders(lines: &[String]) -> BTreeMap<String, Render> {
+    lines
+        .iter()
+        .fold(BTreeMap::new(), |renders, line| match naming(line) {
+            (store, Some(rest)) => {
+                let held = match renders.get(store) {
+                    Some(render) => render.clone(),
+                    None => Render::default(),
+                };
+                let next = match naming(rest) {
+                    (word, Some(claim)) => Render {
+                        parts: held
+                            .parts
+                            .into_iter()
+                            .chain([(word.to_owned(), claim.to_owned())])
+                            .collect(),
+                        ..held
+                    },
+                    (page, None) => Render {
+                        page: page.to_owned(),
+                        ..held
+                    },
+                };
+                renders
+                    .into_iter()
+                    .chain([(store.to_owned(), next)])
+                    .collect()
+            }
+            (_, None) => renders,
+        })
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]

@@ -1,6 +1,7 @@
 use praxis_core::{discover, entries, framed, hex, open};
 use praxis_scene::{
-    Order, State, camera, decode, encode, opening, printed, probe, scene, sheets, summary, world,
+    Order, Render, State, camera, decode, encode, opening, printed, probe, renders, scene, sheets,
+    summary, world,
 };
 use std::collections::BTreeSet;
 use std::env;
@@ -34,11 +35,12 @@ const USAGE: &str = "usage: praxis wui [--store DIR]... [--view NAME]... \
                      [--port PORT] [--site DIR] [--scene ADDRESS [--from ADDRESS] \
                      [--probe CHANGE] [--room WIDTHxHEIGHT]] [--measure]";
 
-const APPLICATION: [&str; 4] = [
+const APPLICATION: [&str; 5] = [
     "index.html",
     "praxis_islands.js",
     "praxis_islands_bg.wasm",
     "stores",
+    "renders",
 ];
 
 #[derive(Clone, Debug, Default)]
@@ -64,6 +66,8 @@ struct Served {
 struct Site {
     stores: Vec<Served>,
     hosts: [String; 2],
+    render: fn(&Path) -> Vec<String>,
+    wrote: fn(&Path, &str),
 }
 
 enum Reply {
@@ -148,7 +152,11 @@ fn options(args: &[String], parsed: Options) -> Result<Options, String> {
     }
 }
 
-pub fn main(args: &[String]) -> ExitCode {
+pub fn main(
+    args: &[String],
+    render: fn(&Path) -> Vec<String>,
+    wrote: fn(&Path, &str),
+) -> ExitCode {
     let ran = (|| -> Result<(), Box<dyn Error>> {
         let start = env::current_dir()?;
         let options = options(args, Options::default())?;
@@ -226,6 +234,8 @@ pub fn main(args: &[String]) -> ExitCode {
         let site = |hosts: [String; 2]| Site {
             stores: stores.clone(),
             hosts,
+            render,
+            wrote,
         };
         let quiet = || site([String::new(), String::new()]);
         if let Some(out) = &options.site {
@@ -300,6 +310,17 @@ fn file(served: &Served) -> Result<String, String> {
             .map(|line| format!("{line}\n"))
             .collect()
     })
+}
+
+fn rendered(site: &Site) -> Vec<String> {
+    site.stores
+        .iter()
+        .flat_map(|served| {
+            (site.render)(&served.store)
+                .into_iter()
+                .map(move |line| format!("{} {line}", encode(&served.name)))
+        })
+        .collect()
 }
 
 fn names(site: &Site) -> Vec<String> {
@@ -467,8 +488,19 @@ where
             name.eq_ignore_ascii_case("host") && site.hosts.iter().any(|host| host == value.trim())
         })
     });
+    let replied = || match target {
+        "/renders" => found(
+            TEXT,
+            rendered(site)
+                .iter()
+                .map(|line| format!("{line}\n"))
+                .collect::<String>()
+                .into_bytes(),
+        ),
+        _ => reply(site, target),
+    };
     if allowed {
-        match reply(site, target) {
+        match replied() {
             Reply::Page { status, kind, body } => respond(stream, status, kind, &body),
             Reply::Events { served, after } => events(&served, after, stream),
         }
@@ -681,6 +713,13 @@ fn written(out: &Path, site: &Site) -> Result<Vec<String>, Box<dyn Error>> {
             Ok(std::fs::write(next.join(name), body)?)
         })?;
     std::fs::write(next.join("stores"), listed(site))?;
+    (site.wrote)(
+        &next.join("renders"),
+        &rendered(site)
+            .iter()
+            .map(|line| format!("{line}\n"))
+            .collect::<String>(),
+    );
     let lines = site
         .stores
         .iter()
@@ -714,6 +753,13 @@ fn shown(site: &Site, options: &Options, address: &str) -> Result<String, Box<dy
     let state = State::parse(address);
     let served = picked(site, &state.store)?;
     let made = world(&logged(served)?, &file(served)?)?;
+    let state = State {
+        render: match renders(&rendered(site)).get(&encode(&served.name)) {
+            Some(render) => render.clone(),
+            None => Render::default(),
+        },
+        ..state
+    };
     let name = |id: &str| made.name(id);
     let stated = |id: &str| said(&made, id);
     match &options.probe {
@@ -804,6 +850,18 @@ fn measured(site: &Site, clock: &dyn Fn() -> Instant) -> Result<Vec<String>, Box
                     },
                 ),
             ];
+            let sweeps = sweeps.map(|(sweep, state)| {
+                (
+                    sweep,
+                    State {
+                        render: match renders(&rendered(site)).get(&encode(&served.name)) {
+                            Some(render) => render.clone(),
+                            None => Render::default(),
+                        },
+                        ..state
+                    },
+                )
+            });
             let times = sweeps
                 .iter()
                 .flat_map(|(sweep, state)| {
