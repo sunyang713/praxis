@@ -112,7 +112,7 @@ impl From<Argument<'_, '_>> for Item {
             ])
         };
         let node = |id: &String, said: Item, under: Vec<Item>| -> Item {
-            item("div", "node").key(id).with(
+            item("div", "stated").key(id).with(
                 [
                     said,
                     item("div", "voices").key("voices").with(voices(id)),

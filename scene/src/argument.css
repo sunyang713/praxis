@@ -2,7 +2,7 @@
 .argument .none { color: var(--muted); max-width: 60ch; }
 .argument .proofs { display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-rows: max-content; align-content: start; justify-items: start; gap: calc(3 * var(--u)); min-width: 0; min-height: 0; overflow: auto; padding: calc(2 * var(--u)); }
 .argument .proof { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; gap: calc(1.5 * var(--u)); }
-.argument .node { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+.argument .stated { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
 .argument .steps, .argument .nots, .argument .premises { display: flex; flex-wrap: wrap; align-items: flex-start; gap: calc(1.5 * var(--u)); }
 .argument .figure { display: grid; grid-template-columns: auto auto; justify-items: start; row-gap: 2px; }
 .argument .figure > * { grid-column: 1; }
@@ -20,8 +20,8 @@
 .argument .voice:hover { box-shadow: inset 0 -1px var(--ink); }
 .argument .voice.heard { color: var(--ink); }
 .argument .rule > .voices { flex-wrap: nowrap; padding-left: 1ch; }
-.argument .node > .voices { max-width: 34ch; padding-left: calc(14px + 1ch); }
-.argument .proof > .node > .voices { max-width: 60ch; padding-left: calc(20px + 1.5ch); }
+.argument .stated > .voices { max-width: 34ch; padding-left: calc(14px + 1ch); }
+.argument .proof > .stated > .voices { max-width: 60ch; padding-left: calc(20px + 1.5ch); }
 .argument .absurd { color: var(--muted); }
 .argument .figure.not.upheld > .absurd { color: var(--no); font-weight: 600; }
 .argument .statement { flex: none; display: grid; grid-template-columns: 1em minmax(0, auto); column-gap: .75ch; align-items: baseline; width: max-content; max-width: 34ch; height: auto; min-height: var(--u); padding: 2px .75ch; background: none; box-shadow: none; transition: color var(--enter) ease-out; }
