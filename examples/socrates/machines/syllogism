@@ -1,0 +1,48 @@
+#!/usr/bin/env sh
+set -eu
+set -o pipefail
+echo "The syllogism, which reads the two premises and the conclusion of one claim and proves the claim exactly when they are one use of this rule: from a sentence that a named thing is a member of a kind, as \"Socrates is a man.\" says, and a sentence that all members of that kind have a property, as \"All men are mortal.\" says, it follows that the named thing has the property, as \"Socrates is mortal.\" says." >&2
+echo "It proves no statement without premises and no claim of another shape, and it knows the plural of each kind in its table and of no other kind." >&2
+LC_ALL=C awk '
+function tabled(words, table,    word, count, i) {
+  count = split(words, word, " ")
+  for (i = 1; i < count; i += 2) table[word[i]] = word[i + 1]
+}
+function member(text,    word) {
+  if (split(text, word, " ") != 4 || text != word[1] " is " word[3] " " word[4]) return 0
+  if (word[1] !~ /^[A-Z][a-z]+$/ || (word[1] in unnamed)) return 0
+  if (word[3] != "a" && word[3] != "an") return 0
+  if (word[4] !~ /^[a-z]+\.$/) return 0
+  thing = word[1]
+  kind = substr(word[4], 1, length(word[4]) - 1)
+  return 1
+}
+function every(text,    word) {
+  if (split(text, word, " ") != 4 || text != "All " word[2] " are " word[4]) return 0
+  if (word[2] !~ /^[a-z]+$/ || word[4] !~ /^[a-z]+\.$/) return 0
+  kinds = word[2]
+  property = substr(word[4], 1, length(word[4]) - 1)
+  return 1
+}
+BEGIN {
+  RS = "\001"
+  tabled("man men woman women human humans person people philosopher philosophers animal animals", plural)
+  tabled("Nobody no Nothing no None no Everybody no Everyone no Everything no Somebody no Someone no Something no Anybody no Anyone no Anything no It no He no She no This no That no Who no What no", unnamed)
+}
+{ rest = rest $0 }
+END {
+  while (rest != "") {
+    cut = index(rest, "\n")
+    if (cut == 0 || split(substr(rest, 1, cut - 1), head, " ") != 2 || head[2] !~ /^[0-9]+$/) exit 1
+    text = substr(rest, cut + 1, head[2])
+    if (length(text) != head[2] + 0) exit 1
+    if (head[1] == "premise") premise[++premises] = text
+    else if (head[1] == "conclusion") { conclusion = text; conclusions++ }
+    else exit 1
+    rest = substr(rest, cut + 1 + head[2])
+  }
+  if (premises != 2 || conclusions != 1) exit 1
+  if (!(member(premise[1]) && every(premise[2])) && !(member(premise[2]) && every(premise[1]))) exit 1
+  if (!(kind in plural) || plural[kind] != kinds) exit 1
+  exit (conclusion != thing " is " property ".")
+}'
