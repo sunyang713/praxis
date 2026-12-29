@@ -2,7 +2,6 @@ pub mod airframe;
 pub mod approach;
 pub mod deduction;
 pub mod dispatch;
-mod doors;
 pub mod elimination;
 pub mod river;
 mod score;
@@ -48,7 +47,7 @@ pub struct Surface {
     pub draw: fn(&Context<'_>) -> Result<Item, String>,
 }
 
-pub static LIST: [Surface; 9] = [
+pub static LIST: [Surface; 8] = [
     deduction::VIEW,
     approach::VIEW,
     dispatch::VIEW,
@@ -56,24 +55,6 @@ pub static LIST: [Surface; 9] = [
     elimination::VIEW,
     terrain::VIEW,
     airframe::VIEW,
-    Surface {
-        name: "doors",
-        sheet: include_str!("views/doors.css"),
-        applies: |_| Applies::No,
-        draw: |context| {
-            Ok(Item::from(doors::Doors {
-                state: context.state,
-                read: context.read,
-                whole: context.whole,
-                parts: context.parts,
-                to: context.to,
-                id: context.id,
-                label: context.label,
-                reading: context.reading,
-                named: context.named,
-            }))
-        },
-    },
     Surface {
         name: "score",
         sheet: include_str!("views/score.css"),
