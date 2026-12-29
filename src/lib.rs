@@ -10,8 +10,9 @@ mod choices;
 mod run;
 
 pub use choices::{
-    Disk, FIRST_VIEW, Person, Trusted, VOCABULARY, abbrev, by, first_line, joined, label, lines,
-    listed, machines, named, named_views, parted, plural, read, signer, told, trust, trusted,
-    without,
+    VOCABULARY, abbrev, first_line, listed, machines, named, named_views, plural, told, without,
 };
-pub(crate) use choices::{assigned, entered, key_of, keys_of, logged, trusting};
+pub(crate) use choices::{
+    Disk, FIRST_VIEW, Person, Trusted, assigned, by, entered, joined, key_of, keys_of, label, lines,
+    logged, parted, read, signer, trust, trusted, trusting,
+};

@@ -2,7 +2,7 @@ use crate::smt::{self, Declaration, Expr, Statement};
 use praxis_log::{Claim, Name, View};
 use std::collections::{BTreeMap, BTreeSet};
 
-pub const DECLARES: &str = "declares";
+const DECLARES: &str = "declares";
 
 pub const USES: &str = "uses";
 

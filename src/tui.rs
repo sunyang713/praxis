@@ -54,7 +54,7 @@ fn images(view: &View, order: &[String], relation: &Relation) -> BTreeMap<String
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Basis {
     pub at: BTreeSet<String>,
-    pub trusted: crate::Trusted,
+    pub(crate) trusted: crate::Trusted,
     pub named_views: Vec<String>,
 }
 
@@ -133,7 +133,7 @@ pub enum Input {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Effect {
+pub(crate) enum Effect {
     Read(Time),
     Claim(String),
     Job(Job),
@@ -1879,7 +1879,7 @@ const KEYS: &[Binding] = &[
     },
 ];
 
-pub fn update(state: State, input: Input) -> (State, Vec<Effect>) {
+pub(crate) fn update(state: State, input: Input) -> (State, Vec<Effect>) {
     let (state, effects) = match input {
         Input::Tick => {
             let time = state.time.clone();

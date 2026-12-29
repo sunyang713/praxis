@@ -5,7 +5,9 @@ use praxis_core::{
 use std::collections::{BTreeMap, BTreeSet};
 use std::env;
 use std::error::Error;
+use std::fs::OpenOptions;
 use std::io::{self, Write};
+use std::os::fd::AsRawFd;
 use std::path::PathBuf;
 use std::process::ExitCode;
 use std::time::Duration;
@@ -484,35 +486,44 @@ pub fn main(
                     };
                 match (within, crate::assigned(place, &choices, disk, Ok, Err)?.as_slice()) {
                     (Ok(limit), named @ [_, ..]) => {
-                        let terminal = crate::work::terminal()?;
-                        crate::run::worked(
-                            store,
-                            &|| (vec![choices.clone()], String::new()),
-                            view,
-                            &terms,
-                            named,
-                            &match terminal {
-                                Some(tty) => vec![tty],
-                                None => Vec::new(),
-                            },
-                            limit,
-                            disk,
-                            lease,
-                            &|line, traced| match told(line, traced) {
-                                Ok(()) => Vec::new(),
-                                Err(e) => vec![e.to_string()],
-                            },
-                            |count| {
-                                Ok((
-                                    match count {
-                                        0 => vec!["nothing to work".to_owned()],
-                                        _ => Vec::new(),
-                                    },
-                                    Clean::Yes,
-                                ))
-                            },
-                            |why| Err(Box::<dyn Error>::from(why)),
-                        )
+                        let terminal = match OpenOptions::new().read(true).write(true).open("/dev/tty") {
+                            Ok(tty) => {
+                                Ok((unsafe { libc::tcgetpgrp(tty.as_raw_fd()) == libc::getpgrp() }).then_some(tty))
+                            }
+                            Err(e) if matches!(e.raw_os_error(), Some(libc::ENXIO | libc::ENOTTY)) => Ok(None),
+                            Err(e) => Err(e),
+                        };
+                        match terminal {
+                            Ok(terminal) => crate::run::worked(
+                                store,
+                                &|| (vec![choices.clone()], String::new()),
+                                view,
+                                &terms,
+                                named,
+                                &match terminal {
+                                    Some(tty) => vec![tty],
+                                    None => Vec::new(),
+                                },
+                                limit,
+                                disk,
+                                lease,
+                                &|line, traced| match told(line, traced) {
+                                    Ok(()) => Vec::new(),
+                                    Err(e) => vec![e.to_string()],
+                                },
+                                |count| {
+                                    Ok((
+                                        match count {
+                                            0 => vec!["nothing to work".to_owned()],
+                                            _ => Vec::new(),
+                                        },
+                                        Clean::Yes,
+                                    ))
+                                },
+                                |why| Err(Box::<dyn Error>::from(why)),
+                            ),
+                            Err(e) => Err(Box::<dyn Error>::from(e)),
+                        }
                     }
                     (Ok(_), []) => Ok((Vec::new(), Clean::Yes)),
                     (Err(why), _) => Err(Box::<dyn Error>::from(why)),

@@ -34,8 +34,6 @@ check: all .
 site: target/site
 
 target/site: all . FORCE
-	cargo --config "target.'cfg(all())'.rustflags=[\"--remap-path-prefix=$$HOME=/home\"]" --config "env.CXXFLAGS=\"-ffile-prefix-map=$$HOME=/home\"" build --release --locked --package praxis-examples $(WRAPPER)
-	cp target/release/recalculate target/release/wardrobe target/libexec/praxis
 	rm -rf target/examples target/site
 	mkdir -p target/examples
 	for store in $(stores); do cp -R examples/$$store target/examples/$$store && (cd target/examples/$$store && PATH="$$OLDPWD/target/release:$$PATH" sh claims) && target/release/praxis verify --store target/examples/$$store || exit 1; done

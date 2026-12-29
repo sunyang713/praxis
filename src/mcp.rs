@@ -1,4 +1,4 @@
-use crate::{Disk, Person, Trusted, manual};
+use crate::{Disk, Trusted, manual};
 use praxis_core::{Store, Term, View, last, open, query};
 use serde::Deserialize;
 use serde_json::error::Category;
@@ -44,7 +44,6 @@ pub struct Asking {
 #[derive(Clone, Debug)]
 pub struct Session {
     pub view: String,
-    pub person: Result<Person, String>,
     pub dir: PathBuf,
     pub abbrev: String,
     pub asks: Asks,
@@ -369,7 +368,6 @@ pub fn main<R>(
     let served: io::Result<Session> = io::stdin().lock().lines().try_fold(
         Session {
             view: crate::FIRST_VIEW.to_owned(),
-            person: Err(String::new()),
             abbrev: format!("{:.6}", praxis_core::hash(program)),
             dir: PathBuf::new(),
             asks: Asks::Nobody,
@@ -379,10 +377,12 @@ pub fn main<R>(
             Ok(line) => match respond(
                 start,
                 stores,
-                &|session, dir| Session {
-                    person: crate::entered(dir, key, disk, Ok, Err),
-                    dir: dir.to_owned(),
-                    ..session
+                &|session, dir| {
+                    let _entered = crate::entered(dir, key, disk, Ok, Err);
+                    Session {
+                        dir: dir.to_owned(),
+                        ..session
+                    }
                 },
                 session,
                 &line,

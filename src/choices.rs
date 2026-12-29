@@ -7,7 +7,7 @@ use std::error::Error;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
-pub const FIRST_VIEW: &str = "default";
+pub(crate) const FIRST_VIEW: &str = "default";
 
 pub fn machines(praxis: &Path) -> std::io::Result<PathBuf> {
     std::fs::canonicalize(praxis).map(|found| {
@@ -19,7 +19,7 @@ pub fn machines(praxis: &Path) -> std::io::Result<PathBuf> {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Trusted {
+pub(crate) struct Trusted {
     pub keys: BTreeSet<String>,
     pub limits: BTreeSet<(String, String)>,
     pub aside: BTreeSet<String>,
@@ -33,7 +33,7 @@ pub fn abbrev(id: &str) -> String {
     format!("{id:.8}")
 }
 
-pub fn label(read: &View, id: &str) -> String {
+pub(crate) fn label(read: &View, id: &str) -> String {
     read.numbers
         .get(id)
         .map_or_else(|| abbrev(id), |n| format!("px-{n}"))
@@ -300,7 +300,7 @@ pub(crate) fn keys_of<R>(
     }
 }
 
-pub fn joined(trusted: &Trusted, other: &Trusted) -> Trusted {
+pub(crate) fn joined(trusted: &Trusted, other: &Trusted) -> Trusted {
     let free = |side: &Trusted| -> BTreeSet<String> {
         &side.keys
             - &side
@@ -341,7 +341,7 @@ pub fn joined(trusted: &Trusted, other: &Trusted) -> Trusted {
     }
 }
 
-pub fn parted(trusted: &Trusted, other: &Trusted) -> Trusted {
+pub(crate) fn parted(trusted: &Trusted, other: &Trusted) -> Trusted {
     Trusted {
         machines: trusted
             .machines
@@ -368,7 +368,7 @@ pub fn parted(trusted: &Trusted, other: &Trusted) -> Trusted {
     }
 }
 
-pub fn lines(trusted: &Trusted) -> Vec<String> {
+pub(crate) fn lines(trusted: &Trusted) -> Vec<String> {
     trusted
         .keys
         .iter()
@@ -402,7 +402,7 @@ pub fn lines(trusted: &Trusted) -> Vec<String> {
         .collect()
 }
 
-pub fn read(
+pub(crate) fn read(
     store: &Store,
     at: &BTreeSet<String>,
     trusted: &Trusted,
@@ -462,10 +462,10 @@ pub fn read(
 
 const KEYS: &str = ".praxis/keys";
 
-pub type Disk<'a> = &'a dyn Fn(&Path) -> (Vec<Vec<u8>>, String);
+pub(crate) type Disk<'a> = &'a dyn Fn(&Path) -> (Vec<Vec<u8>>, String);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Person {
+pub(crate) struct Person {
     pub key: String,
     pub private: Vec<u8>,
 }
@@ -488,7 +488,7 @@ fn keyed<R>(
     }
 }
 
-pub fn signer<R>(
+pub(crate) fn signer<R>(
     dir: &Path,
     name: &str,
     disk: Disk<'_>,
@@ -522,7 +522,7 @@ pub fn signer<R>(
     }
 }
 
-pub fn by<T>(me: &Person, write: impl FnOnce(&Key<'_>) -> T) -> T {
+pub(crate) fn by<T>(me: &Person, write: impl FnOnce(&Key<'_>) -> T) -> T {
     write(&Key {
         id: &me.key,
         signature: &|stated| {
@@ -804,7 +804,7 @@ fn lined<R>(
     }
 }
 
-pub fn trusted(dir: &Path, view: &str) -> Result<Trusted, String> {
+pub(crate) fn trusted(dir: &Path, view: &str) -> Result<Trusted, String> {
     let file = view_file(dir, view)?;
     match std::fs::read_to_string(&file) {
         Err(e) if e.kind() == ErrorKind::NotFound => Ok(Trusted::default()),
@@ -813,7 +813,7 @@ pub fn trusted(dir: &Path, view: &str) -> Result<Trusted, String> {
     }
 }
 
-pub fn trust(dir: &Path, view: &str, trusted: &Trusted) -> Result<(), String> {
+pub(crate) fn trust(dir: &Path, view: &str, trusted: &Trusted) -> Result<(), String> {
     let file = view_file(dir, view)?;
     match consistent(trusted.clone(), Ok, Err) {
         Ok(sound) => file

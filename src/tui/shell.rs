@@ -12,7 +12,7 @@ pub struct Shell {
     pub root: PathBuf,
     pub home: PathBuf,
     pub start: PathBuf,
-    pub person: Result<Person, String>,
+    pub(crate) person: Result<Person, String>,
     pub key: String,
     pub work: Sender<Job>,
     pub answer: Sender<String>,

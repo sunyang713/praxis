@@ -1,5 +1,5 @@
 use std::fmt;
-use std::fs::{File, OpenOptions};
+use std::fs::File;
 use std::io::{ErrorKind, Read, Write};
 use std::os::fd::AsRawFd;
 use std::os::unix::process::{CommandExt, ExitStatusExt};
@@ -52,16 +52,6 @@ fn signal(group: libc::pid_t, sig: libc::c_int) -> std::io::Result<()> {
             },
             Ok,
         )
-}
-
-pub fn terminal() -> std::io::Result<Option<File>> {
-    match OpenOptions::new().read(true).write(true).open("/dev/tty") {
-        Ok(tty) => {
-            Ok((unsafe { libc::tcgetpgrp(tty.as_raw_fd()) == libc::getpgrp() }).then_some(tty))
-        }
-        Err(e) if matches!(e.raw_os_error(), Some(libc::ENXIO | libc::ENOTTY)) => Ok(None),
-        Err(e) => Err(e),
-    }
 }
 
 pub fn run(
