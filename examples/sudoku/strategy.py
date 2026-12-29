@@ -10,17 +10,13 @@ from typing import NamedTuple
 NINE = range(1, 10)
 
 FORMS = {
-    "holds": "; The cell at row {0}, column {1} of the puzzle holds {2}.\n"
-    "(declare-fun cell (Int Int) Int)\n"
-    "(assert (= (cell {0} {1}) {2}))",
-    "lacks": "; The cell at row {0}, column {1} of the puzzle does not hold {2}.\n"
-    "(declare-fun cell (Int Int) Int)\n"
-    "(assert (not (= (cell {0} {1}) {2})))",
+    "holds": "The cell at row {0}, column {1} of the puzzle holds {2}.",
+    "lacks": "The cell at row {0}, column {1} of the puzzle does not hold {2}.",
 }
 
 LINE = re.compile(r"(\S+) \[[^\]]*\] (.*)")
-CELL = r"; The cell at row (\d), column (\d) of the puzzle "
-UNIT = r"; The nine cells of {} of the puzzle hold nine different digits\."
+CELL = r"The cell at row (\d), column (\d) of the puzzle "
+UNIT = r"The nine cells of {} of the puzzle hold nine different digits\."
 READ = {
     "holds": CELL + r"holds (\d)\.",
     "lacks": CELL + r"does not hold (\d)\.",
@@ -34,6 +30,7 @@ READ = {
 class Options(NamedTuple):
     read: tuple
     write: tuple
+    render: tuple
 
 
 class Unit(NamedTuple):
@@ -96,7 +93,14 @@ def claimed(options, *words):
 
 
 def stated(options, fact):
-    return claimed(options, FORMS[fact[0]].format(*fact[1:]))
+    kind, *numbers = fact
+    label = claimed(options, FORMS[kind].format(*numbers))
+    for path in options.render if kind == "holds" else ():
+        line = "cell-{}-{}-{} {}\n".format(*numbers, label)
+        with open(path, "r+", encoding="utf-8") as render:
+            if line not in render.readlines():
+                render.write(line)
+    return label
 
 
 def premised(premises):
@@ -118,7 +122,7 @@ def read(lines):
         (kind, label, tuple(map(int, numbers.groups())))
         for label, said in lines
         for kind, form in READ.items()
-        for numbers in [re.fullmatch(form + "(?: …)?", said)]
+        for numbers in [re.fullmatch(form, said)]
         if numbers is not None
     ]
 
@@ -395,6 +399,11 @@ def main(words):
     parser.add_argument("--store", metavar="DIR", help="the folder of the store")
     parser.add_argument("--key", metavar="NAME", help="the key that signs each claim")
     parser.add_argument("--view", metavar="NAME", help="the named view that it reads")
+    parser.add_argument(
+        "--render",
+        metavar="FILE",
+        help="the store's render file, which gains a line for each cell that it states",
+    )
     given = parser.parse_args(words)
     options = Options(
         read=tuple(
@@ -409,6 +418,7 @@ def main(words):
             if value is not None
             for word in (flag, value)
         ),
+        render=tuple(path for path in (given.render,) if path is not None),
     )
     try:
         ended = next(

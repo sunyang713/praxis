@@ -5,555 +5,62 @@ praxis init
 praxis key player
 praxis view name player "the player"
 praxis view machine machines/printed
-praxis help --machines > installed.folder
-read -r installed < installed.folder
-praxis view machine "$installed/smt-decides"
-praxis claim --key player "; The cell at row 1, column 1 of the puzzle holds a digit from 1 to 9.
-(declare-fun cell (Int Int) Int)
-(assert (or (= (cell 1 1) 1) (= (cell 1 1) 2) (= (cell 1 1) 3) (= (cell 1 1) 4) (= (cell 1 1) 5) (= (cell 1 1) 6) (= (cell 1 1) 7) (= (cell 1 1) 8) (= (cell 1 1) 9)))"
-praxis claim --key player "; The cell at row 1, column 2 of the puzzle holds a digit from 1 to 9.
-(declare-fun cell (Int Int) Int)
-(assert (or (= (cell 1 2) 1) (= (cell 1 2) 2) (= (cell 1 2) 3) (= (cell 1 2) 4) (= (cell 1 2) 5) (= (cell 1 2) 6) (= (cell 1 2) 7) (= (cell 1 2) 8) (= (cell 1 2) 9)))"
-praxis claim --key player "; The cell at row 1, column 3 of the puzzle holds a digit from 1 to 9.
-(declare-fun cell (Int Int) Int)
-(assert (or (= (cell 1 3) 1) (= (cell 1 3) 2) (= (cell 1 3) 3) (= (cell 1 3) 4) (= (cell 1 3) 5) (= (cell 1 3) 6) (= (cell 1 3) 7) (= (cell 1 3) 8) (= (cell 1 3) 9)))"
-praxis claim --key player "; The cell at row 1, column 4 of the puzzle holds a digit from 1 to 9.
-(declare-fun cell (Int Int) Int)
-(assert (or (= (cell 1 4) 1) (= (cell 1 4) 2) (= (cell 1 4) 3) (= (cell 1 4) 4) (= (cell 1 4) 5) (= (cell 1 4) 6) (= (cell 1 4) 7) (= (cell 1 4) 8) (= (cell 1 4) 9)))"
-praxis claim --key player "; The cell at row 1, column 5 of the puzzle holds a digit from 1 to 9.
-(declare-fun cell (Int Int) Int)
-(assert (or (= (cell 1 5) 1) (= (cell 1 5) 2) (= (cell 1 5) 3) (= (cell 1 5) 4) (= (cell 1 5) 5) (= (cell 1 5) 6) (= (cell 1 5) 7) (= (cell 1 5) 8) (= (cell 1 5) 9)))"
-praxis claim --key player "; The cell at row 1, column 6 of the puzzle holds a digit from 1 to 9.
-(declare-fun cell (Int Int) Int)
-(assert (or (= (cell 1 6) 1) (= (cell 1 6) 2) (= (cell 1 6) 3) (= (cell 1 6) 4) (= (cell 1 6) 5) (= (cell 1 6) 6) (= (cell 1 6) 7) (= (cell 1 6) 8) (= (cell 1 6) 9)))"
-praxis claim --key player "; The cell at row 1, column 7 of the puzzle holds a digit from 1 to 9.
-(declare-fun cell (Int Int) Int)
-(assert (or (= (cell 1 7) 1) (= (cell 1 7) 2) (= (cell 1 7) 3) (= (cell 1 7) 4) (= (cell 1 7) 5) (= (cell 1 7) 6) (= (cell 1 7) 7) (= (cell 1 7) 8) (= (cell 1 7) 9)))"
-praxis claim --key player "; The cell at row 1, column 8 of the puzzle holds a digit from 1 to 9.
-(declare-fun cell (Int Int) Int)
-(assert (or (= (cell 1 8) 1) (= (cell 1 8) 2) (= (cell 1 8) 3) (= (cell 1 8) 4) (= (cell 1 8) 5) (= (cell 1 8) 6) (= (cell 1 8) 7) (= (cell 1 8) 8) (= (cell 1 8) 9)))"
-praxis claim --key player "; The cell at row 1, column 9 of the puzzle holds a digit from 1 to 9.
-(declare-fun cell (Int Int) Int)
-(assert (or (= (cell 1 9) 1) (= (cell 1 9) 2) (= (cell 1 9) 3) (= (cell 1 9) 4) (= (cell 1 9) 5) (= (cell 1 9) 6) (= (cell 1 9) 7) (= (cell 1 9) 8) (= (cell 1 9) 9)))"
-praxis claim --key player "; The cell at row 2, column 1 of the puzzle holds a digit from 1 to 9.
-(declare-fun cell (Int Int) Int)
-(assert (or (= (cell 2 1) 1) (= (cell 2 1) 2) (= (cell 2 1) 3) (= (cell 2 1) 4) (= (cell 2 1) 5) (= (cell 2 1) 6) (= (cell 2 1) 7) (= (cell 2 1) 8) (= (cell 2 1) 9)))"
-praxis claim --key player "; The cell at row 2, column 2 of the puzzle holds a digit from 1 to 9.
-(declare-fun cell (Int Int) Int)
-(assert (or (= (cell 2 2) 1) (= (cell 2 2) 2) (= (cell 2 2) 3) (= (cell 2 2) 4) (= (cell 2 2) 5) (= (cell 2 2) 6) (= (cell 2 2) 7) (= (cell 2 2) 8) (= (cell 2 2) 9)))"
-praxis claim --key player "; The cell at row 2, column 3 of the puzzle holds a digit from 1 to 9.
-(declare-fun cell (Int Int) Int)
-(assert (or (= (cell 2 3) 1) (= (cell 2 3) 2) (= (cell 2 3) 3) (= (cell 2 3) 4) (= (cell 2 3) 5) (= (cell 2 3) 6) (= (cell 2 3) 7) (= (cell 2 3) 8) (= (cell 2 3) 9)))"
-praxis claim --key player "; The cell at row 2, column 4 of the puzzle holds a digit from 1 to 9.
-(declare-fun cell (Int Int) Int)
-(assert (or (= (cell 2 4) 1) (= (cell 2 4) 2) (= (cell 2 4) 3) (= (cell 2 4) 4) (= (cell 2 4) 5) (= (cell 2 4) 6) (= (cell 2 4) 7) (= (cell 2 4) 8) (= (cell 2 4) 9)))"
-praxis claim --key player "; The cell at row 2, column 5 of the puzzle holds a digit from 1 to 9.
-(declare-fun cell (Int Int) Int)
-(assert (or (= (cell 2 5) 1) (= (cell 2 5) 2) (= (cell 2 5) 3) (= (cell 2 5) 4) (= (cell 2 5) 5) (= (cell 2 5) 6) (= (cell 2 5) 7) (= (cell 2 5) 8) (= (cell 2 5) 9)))"
-praxis claim --key player "; The cell at row 2, column 6 of the puzzle holds a digit from 1 to 9.
-(declare-fun cell (Int Int) Int)
-(assert (or (= (cell 2 6) 1) (= (cell 2 6) 2) (= (cell 2 6) 3) (= (cell 2 6) 4) (= (cell 2 6) 5) (= (cell 2 6) 6) (= (cell 2 6) 7) (= (cell 2 6) 8) (= (cell 2 6) 9)))"
-praxis claim --key player "; The cell at row 2, column 7 of the puzzle holds a digit from 1 to 9.
-(declare-fun cell (Int Int) Int)
-(assert (or (= (cell 2 7) 1) (= (cell 2 7) 2) (= (cell 2 7) 3) (= (cell 2 7) 4) (= (cell 2 7) 5) (= (cell 2 7) 6) (= (cell 2 7) 7) (= (cell 2 7) 8) (= (cell 2 7) 9)))"
-praxis claim --key player "; The cell at row 2, column 8 of the puzzle holds a digit from 1 to 9.
-(declare-fun cell (Int Int) Int)
-(assert (or (= (cell 2 8) 1) (= (cell 2 8) 2) (= (cell 2 8) 3) (= (cell 2 8) 4) (= (cell 2 8) 5) (= (cell 2 8) 6) (= (cell 2 8) 7) (= (cell 2 8) 8) (= (cell 2 8) 9)))"
-praxis claim --key player "; The cell at row 2, column 9 of the puzzle holds a digit from 1 to 9.
-(declare-fun cell (Int Int) Int)
-(assert (or (= (cell 2 9) 1) (= (cell 2 9) 2) (= (cell 2 9) 3) (= (cell 2 9) 4) (= (cell 2 9) 5) (= (cell 2 9) 6) (= (cell 2 9) 7) (= (cell 2 9) 8) (= (cell 2 9) 9)))"
-praxis claim --key player "; The cell at row 3, column 1 of the puzzle holds a digit from 1 to 9.
-(declare-fun cell (Int Int) Int)
-(assert (or (= (cell 3 1) 1) (= (cell 3 1) 2) (= (cell 3 1) 3) (= (cell 3 1) 4) (= (cell 3 1) 5) (= (cell 3 1) 6) (= (cell 3 1) 7) (= (cell 3 1) 8) (= (cell 3 1) 9)))"
-praxis claim --key player "; The cell at row 3, column 2 of the puzzle holds a digit from 1 to 9.
-(declare-fun cell (Int Int) Int)
-(assert (or (= (cell 3 2) 1) (= (cell 3 2) 2) (= (cell 3 2) 3) (= (cell 3 2) 4) (= (cell 3 2) 5) (= (cell 3 2) 6) (= (cell 3 2) 7) (= (cell 3 2) 8) (= (cell 3 2) 9)))"
-praxis claim --key player "; The cell at row 3, column 3 of the puzzle holds a digit from 1 to 9.
-(declare-fun cell (Int Int) Int)
-(assert (or (= (cell 3 3) 1) (= (cell 3 3) 2) (= (cell 3 3) 3) (= (cell 3 3) 4) (= (cell 3 3) 5) (= (cell 3 3) 6) (= (cell 3 3) 7) (= (cell 3 3) 8) (= (cell 3 3) 9)))"
-praxis claim --key player "; The cell at row 3, column 4 of the puzzle holds a digit from 1 to 9.
-(declare-fun cell (Int Int) Int)
-(assert (or (= (cell 3 4) 1) (= (cell 3 4) 2) (= (cell 3 4) 3) (= (cell 3 4) 4) (= (cell 3 4) 5) (= (cell 3 4) 6) (= (cell 3 4) 7) (= (cell 3 4) 8) (= (cell 3 4) 9)))"
-praxis claim --key player "; The cell at row 3, column 5 of the puzzle holds a digit from 1 to 9.
-(declare-fun cell (Int Int) Int)
-(assert (or (= (cell 3 5) 1) (= (cell 3 5) 2) (= (cell 3 5) 3) (= (cell 3 5) 4) (= (cell 3 5) 5) (= (cell 3 5) 6) (= (cell 3 5) 7) (= (cell 3 5) 8) (= (cell 3 5) 9)))"
-praxis claim --key player "; The cell at row 3, column 6 of the puzzle holds a digit from 1 to 9.
-(declare-fun cell (Int Int) Int)
-(assert (or (= (cell 3 6) 1) (= (cell 3 6) 2) (= (cell 3 6) 3) (= (cell 3 6) 4) (= (cell 3 6) 5) (= (cell 3 6) 6) (= (cell 3 6) 7) (= (cell 3 6) 8) (= (cell 3 6) 9)))"
-praxis claim --key player "; The cell at row 3, column 7 of the puzzle holds a digit from 1 to 9.
-(declare-fun cell (Int Int) Int)
-(assert (or (= (cell 3 7) 1) (= (cell 3 7) 2) (= (cell 3 7) 3) (= (cell 3 7) 4) (= (cell 3 7) 5) (= (cell 3 7) 6) (= (cell 3 7) 7) (= (cell 3 7) 8) (= (cell 3 7) 9)))"
-praxis claim --key player "; The cell at row 3, column 8 of the puzzle holds a digit from 1 to 9.
-(declare-fun cell (Int Int) Int)
-(assert (or (= (cell 3 8) 1) (= (cell 3 8) 2) (= (cell 3 8) 3) (= (cell 3 8) 4) (= (cell 3 8) 5) (= (cell 3 8) 6) (= (cell 3 8) 7) (= (cell 3 8) 8) (= (cell 3 8) 9)))"
-praxis claim --key player "; The cell at row 3, column 9 of the puzzle holds a digit from 1 to 9.
-(declare-fun cell (Int Int) Int)
-(assert (or (= (cell 3 9) 1) (= (cell 3 9) 2) (= (cell 3 9) 3) (= (cell 3 9) 4) (= (cell 3 9) 5) (= (cell 3 9) 6) (= (cell 3 9) 7) (= (cell 3 9) 8) (= (cell 3 9) 9)))"
-praxis claim --key player "; The cell at row 4, column 1 of the puzzle holds a digit from 1 to 9.
-(declare-fun cell (Int Int) Int)
-(assert (or (= (cell 4 1) 1) (= (cell 4 1) 2) (= (cell 4 1) 3) (= (cell 4 1) 4) (= (cell 4 1) 5) (= (cell 4 1) 6) (= (cell 4 1) 7) (= (cell 4 1) 8) (= (cell 4 1) 9)))"
-praxis claim --key player "; The cell at row 4, column 2 of the puzzle holds a digit from 1 to 9.
-(declare-fun cell (Int Int) Int)
-(assert (or (= (cell 4 2) 1) (= (cell 4 2) 2) (= (cell 4 2) 3) (= (cell 4 2) 4) (= (cell 4 2) 5) (= (cell 4 2) 6) (= (cell 4 2) 7) (= (cell 4 2) 8) (= (cell 4 2) 9)))"
-praxis claim --key player "; The cell at row 4, column 3 of the puzzle holds a digit from 1 to 9.
-(declare-fun cell (Int Int) Int)
-(assert (or (= (cell 4 3) 1) (= (cell 4 3) 2) (= (cell 4 3) 3) (= (cell 4 3) 4) (= (cell 4 3) 5) (= (cell 4 3) 6) (= (cell 4 3) 7) (= (cell 4 3) 8) (= (cell 4 3) 9)))"
-praxis claim --key player "; The cell at row 4, column 4 of the puzzle holds a digit from 1 to 9.
-(declare-fun cell (Int Int) Int)
-(assert (or (= (cell 4 4) 1) (= (cell 4 4) 2) (= (cell 4 4) 3) (= (cell 4 4) 4) (= (cell 4 4) 5) (= (cell 4 4) 6) (= (cell 4 4) 7) (= (cell 4 4) 8) (= (cell 4 4) 9)))"
-praxis claim --key player "; The cell at row 4, column 5 of the puzzle holds a digit from 1 to 9.
-(declare-fun cell (Int Int) Int)
-(assert (or (= (cell 4 5) 1) (= (cell 4 5) 2) (= (cell 4 5) 3) (= (cell 4 5) 4) (= (cell 4 5) 5) (= (cell 4 5) 6) (= (cell 4 5) 7) (= (cell 4 5) 8) (= (cell 4 5) 9)))"
-praxis claim --key player "; The cell at row 4, column 6 of the puzzle holds a digit from 1 to 9.
-(declare-fun cell (Int Int) Int)
-(assert (or (= (cell 4 6) 1) (= (cell 4 6) 2) (= (cell 4 6) 3) (= (cell 4 6) 4) (= (cell 4 6) 5) (= (cell 4 6) 6) (= (cell 4 6) 7) (= (cell 4 6) 8) (= (cell 4 6) 9)))"
-praxis claim --key player "; The cell at row 4, column 7 of the puzzle holds a digit from 1 to 9.
-(declare-fun cell (Int Int) Int)
-(assert (or (= (cell 4 7) 1) (= (cell 4 7) 2) (= (cell 4 7) 3) (= (cell 4 7) 4) (= (cell 4 7) 5) (= (cell 4 7) 6) (= (cell 4 7) 7) (= (cell 4 7) 8) (= (cell 4 7) 9)))"
-praxis claim --key player "; The cell at row 4, column 8 of the puzzle holds a digit from 1 to 9.
-(declare-fun cell (Int Int) Int)
-(assert (or (= (cell 4 8) 1) (= (cell 4 8) 2) (= (cell 4 8) 3) (= (cell 4 8) 4) (= (cell 4 8) 5) (= (cell 4 8) 6) (= (cell 4 8) 7) (= (cell 4 8) 8) (= (cell 4 8) 9)))"
-praxis claim --key player "; The cell at row 4, column 9 of the puzzle holds a digit from 1 to 9.
-(declare-fun cell (Int Int) Int)
-(assert (or (= (cell 4 9) 1) (= (cell 4 9) 2) (= (cell 4 9) 3) (= (cell 4 9) 4) (= (cell 4 9) 5) (= (cell 4 9) 6) (= (cell 4 9) 7) (= (cell 4 9) 8) (= (cell 4 9) 9)))"
-praxis claim --key player "; The cell at row 5, column 1 of the puzzle holds a digit from 1 to 9.
-(declare-fun cell (Int Int) Int)
-(assert (or (= (cell 5 1) 1) (= (cell 5 1) 2) (= (cell 5 1) 3) (= (cell 5 1) 4) (= (cell 5 1) 5) (= (cell 5 1) 6) (= (cell 5 1) 7) (= (cell 5 1) 8) (= (cell 5 1) 9)))"
-praxis claim --key player "; The cell at row 5, column 2 of the puzzle holds a digit from 1 to 9.
-(declare-fun cell (Int Int) Int)
-(assert (or (= (cell 5 2) 1) (= (cell 5 2) 2) (= (cell 5 2) 3) (= (cell 5 2) 4) (= (cell 5 2) 5) (= (cell 5 2) 6) (= (cell 5 2) 7) (= (cell 5 2) 8) (= (cell 5 2) 9)))"
-praxis claim --key player "; The cell at row 5, column 3 of the puzzle holds a digit from 1 to 9.
-(declare-fun cell (Int Int) Int)
-(assert (or (= (cell 5 3) 1) (= (cell 5 3) 2) (= (cell 5 3) 3) (= (cell 5 3) 4) (= (cell 5 3) 5) (= (cell 5 3) 6) (= (cell 5 3) 7) (= (cell 5 3) 8) (= (cell 5 3) 9)))"
-praxis claim --key player "; The cell at row 5, column 4 of the puzzle holds a digit from 1 to 9.
-(declare-fun cell (Int Int) Int)
-(assert (or (= (cell 5 4) 1) (= (cell 5 4) 2) (= (cell 5 4) 3) (= (cell 5 4) 4) (= (cell 5 4) 5) (= (cell 5 4) 6) (= (cell 5 4) 7) (= (cell 5 4) 8) (= (cell 5 4) 9)))"
-praxis claim --key player "; The cell at row 5, column 5 of the puzzle holds a digit from 1 to 9.
-(declare-fun cell (Int Int) Int)
-(assert (or (= (cell 5 5) 1) (= (cell 5 5) 2) (= (cell 5 5) 3) (= (cell 5 5) 4) (= (cell 5 5) 5) (= (cell 5 5) 6) (= (cell 5 5) 7) (= (cell 5 5) 8) (= (cell 5 5) 9)))"
-praxis claim --key player "; The cell at row 5, column 6 of the puzzle holds a digit from 1 to 9.
-(declare-fun cell (Int Int) Int)
-(assert (or (= (cell 5 6) 1) (= (cell 5 6) 2) (= (cell 5 6) 3) (= (cell 5 6) 4) (= (cell 5 6) 5) (= (cell 5 6) 6) (= (cell 5 6) 7) (= (cell 5 6) 8) (= (cell 5 6) 9)))"
-praxis claim --key player "; The cell at row 5, column 7 of the puzzle holds a digit from 1 to 9.
-(declare-fun cell (Int Int) Int)
-(assert (or (= (cell 5 7) 1) (= (cell 5 7) 2) (= (cell 5 7) 3) (= (cell 5 7) 4) (= (cell 5 7) 5) (= (cell 5 7) 6) (= (cell 5 7) 7) (= (cell 5 7) 8) (= (cell 5 7) 9)))"
-praxis claim --key player "; The cell at row 5, column 8 of the puzzle holds a digit from 1 to 9.
-(declare-fun cell (Int Int) Int)
-(assert (or (= (cell 5 8) 1) (= (cell 5 8) 2) (= (cell 5 8) 3) (= (cell 5 8) 4) (= (cell 5 8) 5) (= (cell 5 8) 6) (= (cell 5 8) 7) (= (cell 5 8) 8) (= (cell 5 8) 9)))"
-praxis claim --key player "; The cell at row 5, column 9 of the puzzle holds a digit from 1 to 9.
-(declare-fun cell (Int Int) Int)
-(assert (or (= (cell 5 9) 1) (= (cell 5 9) 2) (= (cell 5 9) 3) (= (cell 5 9) 4) (= (cell 5 9) 5) (= (cell 5 9) 6) (= (cell 5 9) 7) (= (cell 5 9) 8) (= (cell 5 9) 9)))"
-praxis claim --key player "; The cell at row 6, column 1 of the puzzle holds a digit from 1 to 9.
-(declare-fun cell (Int Int) Int)
-(assert (or (= (cell 6 1) 1) (= (cell 6 1) 2) (= (cell 6 1) 3) (= (cell 6 1) 4) (= (cell 6 1) 5) (= (cell 6 1) 6) (= (cell 6 1) 7) (= (cell 6 1) 8) (= (cell 6 1) 9)))"
-praxis claim --key player "; The cell at row 6, column 2 of the puzzle holds a digit from 1 to 9.
-(declare-fun cell (Int Int) Int)
-(assert (or (= (cell 6 2) 1) (= (cell 6 2) 2) (= (cell 6 2) 3) (= (cell 6 2) 4) (= (cell 6 2) 5) (= (cell 6 2) 6) (= (cell 6 2) 7) (= (cell 6 2) 8) (= (cell 6 2) 9)))"
-praxis claim --key player "; The cell at row 6, column 3 of the puzzle holds a digit from 1 to 9.
-(declare-fun cell (Int Int) Int)
-(assert (or (= (cell 6 3) 1) (= (cell 6 3) 2) (= (cell 6 3) 3) (= (cell 6 3) 4) (= (cell 6 3) 5) (= (cell 6 3) 6) (= (cell 6 3) 7) (= (cell 6 3) 8) (= (cell 6 3) 9)))"
-praxis claim --key player "; The cell at row 6, column 4 of the puzzle holds a digit from 1 to 9.
-(declare-fun cell (Int Int) Int)
-(assert (or (= (cell 6 4) 1) (= (cell 6 4) 2) (= (cell 6 4) 3) (= (cell 6 4) 4) (= (cell 6 4) 5) (= (cell 6 4) 6) (= (cell 6 4) 7) (= (cell 6 4) 8) (= (cell 6 4) 9)))"
-praxis claim --key player "; The cell at row 6, column 5 of the puzzle holds a digit from 1 to 9.
-(declare-fun cell (Int Int) Int)
-(assert (or (= (cell 6 5) 1) (= (cell 6 5) 2) (= (cell 6 5) 3) (= (cell 6 5) 4) (= (cell 6 5) 5) (= (cell 6 5) 6) (= (cell 6 5) 7) (= (cell 6 5) 8) (= (cell 6 5) 9)))"
-praxis claim --key player "; The cell at row 6, column 6 of the puzzle holds a digit from 1 to 9.
-(declare-fun cell (Int Int) Int)
-(assert (or (= (cell 6 6) 1) (= (cell 6 6) 2) (= (cell 6 6) 3) (= (cell 6 6) 4) (= (cell 6 6) 5) (= (cell 6 6) 6) (= (cell 6 6) 7) (= (cell 6 6) 8) (= (cell 6 6) 9)))"
-praxis claim --key player "; The cell at row 6, column 7 of the puzzle holds a digit from 1 to 9.
-(declare-fun cell (Int Int) Int)
-(assert (or (= (cell 6 7) 1) (= (cell 6 7) 2) (= (cell 6 7) 3) (= (cell 6 7) 4) (= (cell 6 7) 5) (= (cell 6 7) 6) (= (cell 6 7) 7) (= (cell 6 7) 8) (= (cell 6 7) 9)))"
-praxis claim --key player "; The cell at row 6, column 8 of the puzzle holds a digit from 1 to 9.
-(declare-fun cell (Int Int) Int)
-(assert (or (= (cell 6 8) 1) (= (cell 6 8) 2) (= (cell 6 8) 3) (= (cell 6 8) 4) (= (cell 6 8) 5) (= (cell 6 8) 6) (= (cell 6 8) 7) (= (cell 6 8) 8) (= (cell 6 8) 9)))"
-praxis claim --key player "; The cell at row 6, column 9 of the puzzle holds a digit from 1 to 9.
-(declare-fun cell (Int Int) Int)
-(assert (or (= (cell 6 9) 1) (= (cell 6 9) 2) (= (cell 6 9) 3) (= (cell 6 9) 4) (= (cell 6 9) 5) (= (cell 6 9) 6) (= (cell 6 9) 7) (= (cell 6 9) 8) (= (cell 6 9) 9)))"
-praxis claim --key player "; The cell at row 7, column 1 of the puzzle holds a digit from 1 to 9.
-(declare-fun cell (Int Int) Int)
-(assert (or (= (cell 7 1) 1) (= (cell 7 1) 2) (= (cell 7 1) 3) (= (cell 7 1) 4) (= (cell 7 1) 5) (= (cell 7 1) 6) (= (cell 7 1) 7) (= (cell 7 1) 8) (= (cell 7 1) 9)))"
-praxis claim --key player "; The cell at row 7, column 2 of the puzzle holds a digit from 1 to 9.
-(declare-fun cell (Int Int) Int)
-(assert (or (= (cell 7 2) 1) (= (cell 7 2) 2) (= (cell 7 2) 3) (= (cell 7 2) 4) (= (cell 7 2) 5) (= (cell 7 2) 6) (= (cell 7 2) 7) (= (cell 7 2) 8) (= (cell 7 2) 9)))"
-praxis claim --key player "; The cell at row 7, column 3 of the puzzle holds a digit from 1 to 9.
-(declare-fun cell (Int Int) Int)
-(assert (or (= (cell 7 3) 1) (= (cell 7 3) 2) (= (cell 7 3) 3) (= (cell 7 3) 4) (= (cell 7 3) 5) (= (cell 7 3) 6) (= (cell 7 3) 7) (= (cell 7 3) 8) (= (cell 7 3) 9)))"
-praxis claim --key player "; The cell at row 7, column 4 of the puzzle holds a digit from 1 to 9.
-(declare-fun cell (Int Int) Int)
-(assert (or (= (cell 7 4) 1) (= (cell 7 4) 2) (= (cell 7 4) 3) (= (cell 7 4) 4) (= (cell 7 4) 5) (= (cell 7 4) 6) (= (cell 7 4) 7) (= (cell 7 4) 8) (= (cell 7 4) 9)))"
-praxis claim --key player "; The cell at row 7, column 5 of the puzzle holds a digit from 1 to 9.
-(declare-fun cell (Int Int) Int)
-(assert (or (= (cell 7 5) 1) (= (cell 7 5) 2) (= (cell 7 5) 3) (= (cell 7 5) 4) (= (cell 7 5) 5) (= (cell 7 5) 6) (= (cell 7 5) 7) (= (cell 7 5) 8) (= (cell 7 5) 9)))"
-praxis claim --key player "; The cell at row 7, column 6 of the puzzle holds a digit from 1 to 9.
-(declare-fun cell (Int Int) Int)
-(assert (or (= (cell 7 6) 1) (= (cell 7 6) 2) (= (cell 7 6) 3) (= (cell 7 6) 4) (= (cell 7 6) 5) (= (cell 7 6) 6) (= (cell 7 6) 7) (= (cell 7 6) 8) (= (cell 7 6) 9)))"
-praxis claim --key player "; The cell at row 7, column 7 of the puzzle holds a digit from 1 to 9.
-(declare-fun cell (Int Int) Int)
-(assert (or (= (cell 7 7) 1) (= (cell 7 7) 2) (= (cell 7 7) 3) (= (cell 7 7) 4) (= (cell 7 7) 5) (= (cell 7 7) 6) (= (cell 7 7) 7) (= (cell 7 7) 8) (= (cell 7 7) 9)))"
-praxis claim --key player "; The cell at row 7, column 8 of the puzzle holds a digit from 1 to 9.
-(declare-fun cell (Int Int) Int)
-(assert (or (= (cell 7 8) 1) (= (cell 7 8) 2) (= (cell 7 8) 3) (= (cell 7 8) 4) (= (cell 7 8) 5) (= (cell 7 8) 6) (= (cell 7 8) 7) (= (cell 7 8) 8) (= (cell 7 8) 9)))"
-praxis claim --key player "; The cell at row 7, column 9 of the puzzle holds a digit from 1 to 9.
-(declare-fun cell (Int Int) Int)
-(assert (or (= (cell 7 9) 1) (= (cell 7 9) 2) (= (cell 7 9) 3) (= (cell 7 9) 4) (= (cell 7 9) 5) (= (cell 7 9) 6) (= (cell 7 9) 7) (= (cell 7 9) 8) (= (cell 7 9) 9)))"
-praxis claim --key player "; The cell at row 8, column 1 of the puzzle holds a digit from 1 to 9.
-(declare-fun cell (Int Int) Int)
-(assert (or (= (cell 8 1) 1) (= (cell 8 1) 2) (= (cell 8 1) 3) (= (cell 8 1) 4) (= (cell 8 1) 5) (= (cell 8 1) 6) (= (cell 8 1) 7) (= (cell 8 1) 8) (= (cell 8 1) 9)))"
-praxis claim --key player "; The cell at row 8, column 2 of the puzzle holds a digit from 1 to 9.
-(declare-fun cell (Int Int) Int)
-(assert (or (= (cell 8 2) 1) (= (cell 8 2) 2) (= (cell 8 2) 3) (= (cell 8 2) 4) (= (cell 8 2) 5) (= (cell 8 2) 6) (= (cell 8 2) 7) (= (cell 8 2) 8) (= (cell 8 2) 9)))"
-praxis claim --key player "; The cell at row 8, column 3 of the puzzle holds a digit from 1 to 9.
-(declare-fun cell (Int Int) Int)
-(assert (or (= (cell 8 3) 1) (= (cell 8 3) 2) (= (cell 8 3) 3) (= (cell 8 3) 4) (= (cell 8 3) 5) (= (cell 8 3) 6) (= (cell 8 3) 7) (= (cell 8 3) 8) (= (cell 8 3) 9)))"
-praxis claim --key player "; The cell at row 8, column 4 of the puzzle holds a digit from 1 to 9.
-(declare-fun cell (Int Int) Int)
-(assert (or (= (cell 8 4) 1) (= (cell 8 4) 2) (= (cell 8 4) 3) (= (cell 8 4) 4) (= (cell 8 4) 5) (= (cell 8 4) 6) (= (cell 8 4) 7) (= (cell 8 4) 8) (= (cell 8 4) 9)))"
-praxis claim --key player "; The cell at row 8, column 5 of the puzzle holds a digit from 1 to 9.
-(declare-fun cell (Int Int) Int)
-(assert (or (= (cell 8 5) 1) (= (cell 8 5) 2) (= (cell 8 5) 3) (= (cell 8 5) 4) (= (cell 8 5) 5) (= (cell 8 5) 6) (= (cell 8 5) 7) (= (cell 8 5) 8) (= (cell 8 5) 9)))"
-praxis claim --key player "; The cell at row 8, column 6 of the puzzle holds a digit from 1 to 9.
-(declare-fun cell (Int Int) Int)
-(assert (or (= (cell 8 6) 1) (= (cell 8 6) 2) (= (cell 8 6) 3) (= (cell 8 6) 4) (= (cell 8 6) 5) (= (cell 8 6) 6) (= (cell 8 6) 7) (= (cell 8 6) 8) (= (cell 8 6) 9)))"
-praxis claim --key player "; The cell at row 8, column 7 of the puzzle holds a digit from 1 to 9.
-(declare-fun cell (Int Int) Int)
-(assert (or (= (cell 8 7) 1) (= (cell 8 7) 2) (= (cell 8 7) 3) (= (cell 8 7) 4) (= (cell 8 7) 5) (= (cell 8 7) 6) (= (cell 8 7) 7) (= (cell 8 7) 8) (= (cell 8 7) 9)))"
-praxis claim --key player "; The cell at row 8, column 8 of the puzzle holds a digit from 1 to 9.
-(declare-fun cell (Int Int) Int)
-(assert (or (= (cell 8 8) 1) (= (cell 8 8) 2) (= (cell 8 8) 3) (= (cell 8 8) 4) (= (cell 8 8) 5) (= (cell 8 8) 6) (= (cell 8 8) 7) (= (cell 8 8) 8) (= (cell 8 8) 9)))"
-praxis claim --key player "; The cell at row 8, column 9 of the puzzle holds a digit from 1 to 9.
-(declare-fun cell (Int Int) Int)
-(assert (or (= (cell 8 9) 1) (= (cell 8 9) 2) (= (cell 8 9) 3) (= (cell 8 9) 4) (= (cell 8 9) 5) (= (cell 8 9) 6) (= (cell 8 9) 7) (= (cell 8 9) 8) (= (cell 8 9) 9)))"
-praxis claim --key player "; The cell at row 9, column 1 of the puzzle holds a digit from 1 to 9.
-(declare-fun cell (Int Int) Int)
-(assert (or (= (cell 9 1) 1) (= (cell 9 1) 2) (= (cell 9 1) 3) (= (cell 9 1) 4) (= (cell 9 1) 5) (= (cell 9 1) 6) (= (cell 9 1) 7) (= (cell 9 1) 8) (= (cell 9 1) 9)))"
-praxis claim --key player "; The cell at row 9, column 2 of the puzzle holds a digit from 1 to 9.
-(declare-fun cell (Int Int) Int)
-(assert (or (= (cell 9 2) 1) (= (cell 9 2) 2) (= (cell 9 2) 3) (= (cell 9 2) 4) (= (cell 9 2) 5) (= (cell 9 2) 6) (= (cell 9 2) 7) (= (cell 9 2) 8) (= (cell 9 2) 9)))"
-praxis claim --key player "; The cell at row 9, column 3 of the puzzle holds a digit from 1 to 9.
-(declare-fun cell (Int Int) Int)
-(assert (or (= (cell 9 3) 1) (= (cell 9 3) 2) (= (cell 9 3) 3) (= (cell 9 3) 4) (= (cell 9 3) 5) (= (cell 9 3) 6) (= (cell 9 3) 7) (= (cell 9 3) 8) (= (cell 9 3) 9)))"
-praxis claim --key player "; The cell at row 9, column 4 of the puzzle holds a digit from 1 to 9.
-(declare-fun cell (Int Int) Int)
-(assert (or (= (cell 9 4) 1) (= (cell 9 4) 2) (= (cell 9 4) 3) (= (cell 9 4) 4) (= (cell 9 4) 5) (= (cell 9 4) 6) (= (cell 9 4) 7) (= (cell 9 4) 8) (= (cell 9 4) 9)))"
-praxis claim --key player "; The cell at row 9, column 5 of the puzzle holds a digit from 1 to 9.
-(declare-fun cell (Int Int) Int)
-(assert (or (= (cell 9 5) 1) (= (cell 9 5) 2) (= (cell 9 5) 3) (= (cell 9 5) 4) (= (cell 9 5) 5) (= (cell 9 5) 6) (= (cell 9 5) 7) (= (cell 9 5) 8) (= (cell 9 5) 9)))"
-praxis claim --key player "; The cell at row 9, column 6 of the puzzle holds a digit from 1 to 9.
-(declare-fun cell (Int Int) Int)
-(assert (or (= (cell 9 6) 1) (= (cell 9 6) 2) (= (cell 9 6) 3) (= (cell 9 6) 4) (= (cell 9 6) 5) (= (cell 9 6) 6) (= (cell 9 6) 7) (= (cell 9 6) 8) (= (cell 9 6) 9)))"
-praxis claim --key player "; The cell at row 9, column 7 of the puzzle holds a digit from 1 to 9.
-(declare-fun cell (Int Int) Int)
-(assert (or (= (cell 9 7) 1) (= (cell 9 7) 2) (= (cell 9 7) 3) (= (cell 9 7) 4) (= (cell 9 7) 5) (= (cell 9 7) 6) (= (cell 9 7) 7) (= (cell 9 7) 8) (= (cell 9 7) 9)))"
-praxis claim --key player "; The cell at row 9, column 8 of the puzzle holds a digit from 1 to 9.
-(declare-fun cell (Int Int) Int)
-(assert (or (= (cell 9 8) 1) (= (cell 9 8) 2) (= (cell 9 8) 3) (= (cell 9 8) 4) (= (cell 9 8) 5) (= (cell 9 8) 6) (= (cell 9 8) 7) (= (cell 9 8) 8) (= (cell 9 8) 9)))"
-praxis claim --key player "; The cell at row 9, column 9 of the puzzle holds a digit from 1 to 9.
-(declare-fun cell (Int Int) Int)
-(assert (or (= (cell 9 9) 1) (= (cell 9 9) 2) (= (cell 9 9) 3) (= (cell 9 9) 4) (= (cell 9 9) 5) (= (cell 9 9) 6) (= (cell 9 9) 7) (= (cell 9 9) 8) (= (cell 9 9) 9)))"
-praxis claim --key player "; The nine cells of row 1 of the puzzle hold nine different digits.
-(declare-fun cell (Int Int) Int)
-(assert (distinct (cell 1 1) (cell 1 2) (cell 1 3) (cell 1 4) (cell 1 5) (cell 1 6) (cell 1 7) (cell 1 8) (cell 1 9)))"
-praxis claim --key player "; The nine cells of row 2 of the puzzle hold nine different digits.
-(declare-fun cell (Int Int) Int)
-(assert (distinct (cell 2 1) (cell 2 2) (cell 2 3) (cell 2 4) (cell 2 5) (cell 2 6) (cell 2 7) (cell 2 8) (cell 2 9)))"
-praxis claim --key player "; The nine cells of row 3 of the puzzle hold nine different digits.
-(declare-fun cell (Int Int) Int)
-(assert (distinct (cell 3 1) (cell 3 2) (cell 3 3) (cell 3 4) (cell 3 5) (cell 3 6) (cell 3 7) (cell 3 8) (cell 3 9)))"
-praxis claim --key player "; The nine cells of row 4 of the puzzle hold nine different digits.
-(declare-fun cell (Int Int) Int)
-(assert (distinct (cell 4 1) (cell 4 2) (cell 4 3) (cell 4 4) (cell 4 5) (cell 4 6) (cell 4 7) (cell 4 8) (cell 4 9)))"
-praxis claim --key player "; The nine cells of row 5 of the puzzle hold nine different digits.
-(declare-fun cell (Int Int) Int)
-(assert (distinct (cell 5 1) (cell 5 2) (cell 5 3) (cell 5 4) (cell 5 5) (cell 5 6) (cell 5 7) (cell 5 8) (cell 5 9)))"
-praxis claim --key player "; The nine cells of row 6 of the puzzle hold nine different digits.
-(declare-fun cell (Int Int) Int)
-(assert (distinct (cell 6 1) (cell 6 2) (cell 6 3) (cell 6 4) (cell 6 5) (cell 6 6) (cell 6 7) (cell 6 8) (cell 6 9)))"
-praxis claim --key player "; The nine cells of row 7 of the puzzle hold nine different digits.
-(declare-fun cell (Int Int) Int)
-(assert (distinct (cell 7 1) (cell 7 2) (cell 7 3) (cell 7 4) (cell 7 5) (cell 7 6) (cell 7 7) (cell 7 8) (cell 7 9)))"
-praxis claim --key player "; The nine cells of row 8 of the puzzle hold nine different digits.
-(declare-fun cell (Int Int) Int)
-(assert (distinct (cell 8 1) (cell 8 2) (cell 8 3) (cell 8 4) (cell 8 5) (cell 8 6) (cell 8 7) (cell 8 8) (cell 8 9)))"
-praxis claim --key player "; The nine cells of row 9 of the puzzle hold nine different digits.
-(declare-fun cell (Int Int) Int)
-(assert (distinct (cell 9 1) (cell 9 2) (cell 9 3) (cell 9 4) (cell 9 5) (cell 9 6) (cell 9 7) (cell 9 8) (cell 9 9)))"
-praxis claim --key player "; The nine cells of column 1 of the puzzle hold nine different digits.
-(declare-fun cell (Int Int) Int)
-(assert (distinct (cell 1 1) (cell 2 1) (cell 3 1) (cell 4 1) (cell 5 1) (cell 6 1) (cell 7 1) (cell 8 1) (cell 9 1)))"
-praxis claim --key player "; The nine cells of column 2 of the puzzle hold nine different digits.
-(declare-fun cell (Int Int) Int)
-(assert (distinct (cell 1 2) (cell 2 2) (cell 3 2) (cell 4 2) (cell 5 2) (cell 6 2) (cell 7 2) (cell 8 2) (cell 9 2)))"
-praxis claim --key player "; The nine cells of column 3 of the puzzle hold nine different digits.
-(declare-fun cell (Int Int) Int)
-(assert (distinct (cell 1 3) (cell 2 3) (cell 3 3) (cell 4 3) (cell 5 3) (cell 6 3) (cell 7 3) (cell 8 3) (cell 9 3)))"
-praxis claim --key player "; The nine cells of column 4 of the puzzle hold nine different digits.
-(declare-fun cell (Int Int) Int)
-(assert (distinct (cell 1 4) (cell 2 4) (cell 3 4) (cell 4 4) (cell 5 4) (cell 6 4) (cell 7 4) (cell 8 4) (cell 9 4)))"
-praxis claim --key player "; The nine cells of column 5 of the puzzle hold nine different digits.
-(declare-fun cell (Int Int) Int)
-(assert (distinct (cell 1 5) (cell 2 5) (cell 3 5) (cell 4 5) (cell 5 5) (cell 6 5) (cell 7 5) (cell 8 5) (cell 9 5)))"
-praxis claim --key player "; The nine cells of column 6 of the puzzle hold nine different digits.
-(declare-fun cell (Int Int) Int)
-(assert (distinct (cell 1 6) (cell 2 6) (cell 3 6) (cell 4 6) (cell 5 6) (cell 6 6) (cell 7 6) (cell 8 6) (cell 9 6)))"
-praxis claim --key player "; The nine cells of column 7 of the puzzle hold nine different digits.
-(declare-fun cell (Int Int) Int)
-(assert (distinct (cell 1 7) (cell 2 7) (cell 3 7) (cell 4 7) (cell 5 7) (cell 6 7) (cell 7 7) (cell 8 7) (cell 9 7)))"
-praxis claim --key player "; The nine cells of column 8 of the puzzle hold nine different digits.
-(declare-fun cell (Int Int) Int)
-(assert (distinct (cell 1 8) (cell 2 8) (cell 3 8) (cell 4 8) (cell 5 8) (cell 6 8) (cell 7 8) (cell 8 8) (cell 9 8)))"
-praxis claim --key player "; The nine cells of column 9 of the puzzle hold nine different digits.
-(declare-fun cell (Int Int) Int)
-(assert (distinct (cell 1 9) (cell 2 9) (cell 3 9) (cell 4 9) (cell 5 9) (cell 6 9) (cell 7 9) (cell 8 9) (cell 9 9)))"
-praxis claim --key player "; The nine cells of the box of rows 1 to 3 and columns 1 to 3 of the puzzle hold nine different digits.
-(declare-fun cell (Int Int) Int)
-(assert (distinct (cell 1 1) (cell 1 2) (cell 1 3) (cell 2 1) (cell 2 2) (cell 2 3) (cell 3 1) (cell 3 2) (cell 3 3)))"
-praxis claim --key player "; The nine cells of the box of rows 1 to 3 and columns 4 to 6 of the puzzle hold nine different digits.
-(declare-fun cell (Int Int) Int)
-(assert (distinct (cell 1 4) (cell 1 5) (cell 1 6) (cell 2 4) (cell 2 5) (cell 2 6) (cell 3 4) (cell 3 5) (cell 3 6)))"
-praxis claim --key player "; The nine cells of the box of rows 1 to 3 and columns 7 to 9 of the puzzle hold nine different digits.
-(declare-fun cell (Int Int) Int)
-(assert (distinct (cell 1 7) (cell 1 8) (cell 1 9) (cell 2 7) (cell 2 8) (cell 2 9) (cell 3 7) (cell 3 8) (cell 3 9)))"
-praxis claim --key player "; The nine cells of the box of rows 4 to 6 and columns 1 to 3 of the puzzle hold nine different digits.
-(declare-fun cell (Int Int) Int)
-(assert (distinct (cell 4 1) (cell 4 2) (cell 4 3) (cell 5 1) (cell 5 2) (cell 5 3) (cell 6 1) (cell 6 2) (cell 6 3)))"
-praxis claim --key player "; The nine cells of the box of rows 4 to 6 and columns 4 to 6 of the puzzle hold nine different digits.
-(declare-fun cell (Int Int) Int)
-(assert (distinct (cell 4 4) (cell 4 5) (cell 4 6) (cell 5 4) (cell 5 5) (cell 5 6) (cell 6 4) (cell 6 5) (cell 6 6)))"
-praxis claim --key player "; The nine cells of the box of rows 4 to 6 and columns 7 to 9 of the puzzle hold nine different digits.
-(declare-fun cell (Int Int) Int)
-(assert (distinct (cell 4 7) (cell 4 8) (cell 4 9) (cell 5 7) (cell 5 8) (cell 5 9) (cell 6 7) (cell 6 8) (cell 6 9)))"
-praxis claim --key player "; The nine cells of the box of rows 7 to 9 and columns 1 to 3 of the puzzle hold nine different digits.
-(declare-fun cell (Int Int) Int)
-(assert (distinct (cell 7 1) (cell 7 2) (cell 7 3) (cell 8 1) (cell 8 2) (cell 8 3) (cell 9 1) (cell 9 2) (cell 9 3)))"
-praxis claim --key player "; The nine cells of the box of rows 7 to 9 and columns 4 to 6 of the puzzle hold nine different digits.
-(declare-fun cell (Int Int) Int)
-(assert (distinct (cell 7 4) (cell 7 5) (cell 7 6) (cell 8 4) (cell 8 5) (cell 8 6) (cell 9 4) (cell 9 5) (cell 9 6)))"
-praxis claim --key player "; The nine cells of the box of rows 7 to 9 and columns 7 to 9 of the puzzle hold nine different digits.
-(declare-fun cell (Int Int) Int)
-(assert (distinct (cell 7 7) (cell 7 8) (cell 7 9) (cell 8 7) (cell 8 8) (cell 8 9) (cell 9 7) (cell 9 8) (cell 9 9)))"
-praxis claim --key player "; The cell at row 1, column 2 of the puzzle holds 1.
-(declare-fun cell (Int Int) Int)
-(assert (= (cell 1 2) 1))"
-praxis claim --key player "; The cell at row 1, column 5 of the puzzle holds 5.
-(declare-fun cell (Int Int) Int)
-(assert (= (cell 1 5) 5))"
-praxis claim --key player "; The cell at row 1, column 6 of the puzzle holds 8.
-(declare-fun cell (Int Int) Int)
-(assert (= (cell 1 6) 8))"
-praxis claim --key player "; The cell at row 2, column 3 of the puzzle holds 9.
-(declare-fun cell (Int Int) Int)
-(assert (= (cell 2 3) 9))"
-praxis claim --key player "; The cell at row 2, column 4 of the puzzle holds 3.
-(declare-fun cell (Int Int) Int)
-(assert (= (cell 2 4) 3))"
-praxis claim --key player "; The cell at row 2, column 9 of the puzzle holds 8.
-(declare-fun cell (Int Int) Int)
-(assert (= (cell 2 9) 8))"
-praxis claim --key player "; The cell at row 3, column 1 of the puzzle holds 8.
-(declare-fun cell (Int Int) Int)
-(assert (= (cell 3 1) 8))"
-praxis claim --key player "; The cell at row 3, column 8 of the puzzle holds 1.
-(declare-fun cell (Int Int) Int)
-(assert (= (cell 3 8) 1))"
-praxis claim --key player "; The cell at row 4, column 3 of the puzzle holds 3.
-(declare-fun cell (Int Int) Int)
-(assert (= (cell 4 3) 3))"
-praxis claim --key player "; The cell at row 4, column 5 of the puzzle holds 4.
-(declare-fun cell (Int Int) Int)
-(assert (= (cell 4 5) 4))"
-praxis claim --key player "; The cell at row 4, column 7 of the puzzle holds 5.
-(declare-fun cell (Int Int) Int)
-(assert (= (cell 4 7) 5))"
-praxis claim --key player "; The cell at row 5, column 1 of the puzzle holds 4.
-(declare-fun cell (Int Int) Int)
-(assert (= (cell 5 1) 4))"
-praxis claim --key player "; The cell at row 5, column 3 of the puzzle holds 5.
-(declare-fun cell (Int Int) Int)
-(assert (= (cell 5 3) 5))"
-praxis claim --key player "; The cell at row 5, column 7 of the puzzle holds 7.
-(declare-fun cell (Int Int) Int)
-(assert (= (cell 5 7) 7))"
-praxis claim --key player "; The cell at row 5, column 9 of the puzzle holds 1.
-(declare-fun cell (Int Int) Int)
-(assert (= (cell 5 9) 1))"
-praxis claim --key player "; The cell at row 6, column 3 of the puzzle holds 2.
-(declare-fun cell (Int Int) Int)
-(assert (= (cell 6 3) 2))"
-praxis claim --key player "; The cell at row 6, column 5 of the puzzle holds 8.
-(declare-fun cell (Int Int) Int)
-(assert (= (cell 6 5) 8))"
-praxis claim --key player "; The cell at row 6, column 7 of the puzzle holds 9.
-(declare-fun cell (Int Int) Int)
-(assert (= (cell 6 7) 9))"
-praxis claim --key player "; The cell at row 7, column 2 of the puzzle holds 6.
-(declare-fun cell (Int Int) Int)
-(assert (= (cell 7 2) 6))"
-praxis claim --key player "; The cell at row 7, column 9 of the puzzle holds 3.
-(declare-fun cell (Int Int) Int)
-(assert (= (cell 7 9) 3))"
-praxis claim --key player "; The cell at row 8, column 1 of the puzzle holds 9.
-(declare-fun cell (Int Int) Int)
-(assert (= (cell 8 1) 9))"
-praxis claim --key player "; The cell at row 8, column 6 of the puzzle holds 6.
-(declare-fun cell (Int Int) Int)
-(assert (= (cell 8 6) 6))"
-praxis claim --key player "; The cell at row 8, column 7 of the puzzle holds 8.
-(declare-fun cell (Int Int) Int)
-(assert (= (cell 8 7) 8))"
-praxis claim --key player "; The cell at row 9, column 4 of the puzzle holds 9.
-(declare-fun cell (Int Int) Int)
-(assert (= (cell 9 4) 9))"
-praxis claim --key player "; The cell at row 9, column 5 of the puzzle holds 1.
-(declare-fun cell (Int Int) Int)
-(assert (= (cell 9 5) 1))"
-praxis claim --key player "; The cell at row 9, column 8 of the puzzle holds 4.
-(declare-fun cell (Int Int) Int)
-(assert (= (cell 9 8) 4))"
-praxis claim --key player "; The 81 cells of the puzzle hold a solution of it: each cell holds one digit from 1 to 9, the nine cells of each row, each column, and each box of three rows and three columns hold nine different digits, and each cell that the puzzle prints holds its printed digit.
-(declare-fun cell (Int Int) Int)
-(assert (and
- (or (= (cell 1 1) 1) (= (cell 1 1) 2) (= (cell 1 1) 3) (= (cell 1 1) 4) (= (cell 1 1) 5) (= (cell 1 1) 6) (= (cell 1 1) 7) (= (cell 1 1) 8) (= (cell 1 1) 9))
- (or (= (cell 1 2) 1) (= (cell 1 2) 2) (= (cell 1 2) 3) (= (cell 1 2) 4) (= (cell 1 2) 5) (= (cell 1 2) 6) (= (cell 1 2) 7) (= (cell 1 2) 8) (= (cell 1 2) 9))
- (or (= (cell 1 3) 1) (= (cell 1 3) 2) (= (cell 1 3) 3) (= (cell 1 3) 4) (= (cell 1 3) 5) (= (cell 1 3) 6) (= (cell 1 3) 7) (= (cell 1 3) 8) (= (cell 1 3) 9))
- (or (= (cell 1 4) 1) (= (cell 1 4) 2) (= (cell 1 4) 3) (= (cell 1 4) 4) (= (cell 1 4) 5) (= (cell 1 4) 6) (= (cell 1 4) 7) (= (cell 1 4) 8) (= (cell 1 4) 9))
- (or (= (cell 1 5) 1) (= (cell 1 5) 2) (= (cell 1 5) 3) (= (cell 1 5) 4) (= (cell 1 5) 5) (= (cell 1 5) 6) (= (cell 1 5) 7) (= (cell 1 5) 8) (= (cell 1 5) 9))
- (or (= (cell 1 6) 1) (= (cell 1 6) 2) (= (cell 1 6) 3) (= (cell 1 6) 4) (= (cell 1 6) 5) (= (cell 1 6) 6) (= (cell 1 6) 7) (= (cell 1 6) 8) (= (cell 1 6) 9))
- (or (= (cell 1 7) 1) (= (cell 1 7) 2) (= (cell 1 7) 3) (= (cell 1 7) 4) (= (cell 1 7) 5) (= (cell 1 7) 6) (= (cell 1 7) 7) (= (cell 1 7) 8) (= (cell 1 7) 9))
- (or (= (cell 1 8) 1) (= (cell 1 8) 2) (= (cell 1 8) 3) (= (cell 1 8) 4) (= (cell 1 8) 5) (= (cell 1 8) 6) (= (cell 1 8) 7) (= (cell 1 8) 8) (= (cell 1 8) 9))
- (or (= (cell 1 9) 1) (= (cell 1 9) 2) (= (cell 1 9) 3) (= (cell 1 9) 4) (= (cell 1 9) 5) (= (cell 1 9) 6) (= (cell 1 9) 7) (= (cell 1 9) 8) (= (cell 1 9) 9))
- (or (= (cell 2 1) 1) (= (cell 2 1) 2) (= (cell 2 1) 3) (= (cell 2 1) 4) (= (cell 2 1) 5) (= (cell 2 1) 6) (= (cell 2 1) 7) (= (cell 2 1) 8) (= (cell 2 1) 9))
- (or (= (cell 2 2) 1) (= (cell 2 2) 2) (= (cell 2 2) 3) (= (cell 2 2) 4) (= (cell 2 2) 5) (= (cell 2 2) 6) (= (cell 2 2) 7) (= (cell 2 2) 8) (= (cell 2 2) 9))
- (or (= (cell 2 3) 1) (= (cell 2 3) 2) (= (cell 2 3) 3) (= (cell 2 3) 4) (= (cell 2 3) 5) (= (cell 2 3) 6) (= (cell 2 3) 7) (= (cell 2 3) 8) (= (cell 2 3) 9))
- (or (= (cell 2 4) 1) (= (cell 2 4) 2) (= (cell 2 4) 3) (= (cell 2 4) 4) (= (cell 2 4) 5) (= (cell 2 4) 6) (= (cell 2 4) 7) (= (cell 2 4) 8) (= (cell 2 4) 9))
- (or (= (cell 2 5) 1) (= (cell 2 5) 2) (= (cell 2 5) 3) (= (cell 2 5) 4) (= (cell 2 5) 5) (= (cell 2 5) 6) (= (cell 2 5) 7) (= (cell 2 5) 8) (= (cell 2 5) 9))
- (or (= (cell 2 6) 1) (= (cell 2 6) 2) (= (cell 2 6) 3) (= (cell 2 6) 4) (= (cell 2 6) 5) (= (cell 2 6) 6) (= (cell 2 6) 7) (= (cell 2 6) 8) (= (cell 2 6) 9))
- (or (= (cell 2 7) 1) (= (cell 2 7) 2) (= (cell 2 7) 3) (= (cell 2 7) 4) (= (cell 2 7) 5) (= (cell 2 7) 6) (= (cell 2 7) 7) (= (cell 2 7) 8) (= (cell 2 7) 9))
- (or (= (cell 2 8) 1) (= (cell 2 8) 2) (= (cell 2 8) 3) (= (cell 2 8) 4) (= (cell 2 8) 5) (= (cell 2 8) 6) (= (cell 2 8) 7) (= (cell 2 8) 8) (= (cell 2 8) 9))
- (or (= (cell 2 9) 1) (= (cell 2 9) 2) (= (cell 2 9) 3) (= (cell 2 9) 4) (= (cell 2 9) 5) (= (cell 2 9) 6) (= (cell 2 9) 7) (= (cell 2 9) 8) (= (cell 2 9) 9))
- (or (= (cell 3 1) 1) (= (cell 3 1) 2) (= (cell 3 1) 3) (= (cell 3 1) 4) (= (cell 3 1) 5) (= (cell 3 1) 6) (= (cell 3 1) 7) (= (cell 3 1) 8) (= (cell 3 1) 9))
- (or (= (cell 3 2) 1) (= (cell 3 2) 2) (= (cell 3 2) 3) (= (cell 3 2) 4) (= (cell 3 2) 5) (= (cell 3 2) 6) (= (cell 3 2) 7) (= (cell 3 2) 8) (= (cell 3 2) 9))
- (or (= (cell 3 3) 1) (= (cell 3 3) 2) (= (cell 3 3) 3) (= (cell 3 3) 4) (= (cell 3 3) 5) (= (cell 3 3) 6) (= (cell 3 3) 7) (= (cell 3 3) 8) (= (cell 3 3) 9))
- (or (= (cell 3 4) 1) (= (cell 3 4) 2) (= (cell 3 4) 3) (= (cell 3 4) 4) (= (cell 3 4) 5) (= (cell 3 4) 6) (= (cell 3 4) 7) (= (cell 3 4) 8) (= (cell 3 4) 9))
- (or (= (cell 3 5) 1) (= (cell 3 5) 2) (= (cell 3 5) 3) (= (cell 3 5) 4) (= (cell 3 5) 5) (= (cell 3 5) 6) (= (cell 3 5) 7) (= (cell 3 5) 8) (= (cell 3 5) 9))
- (or (= (cell 3 6) 1) (= (cell 3 6) 2) (= (cell 3 6) 3) (= (cell 3 6) 4) (= (cell 3 6) 5) (= (cell 3 6) 6) (= (cell 3 6) 7) (= (cell 3 6) 8) (= (cell 3 6) 9))
- (or (= (cell 3 7) 1) (= (cell 3 7) 2) (= (cell 3 7) 3) (= (cell 3 7) 4) (= (cell 3 7) 5) (= (cell 3 7) 6) (= (cell 3 7) 7) (= (cell 3 7) 8) (= (cell 3 7) 9))
- (or (= (cell 3 8) 1) (= (cell 3 8) 2) (= (cell 3 8) 3) (= (cell 3 8) 4) (= (cell 3 8) 5) (= (cell 3 8) 6) (= (cell 3 8) 7) (= (cell 3 8) 8) (= (cell 3 8) 9))
- (or (= (cell 3 9) 1) (= (cell 3 9) 2) (= (cell 3 9) 3) (= (cell 3 9) 4) (= (cell 3 9) 5) (= (cell 3 9) 6) (= (cell 3 9) 7) (= (cell 3 9) 8) (= (cell 3 9) 9))
- (or (= (cell 4 1) 1) (= (cell 4 1) 2) (= (cell 4 1) 3) (= (cell 4 1) 4) (= (cell 4 1) 5) (= (cell 4 1) 6) (= (cell 4 1) 7) (= (cell 4 1) 8) (= (cell 4 1) 9))
- (or (= (cell 4 2) 1) (= (cell 4 2) 2) (= (cell 4 2) 3) (= (cell 4 2) 4) (= (cell 4 2) 5) (= (cell 4 2) 6) (= (cell 4 2) 7) (= (cell 4 2) 8) (= (cell 4 2) 9))
- (or (= (cell 4 3) 1) (= (cell 4 3) 2) (= (cell 4 3) 3) (= (cell 4 3) 4) (= (cell 4 3) 5) (= (cell 4 3) 6) (= (cell 4 3) 7) (= (cell 4 3) 8) (= (cell 4 3) 9))
- (or (= (cell 4 4) 1) (= (cell 4 4) 2) (= (cell 4 4) 3) (= (cell 4 4) 4) (= (cell 4 4) 5) (= (cell 4 4) 6) (= (cell 4 4) 7) (= (cell 4 4) 8) (= (cell 4 4) 9))
- (or (= (cell 4 5) 1) (= (cell 4 5) 2) (= (cell 4 5) 3) (= (cell 4 5) 4) (= (cell 4 5) 5) (= (cell 4 5) 6) (= (cell 4 5) 7) (= (cell 4 5) 8) (= (cell 4 5) 9))
- (or (= (cell 4 6) 1) (= (cell 4 6) 2) (= (cell 4 6) 3) (= (cell 4 6) 4) (= (cell 4 6) 5) (= (cell 4 6) 6) (= (cell 4 6) 7) (= (cell 4 6) 8) (= (cell 4 6) 9))
- (or (= (cell 4 7) 1) (= (cell 4 7) 2) (= (cell 4 7) 3) (= (cell 4 7) 4) (= (cell 4 7) 5) (= (cell 4 7) 6) (= (cell 4 7) 7) (= (cell 4 7) 8) (= (cell 4 7) 9))
- (or (= (cell 4 8) 1) (= (cell 4 8) 2) (= (cell 4 8) 3) (= (cell 4 8) 4) (= (cell 4 8) 5) (= (cell 4 8) 6) (= (cell 4 8) 7) (= (cell 4 8) 8) (= (cell 4 8) 9))
- (or (= (cell 4 9) 1) (= (cell 4 9) 2) (= (cell 4 9) 3) (= (cell 4 9) 4) (= (cell 4 9) 5) (= (cell 4 9) 6) (= (cell 4 9) 7) (= (cell 4 9) 8) (= (cell 4 9) 9))
- (or (= (cell 5 1) 1) (= (cell 5 1) 2) (= (cell 5 1) 3) (= (cell 5 1) 4) (= (cell 5 1) 5) (= (cell 5 1) 6) (= (cell 5 1) 7) (= (cell 5 1) 8) (= (cell 5 1) 9))
- (or (= (cell 5 2) 1) (= (cell 5 2) 2) (= (cell 5 2) 3) (= (cell 5 2) 4) (= (cell 5 2) 5) (= (cell 5 2) 6) (= (cell 5 2) 7) (= (cell 5 2) 8) (= (cell 5 2) 9))
- (or (= (cell 5 3) 1) (= (cell 5 3) 2) (= (cell 5 3) 3) (= (cell 5 3) 4) (= (cell 5 3) 5) (= (cell 5 3) 6) (= (cell 5 3) 7) (= (cell 5 3) 8) (= (cell 5 3) 9))
- (or (= (cell 5 4) 1) (= (cell 5 4) 2) (= (cell 5 4) 3) (= (cell 5 4) 4) (= (cell 5 4) 5) (= (cell 5 4) 6) (= (cell 5 4) 7) (= (cell 5 4) 8) (= (cell 5 4) 9))
- (or (= (cell 5 5) 1) (= (cell 5 5) 2) (= (cell 5 5) 3) (= (cell 5 5) 4) (= (cell 5 5) 5) (= (cell 5 5) 6) (= (cell 5 5) 7) (= (cell 5 5) 8) (= (cell 5 5) 9))
- (or (= (cell 5 6) 1) (= (cell 5 6) 2) (= (cell 5 6) 3) (= (cell 5 6) 4) (= (cell 5 6) 5) (= (cell 5 6) 6) (= (cell 5 6) 7) (= (cell 5 6) 8) (= (cell 5 6) 9))
- (or (= (cell 5 7) 1) (= (cell 5 7) 2) (= (cell 5 7) 3) (= (cell 5 7) 4) (= (cell 5 7) 5) (= (cell 5 7) 6) (= (cell 5 7) 7) (= (cell 5 7) 8) (= (cell 5 7) 9))
- (or (= (cell 5 8) 1) (= (cell 5 8) 2) (= (cell 5 8) 3) (= (cell 5 8) 4) (= (cell 5 8) 5) (= (cell 5 8) 6) (= (cell 5 8) 7) (= (cell 5 8) 8) (= (cell 5 8) 9))
- (or (= (cell 5 9) 1) (= (cell 5 9) 2) (= (cell 5 9) 3) (= (cell 5 9) 4) (= (cell 5 9) 5) (= (cell 5 9) 6) (= (cell 5 9) 7) (= (cell 5 9) 8) (= (cell 5 9) 9))
- (or (= (cell 6 1) 1) (= (cell 6 1) 2) (= (cell 6 1) 3) (= (cell 6 1) 4) (= (cell 6 1) 5) (= (cell 6 1) 6) (= (cell 6 1) 7) (= (cell 6 1) 8) (= (cell 6 1) 9))
- (or (= (cell 6 2) 1) (= (cell 6 2) 2) (= (cell 6 2) 3) (= (cell 6 2) 4) (= (cell 6 2) 5) (= (cell 6 2) 6) (= (cell 6 2) 7) (= (cell 6 2) 8) (= (cell 6 2) 9))
- (or (= (cell 6 3) 1) (= (cell 6 3) 2) (= (cell 6 3) 3) (= (cell 6 3) 4) (= (cell 6 3) 5) (= (cell 6 3) 6) (= (cell 6 3) 7) (= (cell 6 3) 8) (= (cell 6 3) 9))
- (or (= (cell 6 4) 1) (= (cell 6 4) 2) (= (cell 6 4) 3) (= (cell 6 4) 4) (= (cell 6 4) 5) (= (cell 6 4) 6) (= (cell 6 4) 7) (= (cell 6 4) 8) (= (cell 6 4) 9))
- (or (= (cell 6 5) 1) (= (cell 6 5) 2) (= (cell 6 5) 3) (= (cell 6 5) 4) (= (cell 6 5) 5) (= (cell 6 5) 6) (= (cell 6 5) 7) (= (cell 6 5) 8) (= (cell 6 5) 9))
- (or (= (cell 6 6) 1) (= (cell 6 6) 2) (= (cell 6 6) 3) (= (cell 6 6) 4) (= (cell 6 6) 5) (= (cell 6 6) 6) (= (cell 6 6) 7) (= (cell 6 6) 8) (= (cell 6 6) 9))
- (or (= (cell 6 7) 1) (= (cell 6 7) 2) (= (cell 6 7) 3) (= (cell 6 7) 4) (= (cell 6 7) 5) (= (cell 6 7) 6) (= (cell 6 7) 7) (= (cell 6 7) 8) (= (cell 6 7) 9))
- (or (= (cell 6 8) 1) (= (cell 6 8) 2) (= (cell 6 8) 3) (= (cell 6 8) 4) (= (cell 6 8) 5) (= (cell 6 8) 6) (= (cell 6 8) 7) (= (cell 6 8) 8) (= (cell 6 8) 9))
- (or (= (cell 6 9) 1) (= (cell 6 9) 2) (= (cell 6 9) 3) (= (cell 6 9) 4) (= (cell 6 9) 5) (= (cell 6 9) 6) (= (cell 6 9) 7) (= (cell 6 9) 8) (= (cell 6 9) 9))
- (or (= (cell 7 1) 1) (= (cell 7 1) 2) (= (cell 7 1) 3) (= (cell 7 1) 4) (= (cell 7 1) 5) (= (cell 7 1) 6) (= (cell 7 1) 7) (= (cell 7 1) 8) (= (cell 7 1) 9))
- (or (= (cell 7 2) 1) (= (cell 7 2) 2) (= (cell 7 2) 3) (= (cell 7 2) 4) (= (cell 7 2) 5) (= (cell 7 2) 6) (= (cell 7 2) 7) (= (cell 7 2) 8) (= (cell 7 2) 9))
- (or (= (cell 7 3) 1) (= (cell 7 3) 2) (= (cell 7 3) 3) (= (cell 7 3) 4) (= (cell 7 3) 5) (= (cell 7 3) 6) (= (cell 7 3) 7) (= (cell 7 3) 8) (= (cell 7 3) 9))
- (or (= (cell 7 4) 1) (= (cell 7 4) 2) (= (cell 7 4) 3) (= (cell 7 4) 4) (= (cell 7 4) 5) (= (cell 7 4) 6) (= (cell 7 4) 7) (= (cell 7 4) 8) (= (cell 7 4) 9))
- (or (= (cell 7 5) 1) (= (cell 7 5) 2) (= (cell 7 5) 3) (= (cell 7 5) 4) (= (cell 7 5) 5) (= (cell 7 5) 6) (= (cell 7 5) 7) (= (cell 7 5) 8) (= (cell 7 5) 9))
- (or (= (cell 7 6) 1) (= (cell 7 6) 2) (= (cell 7 6) 3) (= (cell 7 6) 4) (= (cell 7 6) 5) (= (cell 7 6) 6) (= (cell 7 6) 7) (= (cell 7 6) 8) (= (cell 7 6) 9))
- (or (= (cell 7 7) 1) (= (cell 7 7) 2) (= (cell 7 7) 3) (= (cell 7 7) 4) (= (cell 7 7) 5) (= (cell 7 7) 6) (= (cell 7 7) 7) (= (cell 7 7) 8) (= (cell 7 7) 9))
- (or (= (cell 7 8) 1) (= (cell 7 8) 2) (= (cell 7 8) 3) (= (cell 7 8) 4) (= (cell 7 8) 5) (= (cell 7 8) 6) (= (cell 7 8) 7) (= (cell 7 8) 8) (= (cell 7 8) 9))
- (or (= (cell 7 9) 1) (= (cell 7 9) 2) (= (cell 7 9) 3) (= (cell 7 9) 4) (= (cell 7 9) 5) (= (cell 7 9) 6) (= (cell 7 9) 7) (= (cell 7 9) 8) (= (cell 7 9) 9))
- (or (= (cell 8 1) 1) (= (cell 8 1) 2) (= (cell 8 1) 3) (= (cell 8 1) 4) (= (cell 8 1) 5) (= (cell 8 1) 6) (= (cell 8 1) 7) (= (cell 8 1) 8) (= (cell 8 1) 9))
- (or (= (cell 8 2) 1) (= (cell 8 2) 2) (= (cell 8 2) 3) (= (cell 8 2) 4) (= (cell 8 2) 5) (= (cell 8 2) 6) (= (cell 8 2) 7) (= (cell 8 2) 8) (= (cell 8 2) 9))
- (or (= (cell 8 3) 1) (= (cell 8 3) 2) (= (cell 8 3) 3) (= (cell 8 3) 4) (= (cell 8 3) 5) (= (cell 8 3) 6) (= (cell 8 3) 7) (= (cell 8 3) 8) (= (cell 8 3) 9))
- (or (= (cell 8 4) 1) (= (cell 8 4) 2) (= (cell 8 4) 3) (= (cell 8 4) 4) (= (cell 8 4) 5) (= (cell 8 4) 6) (= (cell 8 4) 7) (= (cell 8 4) 8) (= (cell 8 4) 9))
- (or (= (cell 8 5) 1) (= (cell 8 5) 2) (= (cell 8 5) 3) (= (cell 8 5) 4) (= (cell 8 5) 5) (= (cell 8 5) 6) (= (cell 8 5) 7) (= (cell 8 5) 8) (= (cell 8 5) 9))
- (or (= (cell 8 6) 1) (= (cell 8 6) 2) (= (cell 8 6) 3) (= (cell 8 6) 4) (= (cell 8 6) 5) (= (cell 8 6) 6) (= (cell 8 6) 7) (= (cell 8 6) 8) (= (cell 8 6) 9))
- (or (= (cell 8 7) 1) (= (cell 8 7) 2) (= (cell 8 7) 3) (= (cell 8 7) 4) (= (cell 8 7) 5) (= (cell 8 7) 6) (= (cell 8 7) 7) (= (cell 8 7) 8) (= (cell 8 7) 9))
- (or (= (cell 8 8) 1) (= (cell 8 8) 2) (= (cell 8 8) 3) (= (cell 8 8) 4) (= (cell 8 8) 5) (= (cell 8 8) 6) (= (cell 8 8) 7) (= (cell 8 8) 8) (= (cell 8 8) 9))
- (or (= (cell 8 9) 1) (= (cell 8 9) 2) (= (cell 8 9) 3) (= (cell 8 9) 4) (= (cell 8 9) 5) (= (cell 8 9) 6) (= (cell 8 9) 7) (= (cell 8 9) 8) (= (cell 8 9) 9))
- (or (= (cell 9 1) 1) (= (cell 9 1) 2) (= (cell 9 1) 3) (= (cell 9 1) 4) (= (cell 9 1) 5) (= (cell 9 1) 6) (= (cell 9 1) 7) (= (cell 9 1) 8) (= (cell 9 1) 9))
- (or (= (cell 9 2) 1) (= (cell 9 2) 2) (= (cell 9 2) 3) (= (cell 9 2) 4) (= (cell 9 2) 5) (= (cell 9 2) 6) (= (cell 9 2) 7) (= (cell 9 2) 8) (= (cell 9 2) 9))
- (or (= (cell 9 3) 1) (= (cell 9 3) 2) (= (cell 9 3) 3) (= (cell 9 3) 4) (= (cell 9 3) 5) (= (cell 9 3) 6) (= (cell 9 3) 7) (= (cell 9 3) 8) (= (cell 9 3) 9))
- (or (= (cell 9 4) 1) (= (cell 9 4) 2) (= (cell 9 4) 3) (= (cell 9 4) 4) (= (cell 9 4) 5) (= (cell 9 4) 6) (= (cell 9 4) 7) (= (cell 9 4) 8) (= (cell 9 4) 9))
- (or (= (cell 9 5) 1) (= (cell 9 5) 2) (= (cell 9 5) 3) (= (cell 9 5) 4) (= (cell 9 5) 5) (= (cell 9 5) 6) (= (cell 9 5) 7) (= (cell 9 5) 8) (= (cell 9 5) 9))
- (or (= (cell 9 6) 1) (= (cell 9 6) 2) (= (cell 9 6) 3) (= (cell 9 6) 4) (= (cell 9 6) 5) (= (cell 9 6) 6) (= (cell 9 6) 7) (= (cell 9 6) 8) (= (cell 9 6) 9))
- (or (= (cell 9 7) 1) (= (cell 9 7) 2) (= (cell 9 7) 3) (= (cell 9 7) 4) (= (cell 9 7) 5) (= (cell 9 7) 6) (= (cell 9 7) 7) (= (cell 9 7) 8) (= (cell 9 7) 9))
- (or (= (cell 9 8) 1) (= (cell 9 8) 2) (= (cell 9 8) 3) (= (cell 9 8) 4) (= (cell 9 8) 5) (= (cell 9 8) 6) (= (cell 9 8) 7) (= (cell 9 8) 8) (= (cell 9 8) 9))
- (or (= (cell 9 9) 1) (= (cell 9 9) 2) (= (cell 9 9) 3) (= (cell 9 9) 4) (= (cell 9 9) 5) (= (cell 9 9) 6) (= (cell 9 9) 7) (= (cell 9 9) 8) (= (cell 9 9) 9))
- (distinct (cell 1 1) (cell 1 2) (cell 1 3) (cell 1 4) (cell 1 5) (cell 1 6) (cell 1 7) (cell 1 8) (cell 1 9))
- (distinct (cell 2 1) (cell 2 2) (cell 2 3) (cell 2 4) (cell 2 5) (cell 2 6) (cell 2 7) (cell 2 8) (cell 2 9))
- (distinct (cell 3 1) (cell 3 2) (cell 3 3) (cell 3 4) (cell 3 5) (cell 3 6) (cell 3 7) (cell 3 8) (cell 3 9))
- (distinct (cell 4 1) (cell 4 2) (cell 4 3) (cell 4 4) (cell 4 5) (cell 4 6) (cell 4 7) (cell 4 8) (cell 4 9))
- (distinct (cell 5 1) (cell 5 2) (cell 5 3) (cell 5 4) (cell 5 5) (cell 5 6) (cell 5 7) (cell 5 8) (cell 5 9))
- (distinct (cell 6 1) (cell 6 2) (cell 6 3) (cell 6 4) (cell 6 5) (cell 6 6) (cell 6 7) (cell 6 8) (cell 6 9))
- (distinct (cell 7 1) (cell 7 2) (cell 7 3) (cell 7 4) (cell 7 5) (cell 7 6) (cell 7 7) (cell 7 8) (cell 7 9))
- (distinct (cell 8 1) (cell 8 2) (cell 8 3) (cell 8 4) (cell 8 5) (cell 8 6) (cell 8 7) (cell 8 8) (cell 8 9))
- (distinct (cell 9 1) (cell 9 2) (cell 9 3) (cell 9 4) (cell 9 5) (cell 9 6) (cell 9 7) (cell 9 8) (cell 9 9))
- (distinct (cell 1 1) (cell 2 1) (cell 3 1) (cell 4 1) (cell 5 1) (cell 6 1) (cell 7 1) (cell 8 1) (cell 9 1))
- (distinct (cell 1 2) (cell 2 2) (cell 3 2) (cell 4 2) (cell 5 2) (cell 6 2) (cell 7 2) (cell 8 2) (cell 9 2))
- (distinct (cell 1 3) (cell 2 3) (cell 3 3) (cell 4 3) (cell 5 3) (cell 6 3) (cell 7 3) (cell 8 3) (cell 9 3))
- (distinct (cell 1 4) (cell 2 4) (cell 3 4) (cell 4 4) (cell 5 4) (cell 6 4) (cell 7 4) (cell 8 4) (cell 9 4))
- (distinct (cell 1 5) (cell 2 5) (cell 3 5) (cell 4 5) (cell 5 5) (cell 6 5) (cell 7 5) (cell 8 5) (cell 9 5))
- (distinct (cell 1 6) (cell 2 6) (cell 3 6) (cell 4 6) (cell 5 6) (cell 6 6) (cell 7 6) (cell 8 6) (cell 9 6))
- (distinct (cell 1 7) (cell 2 7) (cell 3 7) (cell 4 7) (cell 5 7) (cell 6 7) (cell 7 7) (cell 8 7) (cell 9 7))
- (distinct (cell 1 8) (cell 2 8) (cell 3 8) (cell 4 8) (cell 5 8) (cell 6 8) (cell 7 8) (cell 8 8) (cell 9 8))
- (distinct (cell 1 9) (cell 2 9) (cell 3 9) (cell 4 9) (cell 5 9) (cell 6 9) (cell 7 9) (cell 8 9) (cell 9 9))
- (distinct (cell 1 1) (cell 1 2) (cell 1 3) (cell 2 1) (cell 2 2) (cell 2 3) (cell 3 1) (cell 3 2) (cell 3 3))
- (distinct (cell 1 4) (cell 1 5) (cell 1 6) (cell 2 4) (cell 2 5) (cell 2 6) (cell 3 4) (cell 3 5) (cell 3 6))
- (distinct (cell 1 7) (cell 1 8) (cell 1 9) (cell 2 7) (cell 2 8) (cell 2 9) (cell 3 7) (cell 3 8) (cell 3 9))
- (distinct (cell 4 1) (cell 4 2) (cell 4 3) (cell 5 1) (cell 5 2) (cell 5 3) (cell 6 1) (cell 6 2) (cell 6 3))
- (distinct (cell 4 4) (cell 4 5) (cell 4 6) (cell 5 4) (cell 5 5) (cell 5 6) (cell 6 4) (cell 6 5) (cell 6 6))
- (distinct (cell 4 7) (cell 4 8) (cell 4 9) (cell 5 7) (cell 5 8) (cell 5 9) (cell 6 7) (cell 6 8) (cell 6 9))
- (distinct (cell 7 1) (cell 7 2) (cell 7 3) (cell 8 1) (cell 8 2) (cell 8 3) (cell 9 1) (cell 9 2) (cell 9 3))
- (distinct (cell 7 4) (cell 7 5) (cell 7 6) (cell 8 4) (cell 8 5) (cell 8 6) (cell 9 4) (cell 9 5) (cell 9 6))
- (distinct (cell 7 7) (cell 7 8) (cell 7 9) (cell 8 7) (cell 8 8) (cell 8 9) (cell 9 7) (cell 9 8) (cell 9 9))
- (= (cell 1 2) 1)
- (= (cell 1 5) 5)
- (= (cell 1 6) 8)
- (= (cell 2 3) 9)
- (= (cell 2 4) 3)
- (= (cell 2 9) 8)
- (= (cell 3 1) 8)
- (= (cell 3 8) 1)
- (= (cell 4 3) 3)
- (= (cell 4 5) 4)
- (= (cell 4 7) 5)
- (= (cell 5 1) 4)
- (= (cell 5 3) 5)
- (= (cell 5 7) 7)
- (= (cell 5 9) 1)
- (= (cell 6 3) 2)
- (= (cell 6 5) 8)
- (= (cell 6 7) 9)
- (= (cell 7 2) 6)
- (= (cell 7 9) 3)
- (= (cell 8 1) 9)
- (= (cell 8 6) 6)
- (= (cell 8 7) 8)
- (= (cell 9 4) 9)
- (= (cell 9 5) 1)
- (= (cell 9 8) 4)
-))"
 praxis view trust machines/printed
 praxis view name machines/printed "the printed puzzle"
-praxis view assign machines/printed '(union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union px-1 px-2) px-3) px-4) px-5) px-6) px-7) px-8) px-9) px-10) px-11) px-12) px-13) px-14) px-15) px-16) px-17) px-18) px-19) px-20) px-21) px-22) px-23) px-24) px-25) px-26) px-27) px-28) px-29) px-30) px-31) px-32) px-33) px-34) px-35) px-36) px-37) px-38) px-39) px-40) px-41) px-42) px-43) px-44) px-45) px-46) px-47) px-48) px-49) px-50) px-51) px-52) px-53) px-54) px-55) px-56) px-57) px-58) px-59) px-60) px-61) px-62) px-63) px-64) px-65) px-66) px-67) px-68) px-69) px-70) px-71) px-72) px-73) px-74) px-75) px-76) px-77) px-78) px-79) px-80) px-81) px-82) px-83) px-84) px-85) px-86) px-87) px-88) px-89) px-90) px-91) px-92) px-93) px-94) px-95) px-96) px-97) px-98) px-99) px-100) px-101) px-102) px-103) px-104) px-105) px-106) px-107) px-108) px-109) px-110) px-111) px-112) px-113) px-114) px-115) px-116) px-117) px-118) px-119) px-120) px-121) px-122) px-123) px-124) px-125) px-126) px-127) px-128) px-129) px-130) px-131) px-132) px-133) px-134)'
+praxis view machine machines/rules-of-sudoku
+praxis view trust machines/rules-of-sudoku
+praxis view name machines/rules-of-sudoku "the rules of sudoku"
+for row in 1 2 3 4 5 6 7 8 9; do
+  for column in 1 2 3 4 5 6 7 8 9; do
+    praxis claim --key player "The cell at row $row, column $column of the puzzle holds a digit from 1 to 9."
+  done
+done
+for row in 1 2 3 4 5 6 7 8 9; do
+  praxis claim --key player "The nine cells of row $row of the puzzle hold nine different digits."
+done
+for column in 1 2 3 4 5 6 7 8 9; do
+  praxis claim --key player "The nine cells of column $column of the puzzle hold nine different digits."
+done
+for rows in "1 to 3" "4 to 6" "7 to 9"; do
+  for columns in "1 to 3" "4 to 6" "7 to 9"; do
+    praxis claim --key player "The nine cells of the box of rows $rows and columns $columns of the puzzle hold nine different digits."
+  done
+done
+printf 'deduction\n' > render
+printed() {
+  praxis claim --key player "The cell at row $1, column $2 of the puzzle holds $3."
+  printf 'cell-%s-%s-%s %s\n' "$1" "$2" "$3" "$4" >> render
+}
+printed 1 2 1 px-109
+printed 1 5 5 px-110
+printed 1 6 8 px-111
+printed 2 3 9 px-112
+printed 2 4 3 px-113
+printed 2 9 8 px-114
+printed 3 1 8 px-115
+printed 3 8 1 px-116
+printed 4 3 3 px-117
+printed 4 5 4 px-118
+printed 4 7 5 px-119
+printed 5 1 4 px-120
+printed 5 3 5 px-121
+printed 5 7 7 px-122
+printed 5 9 1 px-123
+printed 6 3 2 px-124
+printed 6 5 8 px-125
+printed 6 7 9 px-126
+printed 7 2 6 px-127
+printed 7 9 3 px-128
+printed 8 1 9 px-129
+printed 8 6 6 px-130
+printed 8 7 8 px-131
+printed 9 4 9 px-132
+printed 9 5 1 px-133
+printed 9 8 4 px-134
+praxis claim --key player "The 81 cells of the puzzle hold a solution of it: each cell holds one digit from 1 to 9, the nine cells of each row, each column, and each box of three rows and three columns hold nine different digits, and each cell that the puzzle prints holds its printed digit."
+printf 'goal px-135\n' >> render
+praxis view assign machines/printed '(union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union px-1 px-2) px-3) px-4) px-5) px-6) px-7) px-8) px-9) px-10) px-11) px-12) px-13) px-14) px-15) px-16) px-17) px-18) px-19) px-20) px-21) px-22) px-23) px-24) px-25) px-26) px-27) px-28) px-29) px-30) px-31) px-32) px-33) px-34) px-35) px-36) px-37) px-38) px-39) px-40) px-41) px-42) px-43) px-44) px-45) px-46) px-47) px-48) px-49) px-50) px-51) px-52) px-53) px-54) px-55) px-56) px-57) px-58) px-59) px-60) px-61) px-62) px-63) px-64) px-65) px-66) px-67) px-68) px-69) px-70) px-71) px-72) px-73) px-74) px-75) px-76) px-77) px-78) px-79) px-80) px-81) px-82) px-83) px-84) px-85) px-86) px-87) px-88) px-89) px-90) px-91) px-92) px-93) px-94) px-95) px-96) px-97) px-98) px-99) px-100) px-101) px-102) px-103) px-104) px-105) px-106) px-107) px-108) px-109) px-110) px-111) px-112) px-113) px-114) px-115) px-116) px-117) px-118) px-119) px-120) px-121) px-122) px-123) px-124) px-125) px-126) px-127) px-128) px-129) px-130) px-131) px-132) px-133) px-134)'
 praxis work px-1 px-2 px-3 px-4 px-5 px-6 px-7 px-8 px-9 px-10 px-11 px-12 px-13 px-14 px-15 px-16 px-17 px-18 px-19 px-20 px-21 px-22 px-23 px-24 px-25 px-26 px-27 px-28 px-29 px-30 px-31 px-32 px-33 px-34 px-35 px-36 px-37 px-38 px-39 px-40 px-41 px-42 px-43 px-44 px-45 px-46 px-47 px-48 px-49 px-50 px-51 px-52 px-53 px-54 px-55 px-56 px-57 px-58 px-59 px-60 px-61 px-62 px-63 px-64 px-65 px-66 px-67 px-68 px-69 px-70 px-71 px-72 px-73 px-74 px-75 px-76 px-77 px-78 px-79 px-80 px-81 px-82 px-83 px-84 px-85 px-86 px-87 px-88 px-89 px-90 px-91 px-92 px-93 px-94 px-95 px-96 px-97 px-98 px-99 px-100 px-101 px-102 px-103 px-104 px-105 px-106 px-107 px-108 px-109 px-110 px-111 px-112 px-113 px-114 px-115 px-116 px-117 px-118 px-119 px-120 px-121 px-122 px-123 px-124 px-125 px-126 px-127 px-128 px-129 px-130 px-131 px-132 px-133 px-134
 praxis view goal px-135
-praxis view trust "$installed/smt-decides"
-praxis view name "$installed/smt-decides" "the z3 solver"
-praxis view assign "$installed/smt-decides" '(image (converse premise) *)'
-../sudoku/strategy.py --key player
+praxis view assign machines/rules-of-sudoku '(image (converse premise) *)'
+../sudoku/strategy.py --key player --render render

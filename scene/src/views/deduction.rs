@@ -1,5 +1,5 @@
 use crate::draw::{Item, item, real};
-use crate::views::{Applies, Context, Relations, Surface};
+use crate::views::{Applies, Context, Surface};
 use crate::world::Mark;
 use praxis_log::{View, provenance};
 use std::collections::{BTreeMap, BTreeSet};
@@ -7,11 +7,11 @@ use std::collections::{BTreeMap, BTreeSet};
 pub const VIEW: Surface = Surface {
     name: "deduction",
     sheet: include_str!("deduction.css"),
-    applies,
+    applies: |_| Applies::No,
     draw,
 };
 
-const NAMES: [&str; 3] = ["cell", "cell-1", "cell-2"];
+const REACH: usize = 9;
 
 const SIDE: f64 = 52.0;
 
@@ -70,10 +70,10 @@ enum Role {
 }
 
 struct Board<'a> {
-    rows: Vec<&'a String>,
-    columns: Vec<&'a String>,
+    rows: Vec<String>,
+    columns: Vec<String>,
     side: usize,
-    digit: BTreeMap<&'a String, &'a String>,
+    digit: BTreeMap<&'a String, String>,
     spot: BTreeMap<&'a String, Spot>,
     held: BTreeMap<Spot, Vec<&'a String>>,
 }
@@ -91,17 +91,6 @@ struct Opened<'a> {
     digit: usize,
 }
 
-fn applies(relations: &Relations) -> Applies {
-    if NAMES
-        .iter()
-        .all(|name| relations.get(*name).is_some_and(|pairs| !pairs.is_empty()))
-    {
-        Applies::Yes
-    } else {
-        Applies::No
-    }
-}
-
 fn root(count: usize) -> usize {
     (1..=count)
         .find(|side| side * side >= count)
@@ -109,39 +98,42 @@ fn root(count: usize) -> usize {
         .unwrap_or(0)
 }
 
-fn axis<'a>(values: &BTreeMap<&'a String, &'a String>) -> Vec<&'a String> {
-    values
-        .values()
-        .map(|value| (value.parse::<i64>().unwrap_or(i64::MAX), *value))
-        .collect::<BTreeSet<(i64, &String)>>()
-        .into_iter()
-        .map(|(_, value)| value)
-        .collect()
-}
-
-fn board(end: &View) -> Board<'_> {
-    let of = |name: &str| -> BTreeMap<&String, &String> {
-        end.relations
-            .get(name)
+fn board<'a>(context: &Context<'a>) -> Board<'a> {
+    let end = &context.end.view;
+    let placed: Vec<(&'a String, [usize; 3])> = (1..=REACH)
+        .flat_map(|down| {
+            (1..=REACH)
+                .flat_map(move |across| (1..=REACH).map(move |digit| [down, across, digit]))
+        })
+        .flat_map(|[down, across, digit]| {
+            match context.parts.get(&format!("cell-{down}-{across}-{digit}")) {
+                Some(name) => match end.claims.get_key_value(&(context.id)(name)) {
+                    Some((id, _)) => vec![(id, [down, across, digit])],
+                    None => Vec::new(),
+                },
+                None => Vec::new(),
+            }
+        })
+        .collect();
+    let axis = |of: fn(&[usize; 3]) -> usize| -> Vec<usize> {
+        placed
+            .iter()
+            .map(|(_, numbers)| of(numbers))
+            .collect::<BTreeSet<usize>>()
             .into_iter()
-            .flatten()
-            .map(|(claim, value)| (claim, value))
             .collect()
     };
-    let (digit, rows, columns) = (of("cell"), of("cell-1"), of("cell-2"));
-    let (down, across) = (axis(&rows), axis(&columns));
-    let spot: BTreeMap<&String, Spot> = digit
-        .keys()
-        .filter_map(|id| {
-            Some((
+    let (down, across) = (axis(|[row, _, _]| *row), axis(|[_, column, _]| *column));
+    let spot: BTreeMap<&String, Spot> = placed
+        .iter()
+        .map(|(id, [row, column, _])| {
+            (
                 *id,
                 Spot {
-                    down: down.iter().position(|value| rows.get(id) == Some(value))?,
-                    across: across
-                        .iter()
-                        .position(|value| columns.get(id) == Some(value))?,
+                    down: down.iter().position(|value| value == row).unwrap(),
+                    across: across.iter().position(|value| value == column).unwrap(),
                 },
-            ))
+            )
         })
         .collect();
     let held = spot
@@ -165,10 +157,13 @@ fn board(end: &View) -> Board<'_> {
         0
     };
     Board {
-        rows: down,
-        columns: across,
+        rows: down.iter().map(ToString::to_string).collect(),
+        columns: across.iter().map(ToString::to_string).collect(),
         side,
-        digit,
+        digit: placed
+            .iter()
+            .map(|(id, [_, _, digit])| (*id, digit.to_string()))
+            .collect(),
         spot,
         held,
     }
@@ -315,7 +310,7 @@ fn subject<'a>(context: &Context<'a>) -> Option<Subject<'a>> {
 
 fn draw(context: &Context<'_>) -> Result<Item, String> {
     let (end, read) = (&context.end.view, context.read);
-    let board = board(end);
+    let board = board(context);
     let side = board.side;
     let digits = side * side;
     let (wide, high) = (
@@ -669,12 +664,13 @@ fn draw(context: &Context<'_>) -> Result<Item, String> {
         Some(id) => Some(*id),
         None => None,
     };
-    let goals = read.view.sets.get("goals");
-    let goal: Option<&String> = end.order.iter().filter(|id| bare(id)).find(|id| {
-        Some(*id) != rule
-            && (end.conclusion.iter().any(|(_, concluded)| concluded == *id)
-                || goals.is_some_and(|goals| goals.contains(*id)))
-    });
+    let goal: Option<&String> = match context.parts.get("goal") {
+        Some(name) => match end.claims.get_key_value(&(context.id)(name)) {
+            Some((id, _)) => Some(id),
+            None => None,
+        },
+        None => None,
+    };
     let framed = |id: &String, kind: &'static str| -> String {
         std::iter::once(kind)
             .chain(read.states(id))

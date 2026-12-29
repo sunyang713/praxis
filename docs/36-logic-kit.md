@@ -8,7 +8,7 @@ The kit reads each statement of a view with `praxis_machines::smt::statement`, t
 
 ## The relations
 
-| Relation | Relates a statement to | The Sudoku's px-130 |
+| Relation | Relates a statement to | A statement that declares `cell`, asserts `(= (cell 7 2) 3)`, and begins with the comment "; The cell at row 7, column 2 of the puzzle holds 3." |
 |---|---|---|
 | `declares` | Each symbol that it declares with `declare-sort`, `declare-const`, or `declare-fun`: the method `declared` of the parser | `cell` |
 | `uses` | Each symbol that it declares and that an assertion names outside the scope of a variable of the same name that `forall`, `exists`, or `let` binds: the method `used` of the parser | `cell` |
@@ -42,20 +42,7 @@ A relation's name is a name by [SPEC's grammar](../SPEC.md#grammar), `[a-z] [a-z
 
 ## Where a query names them
 
-The web interface adds the logic kit's relations to every view that it reads, so a query in the search box names them for every store, and the answer shows a member that is no claim, such as a symbol or a digit, as a value. A relation of a symbol is named in a view where a statement of the view asserts an equation of the symbol, and a query that names another is an error, "no relation is named f-1". [The deduction](23-web-interface.md#the-deduction) is offered for a store in which `cell`, `cell-1`, and `cell-2` have members. The command line, the terminal interface, and the MCP interface add the same relations by the same function, so `praxis query` names them as the search box does.
-
-## Traversing the Sudoku
-
-[The Sudoku](28-sudoku.md) writes each cell as a statement `(assert (= (cell R C) D))`, so `cell-1` is a cell's row, `cell-2` its column, and `cell` its digit. Each query of the table gives its answer in the search box, at the end of the Sudoku's log in its view file.
-
-| Query | Answer |
-|---|---|
-| `(image (converse cell-1) "3")` | The 9 statements that give a cell of row 3 its digit: px-116 to px-119, the four cells that the puzzle prints, and the five that the strategy deduces |
-| `(image premise (image (converse conclusion) (intersect (image (converse cell-1) "2") (image (converse cell-2) "1"))))` | The premises of the step for the cell at row 2, column 1, the first cell that the strategy deduces: px-10, the statement that the cell holds a digit from 1 to 9, and the eight statements that exclude a digit from the cell |
-| `(image (converse uses) "cell")` | Every statement of the store, since each declares the symbol `cell` and asserts with it: the 108 statements of the rule, px-1 to px-108, the 81 cells, the exclusions, and the goal px-143 |
-| `(intersect (image (converse uses) "cell") (image (converse cell) (image cell *)))` | The 81 cells: px-109 to px-142, and the 47 that the strategy deduces. The statements of the rule, the exclusions, and the goal use the symbol `cell` and assert no ground equation of it |
-| `(image cell "px-130")` | The value `3` |
-| `(image declares "px-1")` | The value `cell` |
+The web interface adds the logic kit's relations to every view that it reads, so a query in the search box names them for every store, and the answer shows a member that is no claim, such as a symbol or a digit, as a value. A relation of a symbol is named in a view where a statement of the view asserts an equation of the symbol, and a query that names another is an error, "no relation is named f-1". The command line, the terminal interface, and the MCP interface add the same relations by the same function, so `praxis query` names them as the search box does.
 
 ## The tests
 

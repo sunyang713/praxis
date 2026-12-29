@@ -520,6 +520,90 @@ fn the_doors_open_by_the_keys_whose_word_the_view_takes() {
 }
 
 #[test]
+fn the_deduction_draws_each_cell_that_the_render_file_names() {
+    let made = scratch("praxis-wui-deduction", &std::env::var_os("PATH").unwrap());
+    let did = |line: &[&str]| -> String {
+        let done = ran(&made, "praxis", line);
+        assert!(done.status.success(), "praxis {line:?}: {done:?}");
+        String::from_utf8(done.stdout).unwrap()
+    };
+    let printed: Vec<String> = [
+        vec!["init"],
+        vec!["key", "player"],
+        vec!["key", "printed"],
+        vec![
+            "claim",
+            "--key",
+            "player",
+            "The cell at row 1, column 1 of the puzzle holds 8.",
+        ],
+        vec![
+            "claim",
+            "--key",
+            "player",
+            "The cell at row 1, column 2 of the puzzle holds 3.",
+        ],
+        vec![
+            "claim",
+            "--key",
+            "player",
+            "The cell at row 2, column 2 of the puzzle holds 5.",
+        ],
+        vec![
+            "claim",
+            "--key",
+            "player",
+            "The cells of the puzzle hold a solution of it.",
+        ],
+        vec!["sign", "--key", "printed", "px-1", "0"],
+        vec!["sign", "--key", "printed", "px-3", "0"],
+        vec!["view", "trust", "printed"],
+    ]
+    .iter()
+    .map(|line| did(line.as_slice()))
+    .collect();
+    let counts = [
+        String::new(),
+        format!(
+            "deduction\ncell-1-1-8 {}cell-1-2-3 {}cell-2-2-5 {}goal {}",
+            printed[3], printed[4], printed[5], printed[6]
+        ),
+    ]
+    .map(|render| {
+        std::fs::write(made.home.join("render"), render).unwrap();
+        std::fs::write(made.home.join("scene"), did(&["wui", "--scene", ""])).unwrap();
+        [
+            "title praxis-wui-deduction · deduction",
+            "div.cell",
+            "button.digit.accepted key=px-1 text=\"8\"",
+            "button.digit.open key=px-2 text=\"3\"",
+            "button.digit.accepted key=px-3 text=\"5\"",
+            "title=\"The cell at row 2, column 1: no digit of it is in the log at this position",
+            "button.goal.open",
+        ]
+        .map(|part| {
+            String::from_utf8(
+                ran(&made, "/usr/bin/grep", &["-c", "-F", "-e", part, "scene"]).stdout,
+            )
+            .unwrap()
+        })
+    });
+    assert_eq!(
+        counts,
+        [
+            ["0\n"; 7],
+            ["1\n", "4\n", "1\n", "1\n", "1\n", "1\n", "1\n"],
+        ],
+        "the count of the scene's lines with each part: with an empty render file, the store \
+         does not open on the deduction and no digit is drawn; with a render file that names \
+         the page, three cells, and the goal, the store opens on the deduction, whose board \
+         has two rows and two columns, the two cells that a trusted key signed as accepted \
+         digits, the third as a digit not yet accepted, the fourth cell empty, and the goal \
+         as the frame"
+    );
+}
+
+#[test]
 fn an_action_appended_to_a_served_store_reaches_the_stream() {
     let made = scratch("praxis-wui-live", &std::env::var_os("PATH").unwrap());
     assert!(ran(&made, "praxis", &["init"]).status.success());

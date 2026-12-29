@@ -7,29 +7,21 @@ case $claim in
 esac
 for row in 1 2 3 4 5 6 7 8 9; do
   for column in 1 2 3 4 5 6 7 8 9; do
-    digits="; The cell at row $row, column $column of the puzzle holds a digit from 1 to 9.
-(declare-fun cell (Int Int) Int)
-(assert (or (= (cell $row $column) 1) (= (cell $row $column) 2) (= (cell $row $column) 3) (= (cell $row $column) 4) (= (cell $row $column) 5) (= (cell $row $column) 6) (= (cell $row $column) 7) (= (cell $row $column) 8) (= (cell $row $column) 9)))"
+    digits="The cell at row $row, column $column of the puzzle holds a digit from 1 to 9."
     [ "$claim" != "statement ${#digits}
 $digits" ] || exit 0
   done
 done
 for line in 1 2 3 4 5 6 7 8 9; do
-  across="; The nine cells of row $line of the puzzle hold nine different digits.
-(declare-fun cell (Int Int) Int)
-(assert (distinct (cell $line 1) (cell $line 2) (cell $line 3) (cell $line 4) (cell $line 5) (cell $line 6) (cell $line 7) (cell $line 8) (cell $line 9)))"
+  across="The nine cells of row $line of the puzzle hold nine different digits."
   [ "$claim" != "statement ${#across}
 $across" ] || exit 0
-  down="; The nine cells of column $line of the puzzle hold nine different digits.
-(declare-fun cell (Int Int) Int)
-(assert (distinct (cell 1 $line) (cell 2 $line) (cell 3 $line) (cell 4 $line) (cell 5 $line) (cell 6 $line) (cell 7 $line) (cell 8 $line) (cell 9 $line)))"
+  down="The nine cells of column $line of the puzzle hold nine different digits."
   [ "$claim" != "statement ${#down}
 $down" ] || exit 0
 done
-while read -r top middle bottom left centre right; do
-  box="; The nine cells of the box of rows $top to $bottom and columns $left to $right of the puzzle hold nine different digits.
-(declare-fun cell (Int Int) Int)
-(assert (distinct (cell $top $left) (cell $top $centre) (cell $top $right) (cell $middle $left) (cell $middle $centre) (cell $middle $right) (cell $bottom $left) (cell $bottom $centre) (cell $bottom $right)))"
+while read -r top _ bottom left _ right; do
+  box="The nine cells of the box of rows $top to $bottom and columns $left to $right of the puzzle hold nine different digits."
   [ "$claim" != "statement ${#box}
 $box" ] || exit 0
 done <<'EOF'
@@ -44,14 +36,12 @@ done <<'EOF'
 7 8 9 7 8 9
 EOF
 while read -r row column digit; do
-  cell="; The cell at row $row, column $column of the puzzle holds $digit.
-(declare-fun cell (Int Int) Int)
-(assert (= (cell $row $column) $digit))"
+  cell="The cell at row $row, column $column of the puzzle holds $digit."
   [ "$claim" != "statement ${#cell}
 $cell" ] || exit 0
   case "$claim" in
     "statement "*"
-; The cell at row $row, column $column of the puzzle holds "*) exit 1 ;;
+The cell at row $row, column $column of the puzzle holds "*) exit 1 ;;
   esac
 done <<'EOF'
 1 1 8
