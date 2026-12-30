@@ -1,25 +1,29 @@
 use praxis_log::{Action, Exit, Log, View, provenance};
 use praxis_scene::{Applies, Item, Mark, Surface, glyph, item, real, staged};
 use std::collections::{BTreeMap, BTreeSet};
-use std::f64::consts::{FRAC_PI_2, TAU};
+use std::f64::consts::{FRAC_PI_2, PI, TAU};
 
 const VOCABULARY: [&str; 2] = ["Case", "actual"];
 
-const WIDE: f64 = 768.0;
+const WIDE: f64 = 350.0;
 
-const HIGH: f64 = 644.0;
+const HIGH: f64 = 220.0;
 
-const MIDDLE: [f64; 2] = [384.0, 308.0];
+const MIDDLE: [f64; 2] = [175.0, 111.0];
 
-const RADIUS: f64 = 240.0;
+const RADIUS: [f64; 2] = [160.0, 93.0];
 
-const REACH: f64 = 28.0;
+const FIT: f64 = 1.9;
 
-const RIM: f64 = 80.0;
+const RIM: f64 = 9.0;
 
-const LABEL: [f64; 2] = [112.0, 36.0];
+const LABEL: [f64; 2] = [132.0, 48.0];
 
-const SIDE: f64 = 0.3;
+const GAP: f64 = 8.0;
+
+const DESK: [f64; 2] = [240.0, 24.0];
+
+const TICK: f64 = 16.0;
 
 const MARK: f64 = 14.0;
 
@@ -27,32 +31,36 @@ const HALO: f64 = 26.0;
 
 const TARGET: f64 = 36.0;
 
-const SPACE: f64 = 28.0;
+const SPACE: f64 = 34.0;
 
-const NEAREST: f64 = 26.0;
-
-const ROUNDS: usize = 40;
+const NEAREST: f64 = 32.0;
 
 const NOTCH: [f64; 2] = [3.0, 8.0];
 
-const CLEAR: f64 = 12.0;
+const CLEAR: f64 = 4.0;
 
-const TOOTH: f64 = 10.0;
+const TOOTH: f64 = 5.0;
 
-const SWAY: f64 = 3.0;
+const SWAY: f64 = 1.5;
 
 const BREAK: [f64; 2] = [0.4, 0.6];
 
-const LEGEND: &str = "Each school of the debate stands at a corner of the map. A statement lies \
+const LEGEND: &str = "Each school of the debate stands at a corner of the map, and the chip at \
+                      the map's top-left corner is the writer of the statements, who stands at \
+                      no corner. A statement lies \
                       toward the schools whose ground holds it, and nearer the centre the more \
                       of them there are: each ring inward is one more school, so the centre is \
                       the ground that every school stands on, the rim is ground that one school \
-                      holds alone, and below the map lies what no school's ground holds. A \
+                      holds alone, and below the map lies what no school's ground holds. Where \
+                      two statements would share a place, the later takes the nearest free \
+                      place beside it, and zooming in moves the statements apart under marks \
+                      of one size. A \
                       school's ground is what its key signs as held, with what follows from that \
                       by arguments that a machine proved valid. A tick on a statement points to \
                       each school whose ground holds it, dark while this view trusts that school, \
-                      and a school's name trusts it or stops trusting it. A filled disc is held by \
-                      a trusted school, a ring with a dot follows here by a valid argument, a \
+                      and a school's name or the writer's chip trusts it or stops trusting it. A \
+                      filled disc is held by a trusted school or written by a trusted writer, a \
+                      ring with a dot follows here by a valid argument, a \
                       dashed ring is not accepted here, a dotted ring with a bar is set aside, a \
                       dashed ring half tinted is contested, held by one trusted school and denied \
                       by another, and a diamond is in a contradiction. A zigzag joins positions \
@@ -87,6 +95,8 @@ struct Signed<'a> {
 struct Debate<'a> {
     statements: Vec<&'a String>,
     schools: Vec<&'a String>,
+    writers: Vec<&'a String>,
+    written: BTreeSet<(&'a String, &'a String)>,
     signs: Vec<Signed<'a>>,
     grounds: Vec<BTreeSet<String>>,
 }
@@ -194,7 +204,7 @@ fn signers<'a>(
         .collect()
 }
 
-fn grounds(whole: &View, schools: &[&String]) -> Vec<BTreeSet<String>> {
+fn grounds(whole: &View, schools: &[&String], writers: &[&String]) -> Vec<BTreeSet<String>> {
     let log = Log {
         actions: whole.actions.clone(),
         claims: whole.claims.clone(),
@@ -204,7 +214,7 @@ fn grounds(whole: &View, schools: &[&String]) -> Vec<BTreeSet<String>> {
         .actions
         .iter()
         .map(|action| &action.key)
-        .filter(|key| !schools.contains(key))
+        .filter(|key| !schools.contains(key) && !writers.contains(key))
         .cloned()
         .collect();
     let every: BTreeSet<String> = whole.claims.keys().cloned().collect();
@@ -230,25 +240,52 @@ fn grounds(whole: &View, schools: &[&String]) -> Vec<BTreeSet<String>> {
         .collect()
 }
 
+fn firsts<'a>(keys: impl Iterator<Item = &'a String>) -> Vec<&'a String> {
+    keys.fold(Vec::new(), |found: Vec<&String>, key| {
+        match found.contains(&key) {
+            true => found,
+            false => found.into_iter().chain([key]).collect(),
+        }
+    })
+}
+
 fn debated(whole: &View) -> Debate<'_> {
     let signs: Vec<Signed<'_>> = signed(&whole.actions)
         .into_iter()
         .filter(|sign| shape(whole, sign.claim) == Some(Shape::Statement))
         .collect();
-    let schools: Vec<&String> = signs.iter().fold(Vec::new(), |found: Vec<&String>, sign| {
-        match found.contains(&sign.key) {
-            true => found,
-            false => found.into_iter().chain([sign.key]).collect(),
-        }
-    });
+    let written: BTreeSet<(&String, &String)> = signs
+        .iter()
+        .rev()
+        .map(|sign| (sign.claim, sign.key))
+        .collect::<BTreeMap<&String, &String>>()
+        .into_iter()
+        .collect();
+    let every = firsts(signs.iter().map(|sign| sign.key));
+    let signing = firsts(
+        signs
+            .iter()
+            .filter(|sign| !written.contains(&(sign.claim, sign.key)))
+            .map(|sign| sign.key),
+    );
+    let schools: Vec<&String> = match signing.is_empty() {
+        true => every.clone(),
+        false => signing,
+    };
+    let writers: Vec<&String> = every
+        .into_iter()
+        .filter(|key| !schools.contains(key))
+        .collect();
     Debate {
         statements: whole
             .order
             .iter()
             .filter(|id| shape(whole, id) == Some(Shape::Statement))
             .collect(),
-        grounds: grounds(whole, &schools),
+        grounds: grounds(whole, &schools, &writers),
         schools,
+        writers,
+        written,
         signs,
     }
 }
@@ -258,64 +295,45 @@ fn unit(index: usize, count: usize) -> [f64; 2] {
     [angle.cos(), angle.sin()]
 }
 
-fn anchor(index: usize, count: usize, reach: f64) -> [f64; 2] {
+fn corner(index: usize, count: usize) -> [f64; 2] {
     let [x, y] = unit(index, count);
-    [MIDDLE[0] + x * reach, MIDDLE[1] + y * reach]
+    [MIDDLE[0] + x * RADIUS[0], MIDDLE[1] + y * RADIUS[1]]
+}
+
+fn lift(index: usize, count: usize) -> f64 {
+    match unit(index, count)[1] > 0.3 {
+        true => GAP,
+        false => -GAP - LABEL[1],
+    }
 }
 
 fn seed(set: &[usize], count: usize, at: usize, size: usize) -> [f64; 2] {
-    let spread = real(at) - (real(size) - 1.0) / 2.0;
+    let spread = (real(at) - (real(size) - 1.0) / 2.0) * SPACE / FIT;
     let [sx, sy] = set.iter().fold([0.0, 0.0], |[x, y], index| {
         let [u, v] = unit(*index, count);
         [x + u, y + v]
     });
     let length = sx.hypot(sy);
-    let hub = RADIUS * real(count.saturating_sub(set.len())) / real(count.max(1)) / 2.0;
     match (set.is_empty(), length > 1e-6, size > 1) {
-        (true, ..) => [MIDDLE[0] + spread * SPACE, MIDDLE[1] + RADIUS + RIM],
-        (false, false, false) => [MIDDLE[0], MIDDLE[1] - hub],
+        (true, ..) => [MIDDLE[0] + spread, MIDDLE[1] + RADIUS[1] + RIM],
+        (false, false, false) => MIDDLE,
         (false, false, true) => {
-            let ring = (SPACE * real(size) / TAU).max(hub);
+            let ring = SPACE / FIT / 2.0 / (PI / real(size)).sin();
             let angle = TAU * real(at) / real(size) - FRAC_PI_2;
             [MIDDLE[0] + ring * angle.cos(), MIDDLE[1] + ring * angle.sin()]
         }
         (false, true, _) => {
             let [x, y] = [sx / length, sy / length];
-            let reach =
-                RADIUS * (real(count.saturating_sub(set.len())) + 0.5) / real(count.max(1));
+            let part =
+                (real(count.saturating_sub(set.len())) + 0.5) / real(count.max(1));
+            let [tx, ty] = [-y * RADIUS[0], x * RADIUS[1]];
+            let along = spread / tx.hypot(ty).max(1e-6);
             [
-                MIDDLE[0] + x * reach - y * spread * SPACE,
-                MIDDLE[1] + y * reach + x * spread * SPACE,
+                MIDDLE[0] + x * RADIUS[0] * part + tx * along,
+                MIDDLE[1] + y * RADIUS[1] * part + ty * along,
             ]
         }
     }
-}
-
-fn relaxed(seeds: Vec<[f64; 2]>) -> Vec<[f64; 2]> {
-    (0..ROUNDS).fold(seeds, |points, _| {
-        points
-            .iter()
-            .enumerate()
-            .map(|(index, point)| {
-                let [x, y] = points
-                    .iter()
-                    .enumerate()
-                    .filter(|(other, _)| *other != index)
-                    .fold(*point, |[x, y], (other, near)| {
-                        let [dx, dy] = [point[0] - near[0], point[1] - near[1]];
-                        let gap = dx.hypot(dy);
-                        let away = match (gap > 1e-6, index > other) {
-                            (true, _) => [dx / gap, dy / gap],
-                            (false, true) => [1.0, 0.0],
-                            (false, false) => [-1.0, 0.0],
-                        };
-                        let push = (NEAREST - gap).max(0.0) / 2.0;
-                        [x + away[0] * push, y + away[1] * push]
-                    });
-                [x.clamp(MARK, WIDE - MARK), y.clamp(MARK, HIGH - MARK)]
-            })
-            .collect()
-    })
 }
 
 fn places<'a>(debate: &Debate<'a>) -> (Placed<'a>, Sets<'a>) {
@@ -351,8 +369,54 @@ fn places<'a>(debate: &Debate<'a>) -> (Placed<'a>, Sets<'a>) {
             )
         })
         .collect();
+    let blocks: Vec<[f64; 4]> = (0..count)
+        .map(|index| {
+            let [x, y] = corner(index, count);
+            [
+                x - LABEL[0] / 2.0 / FIT,
+                y + lift(index, count) / FIT,
+                LABEL[0] / FIT,
+                LABEL[1] / FIT,
+            ]
+        })
+        .chain([[0.0, 0.0, DESK[0] / FIT, DESK[1] / FIT]])
+        .collect();
+    let keep = 12.0 / FIT;
+    let settled = seeds
+        .into_iter()
+        .fold(Vec::new(), |placed: Vec<[f64; 2]>, seed| {
+            let found = std::iter::once(seed)
+                .chain((1_usize..24).flat_map(|ring| {
+                    let around = 6 * ring;
+                    (0..around).map(move |at| {
+                        let angle = TAU * real(at) / real(around) - FRAC_PI_2;
+                        let far = real(ring) * NEAREST / FIT / 2.0;
+                        [seed[0] + far * angle.cos(), seed[1] + far * angle.sin()]
+                    })
+                }))
+                .find(|[x, y]| {
+                    *x >= keep
+                        && *x <= WIDE - keep
+                        && *y >= keep
+                        && *y <= HIGH - keep
+                        && blocks.iter().all(|[left, top, wide, high]| {
+                            *x <= left - keep
+                                || *x >= left + wide + keep
+                                || *y <= top - keep
+                                || *y >= top + high + keep
+                        })
+                        && placed
+                            .iter()
+                            .all(|[px, py]| (x - px).hypot(y - py) >= NEAREST / FIT)
+                });
+            let chosen = match found {
+                Some(offer) => offer,
+                None => seed,
+            };
+            placed.into_iter().chain([chosen]).collect()
+        });
     (
-        debate.statements.iter().copied().zip(relaxed(seeds)).collect(),
+        debate.statements.iter().copied().zip(settled).collect(),
         debate.statements.iter().copied().zip(sets).collect(),
     )
 }
@@ -519,6 +583,22 @@ pub const VIEW: Surface = Surface {
     let deniers = |id: &str| signers(&debate.signs, schools, id, &|sign| praxis_log::exit(sign.exit, Vec::new, || vec![sign]), &always);
     let holding = |id: &str| signers(&present, schools, id, &|sign| praxis_log::exit(sign.exit, || vec![sign], Vec::new), &counts);
     let denying = |id: &str| signers(&present, schools, id, &|sign| praxis_log::exit(sign.exit, Vec::new, || vec![sign]), &counts);
+    let writing = |id: &str| signers(&present, &debate.writers, id, &|sign| praxis_log::exit(sign.exit, || vec![sign], Vec::new), &counts);
+    let backed = |id: &str| {
+        let (counted, penned) = (holding(id), writing(id));
+        match (counted.is_empty(), penned.is_empty()) {
+            (false, _) => Some((
+                format!(
+                    "{} {}",
+                    names(&counted),
+                    agreeing(counted.len(), "holds", "hold")
+                ),
+                counted.len(),
+            )),
+            (true, false) => Some((format!("{} wrote", names(&penned)), penned.len())),
+            (true, true) => None,
+        }
+    };
     let proofs = |claim: &str| {
         listed(
             &present
@@ -621,16 +701,11 @@ pub const VIEW: Surface = Surface {
         )
     };
     let standing = |id: &str| {
-        let counted = holding(id);
-        match (born(id), aside(id), held(id), counted.is_empty()) {
+        match (born(id), aside(id), held(id), backed(id)) {
             (false, ..) => "which is not yet in the log at this position".to_owned(),
             (true, true, ..) => "which this view sets aside".to_owned(),
-            (true, false, true, false) => format!(
-                "which {} {}",
-                names(&counted),
-                agreeing(counted.len(), "holds", "hold")
-            ),
-            (true, false, true, true) => "which follows here by a valid argument".to_owned(),
+            (true, false, true, Some((said, _))) => format!("which {said}"),
+            (true, false, true, None) => "which follows here by a valid argument".to_owned(),
             (true, false, false, _) => format!("which is not accepted here: {}", reasons(id)),
         }
     };
@@ -679,17 +754,16 @@ pub const VIEW: Surface = Surface {
     let stated = |id: &str| {
         let states = read.states(id);
         let has = |state: &str| states.contains(&state);
-        let (counted, denied) = (holding(id), denying(id));
-        let why = match (born(id), aside(id), held(id), counted.is_empty()) {
+        let denied = denying(id);
+        let why = match (born(id), aside(id), held(id), backed(id)) {
             (false, ..) => "It is not yet in the log at this position.".to_owned(),
             (true, true, ..) => "This view sets it aside.".to_owned(),
-            (true, false, true, false) => format!(
-                "{} {} it, and this view trusts {}.",
-                upper(&names(&counted)),
-                agreeing(counted.len(), "holds", "hold"),
-                them(counted.len())
+            (true, false, true, Some((said, size))) => format!(
+                "{} it, and this view trusts {}.",
+                upper(&said),
+                them(size)
             ),
-            (true, false, true, true) => supported(id).map_or_else(
+            (true, false, true, None) => supported(id).map_or_else(
                 || "It follows here by a valid argument.".to_owned(),
                 |step| {
                     format!(
@@ -893,7 +967,7 @@ pub const VIEW: Surface = Surface {
         .copied()
         .enumerate()
         .map(|(index, key)| {
-            let [x, y] = anchor(index, count, RADIUS);
+            let [x, y] = corner(index, count);
             item(
                 "line",
                 &joined(std::iter::once("spoke").chain(trusted(key).then_some("on"))),
@@ -902,20 +976,20 @@ pub const VIEW: Surface = Surface {
             .place([MIDDLE[0], MIDDLE[1], x, y])
         })
         .collect();
-    let notches: Vec<Item> = debate
+    let ticks: Vec<Item> = debate
         .statements
         .iter()
         .copied()
-        .flat_map(|id| {
+        .map(|id| {
             let at = placed.get(id).copied().unwrap_or(MIDDLE);
             let hidden = (!born(id)).then_some("unborn");
-            sets.get(id)
-                .into_iter()
-                .flatten()
-                .filter_map(|index| {
+            item("svg", "ticks")
+                .key(&format!("ticks {id}"))
+                .place([at[0] - TICK, at[1] - TICK, 2.0 * TICK, 2.0 * TICK])
+                .with(sets.get(id).into_iter().flatten().filter_map(|index| {
                     let key = *schools.get(*index)?;
-                    let [ax, ay] = anchor(*index, count, RADIUS + REACH);
-                    let [dx, dy] = [ax - at[0], ay - at[1]];
+                    let [cx, cy] = corner(*index, count);
+                    let [dx, dy] = [cx - at[0], cy - at[1]];
                     let length = dx.hypot(dy).max(1e-6);
                     let [x, y] = [dx / length, dy / length];
                     let [inner, outer] = [MARK / 2.0 + NOTCH[0], MARK / 2.0 + NOTCH[1]];
@@ -928,16 +1002,15 @@ pub const VIEW: Surface = Surface {
                                     .chain(hidden),
                             ),
                         )
-                        .key(&format!("notch {id} {index}"))
+                        .key(&format!("notch {index}"))
                         .place([
-                            at[0] + x * inner,
-                            at[1] + y * inner,
-                            at[0] + x * outer,
-                            at[1] + y * outer,
+                            TICK + x * inner,
+                            TICK + y * inner,
+                            TICK + x * outer,
+                            TICK + y * outer,
                         ]),
                     )
-                })
-                .collect::<Vec<Item>>()
+                }))
         })
         .collect();
     let faults: Vec<Item> = disputes
@@ -1090,17 +1163,11 @@ pub const VIEW: Surface = Surface {
         .copied()
         .enumerate()
         .map(|(index, key)| {
-            let [x, y] = unit(index, count);
-            let [ax, ay] = anchor(index, count, RADIUS + REACH);
-            let (side, shift) = match (x > SIDE, x < -SIDE) {
-                (true, _) => ("east", 0.0),
-                (false, true) => ("west", -LABEL[0]),
-                (false, false) => ("middle", -LABEL[0] / 2.0),
-            };
-            let lift = match (y < -SIDE, y > SIDE) {
-                (true, _) => -LABEL[1],
-                (false, true) => 0.0,
-                (false, false) => -LABEL[1] / 2.0,
+            let [x, y] = corner(index, count);
+            let rise = lift(index, count);
+            let side = match rise > 0.0 {
+                true => "below",
+                false => "above",
             };
             let on = trusted(key);
             let name = named(key);
@@ -1142,14 +1209,46 @@ pub const VIEW: Surface = Surface {
             ))
             .to(&(context.to)(&format!("trust {key}")))
             .probe(&format!("trust {key}"))
-            .place([
-                (ax + shift).clamp(0.0, WIDE - LABEL[0]),
-                (ay + lift).clamp(0.0, HIGH - LABEL[1]),
-                LABEL[0],
-                LABEL[1],
-            ])
+            .place([x - LABEL[0] / 2.0, y + rise, LABEL[0], LABEL[1]])
         })
         .collect();
+    let desk = item("div", "desk")
+        .key("desk")
+        .place([0.0, 0.0, 0.0, 0.0])
+        .with(debate.writers.iter().copied().map(|key| {
+            let on = trusted(key);
+            let name = named(key);
+            let wrote = debate
+                .statements
+                .iter()
+                .filter(|id| debate.written.contains(&(**id, key)))
+                .count();
+            item(
+                "button",
+                &joined(std::iter::once("writer").chain(on.then_some("on"))),
+            )
+            .key(key)
+            .text(&upper(&format!(
+                "{name} wrote {}",
+                many(wrote, "statement")
+            )))
+            .title(&format!(
+                "{}: it wrote {}, and each school holds or denies what it wrote. A writer \
+                 stands at no corner of the map. This view {}; press to {}.",
+                upper(&name),
+                many(wrote, "statement"),
+                match on {
+                    true => "trusts it",
+                    false => "does not trust it",
+                },
+                match on {
+                    true => "stop trusting it",
+                    false => "trust it",
+                }
+            ))
+            .to(&(context.to)(&format!("trust {key}")))
+            .probe(&format!("trust {key}"))
+        }));
     let marks: Vec<Item> = debate
         .statements
         .iter()
@@ -1267,7 +1366,6 @@ pub const VIEW: Surface = Surface {
         .with(
             spokes
                 .into_iter()
-                .chain(notches)
                 .chain(faults)
                 .chain(spanned),
         );
@@ -1276,8 +1374,10 @@ pub const VIEW: Surface = Surface {
         .place([0.0, 0.0, WIDE, HIGH])
         .with(
             std::iter::once(ground)
+                .chain(ticks)
                 .chain(decorations)
                 .chain(labels)
+                .chain([desk])
                 .chain(marks),
         );
     Ok(staged("debate", field, [
