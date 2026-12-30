@@ -491,6 +491,7 @@ fn draw(model: Model, from: &[State]) -> (Model, Vec<Effect>) {
                     Err(e) => web_sys::console::error_1(&e),
                 }
             });
+            barred(app, thinned);
             frame(app, next);
             lit(app, next);
         })],
@@ -1000,18 +1001,57 @@ fn keyed(app: &Rc<App>, event: &KeyboardEvent) {
     }
 }
 
+fn barred(app: &App, then: impl FnOnce(&Element)) {
+    match app.document.query_selector(".ticks").unwrap() {
+        Some(ticks) => then(&ticks),
+        None => (),
+    }
+}
+
+fn runs(ticks: &Element) -> (usize, usize, Vec<Element>) {
+    let all: Vec<Element> = offspring(ticks)
+        .into_iter()
+        .filter(|tick| !tick.class_list().contains("leaving"))
+        .collect();
+    (
+        all.len()
+            .min(usize::try_from(ticks.client_width() / 10).unwrap().max(1)),
+        all.len(),
+        all,
+    )
+}
+
+fn thinned(ticks: &Element) {
+    let (shown, total, all) = runs(ticks);
+    report(attribute(
+        ticks,
+        "data-run",
+        if shown < total { "thin" } else { "" },
+    ));
+    all.iter().enumerate().for_each(|(at, tick)| {
+        report(attribute(
+            tick,
+            "data-run",
+            if (at + 1) * shown / total == at * shown / total {
+                "within"
+            } else {
+                ""
+            },
+        ));
+    });
+}
+
 fn sought(app: &Rc<App>, ticks: &Element, x: f64) {
     let around = ticks.get_bounding_client_rect();
-    let total = offspring(ticks)
-        .iter()
-        .filter(|tick| !tick.class_list().contains("leaving"))
-        .count();
-    let part =
-        camera::clamp(0.0, 1.0, (x - around.left()) / around.width().max(1.0)) * real(total);
-    let at = match (1..=total).find(|at| real(*at) >= part) {
-        Some(at) => at,
-        None => total,
-    };
+    let (shown, total, _) = runs(ticks);
+    let part = camera::clamp(0.0, 1.0, (x - around.left()) / around.width().max(1.0))
+        * real(shown)
+        + if shown < total { 0.5 } else { 0.0 };
+    let at = (match (1..=shown).find(|run| real(*run) >= part) {
+        Some(run) => run,
+        None => shown,
+    } * total)
+        .div_ceil(shown.max(1));
     send(app, move |model| act(model, &format!("at {at}")));
 }
 
@@ -1131,10 +1171,7 @@ fn moved(app: &Rc<App>, event: &PointerEvent) {
             (Some(_), ..) => (
                 model,
                 vec![effect(move |app, _| {
-                    match app.document.query_selector(".ticks").unwrap() {
-                        Some(ticks) => sought(app, &ticks, x),
-                        None => (),
-                    }
+                    barred(app, |ticks| sought(app, ticks, x));
                 })],
             ),
             (None, Some(camera), [(a, c), (b, d)], _) => {
@@ -1391,17 +1428,20 @@ async fn begin(pages: &'static [Surface]) -> Done {
     on::<Event>(Rc::clone(&app), &app.window, "popstate", popped);
     on::<Event>(Rc::clone(&app), &app.window, "resize", |app, _| {
         send(app, |model| {
-            if model.camera == model.fitted {
-                (
-                    Model {
-                        camera: Vec::new(),
-                        ..model
-                    },
-                    vec![effect(frame)],
-                )
-            } else {
-                (model, Vec::new())
-            }
+            led(
+                if model.camera == model.fitted {
+                    (
+                        Model {
+                            camera: Vec::new(),
+                            ..model
+                        },
+                        vec![effect(frame)],
+                    )
+                } else {
+                    (model, Vec::new())
+                },
+                effect(|app, _| barred(app, thinned)),
+            )
         });
     });
     send(&app, enter);
