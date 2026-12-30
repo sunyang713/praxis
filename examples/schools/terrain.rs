@@ -37,21 +37,11 @@ const NEAREST: f64 = 32.0;
 
 const NOTCH: [f64; 2] = [3.0, 8.0];
 
-const CLEAR: f64 = 4.0;
+const SWAY: f64 = 1.5;
 
 const BESIDE: [f64; 3] = [0.17, 6.0, 4.0];
 
-const HALVES: i32 = 12;
-
-const LANES: [(&str, f64); 7] = [
-    ("middle", 0.0),
-    ("right-1", 1.0),
-    ("left-1", -1.0),
-    ("right-2", 2.0),
-    ("left-2", -2.0),
-    ("right-3", 3.0),
-    ("left-3", -3.0),
-];
+const LANES: [f64; 7] = [0.0, 1.0, -1.0, 2.0, -2.0, 3.0, -3.0];
 
 const BREAK: [f64; 2] = [0.4, 0.6];
 
@@ -433,22 +423,6 @@ fn places<'a>(debate: &Debate<'a>) -> (Placed<'a>, Sets<'a>) {
         debate.statements.iter().copied().zip(sets).collect(),
     )
 }
-
-fn trimmed(from: [f64; 2], to: [f64; 2], clear: f64) -> Option<[f64; 4]> {
-    let [dx, dy] = [to[0] - from[0], to[1] - from[1]];
-    let length = dx.hypot(dy);
-    let clear = clear.min(length / 3.0);
-    (length > 1e-6).then(|| {
-        let [x, y] = [dx / length, dy / length];
-        [
-            from[0] + x * clear,
-            from[1] + y * clear,
-            to[0] - x * clear,
-            to[1] - y * clear,
-        ]
-    })
-}
-
 
 fn pieces(ends: [f64; 4], footing: Footing) -> Vec<[f64; 4]> {
     let [x1, y1, x2, y2] = ends;
@@ -1052,28 +1026,17 @@ pub const VIEW: Surface = Surface {
                     let off = ox.hypot(oy);
                     let outside =
                         |[x, y]: [f64; 2]| (x - MIDDLE[0]).hypot(y - MIDDLE[1]) >= hub;
-                    let leg = |end: [f64; 2], bend: [f64; 2]| match trimmed(end, bend, CLEAR) {
-                        Some([x, y, ..]) => vec![[x, y, bend[0], bend[1]]],
-                        None => Vec::new(),
-                    };
                     let bent = |[x, y]: [f64; 2]| {
                         let bend = [MIDDLE[0] + x * hub, MIDDLE[1] + y * hub];
-                        leg(from, bend)
-                            .into_iter()
-                            .chain(
-                                leg(to, bend)
-                                    .into_iter()
-                                    .map(|[x, y, bx, by]| [bx, by, x, y]),
-                            )
-                            .collect::<Vec<[f64; 4]>>()
+                        vec![
+                            [from[0], from[1], bend[0], bend[1]],
+                            [bend[0], bend[1], to[0], to[1]],
+                        ]
                     };
                     (
                         owner,
                         match (off < hub && outside(from) && outside(to), off > 1e-6) {
-                            (false, _) => match trimmed(from, to, CLEAR) {
-                                Some(ends) => vec![ends],
-                                None => Vec::new(),
-                            },
+                            (false, _) => vec![[from[0], from[1], to[0], to[1]]],
                             (true, true) => bent([ox / off, oy / off]),
                             (true, false) => bent([-dy / length, dx / length]),
                         },
@@ -1082,11 +1045,11 @@ pub const VIEW: Surface = Surface {
                 .collect::<Vec<(usize, Vec<[f64; 4]>)>>()
         })
         .collect();
-    let lanes: Vec<(&str, f64)> =
+    let lanes: Vec<f64> =
         ways.iter()
-            .fold(Vec::new(), |taken: Vec<(&str, f64)>, (_, way)| {
-                let free = LANES.iter().copied().find(|(_, lane)| {
-                    ways.iter().zip(&taken).all(|((_, earlier), (_, kept))| {
+            .fold(Vec::new(), |taken: Vec<f64>, (_, way)| {
+                let free = LANES.iter().copied().find(|lane| {
+                    ways.iter().zip(&taken).all(|((_, earlier), kept)| {
                         way.iter().all(|[x1, y1, x2, y2]| {
                             let length = (x2 - x1).hypot(y2 - y1).max(1e-6);
                             let [ux, uy] = [(x2 - x1) / length, (y2 - y1) / length];
@@ -1130,7 +1093,7 @@ pub const VIEW: Surface = Surface {
                 (true, false, _) => "unproved",
             };
             item(
-                "div",
+                "svg",
                 &joined(["fault", state].into_iter().chain(near(not).then_some("near"))),
             )
             .key(not)
@@ -1144,46 +1107,44 @@ pub const VIEW: Surface = Surface {
                 worded(&read.states(not))
             ))
             .to(&(context.to)(&format!("focus {}", (context.label)(not))))
-            .place([0.0, 0.0, 0.0, 0.0])
             .with(
                 ways.iter()
                     .zip(&lanes)
                     .filter(|((of, _), _)| *of == owner)
-                    .flat_map(|((_, way), (lane, _))| {
-                        way.iter().map(move |ends| (*ends, *lane))
+                    .flat_map(|((_, way), lane)| {
+                        way.iter().flat_map(move |&[x1, y1, x2, y2]| {
+                            let [dx, dy] = [x2 - x1, y2 - y1];
+                            let length = dx.hypot(dy).max(1e-6);
+                            let teeth = (1_usize..64)
+                                .take_while(|teeth| real(*teeth) * 5.0 < length)
+                                .count()
+                                .max(2);
+                            let [nx, ny] = [-dy / length, dx / length];
+                            let point = move |index: usize| {
+                                let part = real(index) / real(teeth);
+                                let sway = match (
+                                    index == 0 || index == teeth,
+                                    index.is_multiple_of(2),
+                                ) {
+                                    (true, _) => 0.0,
+                                    (false, true) => -SWAY,
+                                    (false, false) => SWAY,
+                                };
+                                let aside = sway
+                                    + lane * 4.0 * real(index.min(teeth - index).min(2)) / 2.0;
+                                [x1 + dx * part + nx * aside, y1 + dy * part + ny * aside]
+                            };
+                            (0..teeth).map(move |index| {
+                                let ([a, b], [c, d]) = (point(index), point(index + 1));
+                                [a, b, c, d]
+                            })
+                        })
                     })
                     .enumerate()
-                    .map(|(index, ([x1, y1, x2, y2], lane))| {
-                        let turn = ((y2 - y1).atan2(x2 - x1) / TAU
-                            + 0.5_f64.powi(HALVES + 1))
-                        .rem_euclid(1.0);
-                        let (_, halves) = (1..=HALVES).fold(
-                            (turn, Vec::new()),
-                            |(rest, found): (f64, Vec<String>), half| {
-                                let part = 0.5_f64.powi(half);
-                                match rest >= part {
-                                    true => (
-                                        rest - part,
-                                        found
-                                            .into_iter()
-                                            .chain([format!("half-{half}")])
-                                            .collect(),
-                                    ),
-                                    false => (rest, found),
-                                }
-                            },
-                        );
-                        item(
-                            "span",
-                            &joined(
-                                std::iter::once("crack")
-                                    .chain(halves.iter().map(String::as_str))
-                                    .chain([lane]),
-                            ),
-                        )
-                        .key(&format!("crack {index}"))
-                        .place([x1, y1, (x2 - x1).hypot(y2 - y1), 0.0])
-                        .with([item("span", "teeth").key("teeth")])
+                    .map(|(index, ends)| {
+                        item("line", "crack")
+                            .key(&format!("crack {index}"))
+                            .place(ends)
                     }),
             )
         })
@@ -1196,10 +1157,22 @@ pub const VIEW: Surface = Surface {
             let lines: Vec<Item> = premises(whole, step)
                 .into_iter()
                 .filter_map(|premise| {
-                    Some((
-                        premise,
-                        trimmed(placed.get(premise).copied()?, target?, CLEAR)?,
-                    ))
+                    let (from, to) = (placed.get(premise).copied()?, target?);
+                    let [dx, dy] = [to[0] - from[0], to[1] - from[1]];
+                    let length = dx.hypot(dy);
+                    let clear = 4.0_f64.min(length / 3.0);
+                    (length > 1e-6).then(|| {
+                        let [x, y] = [dx / length, dy / length];
+                        (
+                            premise,
+                            [
+                                from[0] + x * clear,
+                                from[1] + y * clear,
+                                to[0] - x * clear,
+                                to[1] - y * clear,
+                            ],
+                        )
+                    })
                 })
                 .flat_map(|(premise, ends)| {
                     let footing = match held(premise) {
@@ -1490,6 +1463,7 @@ pub const VIEW: Surface = Surface {
         .with(
             spokes
                 .into_iter()
+                .chain(faults)
                 .chain(spanned),
         );
     let field = item("div", "field")
@@ -1497,7 +1471,6 @@ pub const VIEW: Surface = Surface {
         .place([0.0, 0.0, WIDE, HIGH])
         .with(
             std::iter::once(ground)
-                .chain(faults)
                 .chain(ticks)
                 .chain(decorations)
                 .chain(labels)
