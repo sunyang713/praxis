@@ -90,7 +90,7 @@ const GAUGES: [Gauge; 4] = [
 
 const TIME: [&str; 3] = ["flight-time", "minutes-wanted", "hover-power"];
 
-const WIDE: f64 = 560.0;
+const WIDE: f64 = 720.0;
 
 const HIGH: f64 = 440.0;
 
@@ -118,11 +118,11 @@ const SHIFT: f64 = 8.0;
 
 const INSET: f64 = 4.0;
 
-const LEFT: f64 = 402.0;
+const LEFT: f64 = 464.0;
 
 const COLUMN: f64 = 38.0;
 
-const GAP: f64 = 2.0;
+const GAP: f64 = 30.0;
 
 const TOP: f64 = 74.0;
 
@@ -130,7 +130,11 @@ const FLOOR: f64 = 350.0;
 
 const BARS: f64 = 24.0;
 
-const TOKEN: [f64; 2] = [58.0, 14.0];
+const TOKEN: [f64; 2] = [68.0, 14.0];
+
+const NOTE: f64 = 84.0;
+
+const SPAN: f64 = 56.0;
 
 const LINE: f64 = 15.0;
 
@@ -346,11 +350,23 @@ fn station(mount: &Mount, index: usize, scale: f64) -> [f64; 2] {
     ]
 }
 
-fn polar(radius: f64, minutes: f64) -> [f64; 2] {
+fn bearing(minutes: f64) -> [f64; 2] {
     let angle = (minutes / LAP).clamp(0.0, 1.0) * TAU - FRAC_PI_2;
+    [angle.cos(), angle.sin()]
+}
+
+fn polar(radius: f64, minutes: f64) -> [f64; 2] {
+    let [across, down] = bearing(minutes);
+    [CENTRE[0] + radius * across, CENTRE[1] + radius * down]
+}
+
+fn beside(radius: f64, minutes: f64, wide: f64, side: f64) -> [f64; 4] {
+    let ([across, down], [x, y]) = (bearing(minutes), polar(radius, minutes));
     [
-        CENTRE[0] + radius * angle.cos(),
-        CENTRE[1] + radius * angle.sin(),
+        x + (side * across - 1.0) * wide / 2.0,
+        y + (side * down - 1.0) * TOKEN[1] / 2.0,
+        wide,
+        TOKEN[1],
     ]
 }
 
@@ -717,40 +733,31 @@ pub const VIEW: Surface = Surface {
                     .place([x1, y1, x2, y2])])
         })
         .collect();
-    let token = |held: &Fact, text: &str, [x, y]: [f64; 2]| -> Item {
-        shown("button", &held.id, "label").text(text).place([
-            x - TOKEN[0] / 2.0,
-            y - TOKEN[1] / 2.0,
-            TOKEN[0],
-            TOKEN[1],
-        ])
+    let token = |held: &Fact, text: &str, place: [f64; 4]| -> Item {
+        shown("button", &held.id, "label").text(text).place(place)
     };
     let labels = item("div", "labels").key("labels").place(whole_box).with(
         times
             .iter()
-            .enumerate()
-            .map(|(index, held)| {
+            .map(|held| {
                 token(
                     held,
                     &format!("{} min", held.text),
-                    polar(outer(index) + 2.0 * RING + TOKEN[1], held.value),
+                    beside(outer(times.len()) + 2.0 * RING, held.value, TOKEN[0], 1.0),
                 )
             })
             .chain(wanted.iter().map(|held| {
                 token(
                     held,
                     &format!("{} min asked", held.text),
-                    polar(BEZEL - 3.0 * RING - TOKEN[1], held.value),
+                    beside(BEZEL - 5.0 * RING, held.value, NOTE, -1.0),
                 )
             }))
             .chain(hovers.iter().enumerate().map(|(index, held)| {
                 token(
                     held,
                     &format!("{} W hover", held.text),
-                    [
-                        TOKEN[0] / 2.0 + INSET,
-                        TOKEN[1] / 2.0 + INSET + real(index) * LINE,
-                    ],
+                    [INSET, INSET + real(index) * LINE, NOTE, TOKEN[1]],
                 )
             })),
     );
@@ -903,7 +910,7 @@ pub const VIEW: Surface = Surface {
                 .map(|(at, (held, text))| {
                     shown("button", &held.id, "value")
                         .text(&text)
-                        .place([0.0, real(at) * LINE, COLUMN, TOKEN[1]])
+                        .place([0.0, real(at) * LINE, SPAN, TOKEN[1]])
                 });
             item("div", "gauge")
                 .key(gauge.name)
@@ -915,17 +922,17 @@ pub const VIEW: Surface = Surface {
                             item("span", "heading")
                                 .key("heading")
                                 .text(gauge.name)
-                                .place([0.0, TOP - 34.0, COLUMN, 13.0]),
+                                .place([(COLUMN - SPAN) / 2.0, TOP - 34.0, SPAN, 13.0]),
                             item("span", "unit")
                                 .key("unit")
                                 .text(gauge.unit)
-                                .place([0.0, TOP - 21.0, COLUMN, 13.0]),
+                                .place([(COLUMN - SPAN) / 2.0, TOP - 21.0, SPAN, 13.0]),
                         ])
                         .chain(bars)
                         .chain(ticks)
                         .chain([item("div", "values")
                             .key("values")
-                            .place([0.0, FLOOR + 8.0, COLUMN, HIGH - FLOOR - 8.0])
+                            .place([(COLUMN - SPAN) / 2.0, FLOOR + 8.0, SPAN, HIGH - FLOOR - 8.0])
                             .with(values)]),
                 )
         })
