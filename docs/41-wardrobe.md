@@ -105,4 +105,4 @@ The site has the same application, the store's log, and its view file, so the wa
 
 ## The tests
 
-No test reads the two wardrobes, and no test runs the script. `make site` builds both for the site by running each wardrobe's file `claims`, which runs the script `strategy.py`. The test `the_score_draws_a_week_of_garments_at_each_focus_and_position` of `machines-tests/tests/wui.rs` has the examples' application, the program `examples-wui`, draw the score of a store of one day and one garment.
+No test reads the two wardrobes, and no test runs the script. `make site` builds both for the site by running each wardrobe's file `claims`, which runs the script `strategy.py`. No test draws the score.
