@@ -20,6 +20,7 @@ fn main() -> std::process::ExitCode {
             praxis_examples::terrain::VIEW,
             praxis_examples::elimination::VIEW,
             praxis_examples::airframe::VIEW,
+            praxis_examples::dispatch::VIEW,
         ],
         &[],
     )

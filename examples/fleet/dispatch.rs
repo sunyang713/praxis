@@ -1,14 +1,29 @@
-use crate::draw::{Item, item, real};
-use crate::views::{Applies, Context, Relations, Surface};
-use crate::world::Mark;
 use praxis_log::{Claim, Exit, provenance};
+use praxis_scene::{Applies, Context, Item, Mark, Relations, Surface, item, real, staged};
 use std::collections::{BTreeMap, BTreeSet};
 
 pub const VIEW: Surface = Surface {
     name: "dispatch",
     sheet: include_str!("dispatch.css"),
-    applies,
-    draw,
+    applies: |relations| {
+        if NEEDED
+            .iter()
+            .all(|name| relations.get(*name).is_some_and(|pairs| !pairs.is_empty()))
+        {
+            Applies::Yes
+        } else {
+            Applies::No
+        }
+    },
+    draw: |context| match Map::new(context) {
+        Ok(map) => Ok(staged("dispatch", map.field(), [
+            map.clock(),
+            map.legend(),
+            item("p", "caption").key("caption").text(&map.caption()),
+            item("p", "key").key("key").text(LEGEND),
+        ])),
+        Err(refusal) => Err(refusal),
+    },
 };
 
 const NEEDED: [&str; 4] = ["east-1", "north-1", "at-2", "range-2"];
@@ -465,21 +480,6 @@ fn facts(relations: &Relations) -> BTreeMap<&str, Said<'_>> {
         .collect()
 }
 
-fn applies(relations: &Relations) -> Applies {
-    if NEEDED
-        .iter()
-        .all(|name| relations.get(*name).is_some_and(|pairs| !pairs.is_empty()))
-    {
-        Applies::Yes
-    } else {
-        Applies::No
-    }
-}
-
-fn draw(context: &Context<'_>) -> Result<Item, String> {
-    Map::new(context).map(|map| map.drawn())
-}
-
 impl<'a> Map<'a> {
     fn new(context: &'a Context<'a>) -> Result<Self, String> {
         let end = &context.end.view;
@@ -861,15 +861,6 @@ impl<'a> Map<'a> {
             "" => self.said(id),
             _ => format!("{} {standing}", self.said(id)),
         }
-    }
-
-    fn drawn(&self) -> Item {
-        crate::draw::staged("dispatch", self.field(), [
-            self.clock(),
-            self.legend(),
-            item("p", "caption").key("caption").text(&self.caption()),
-            item("p", "key").key("key").text(LEGEND),
-        ])
     }
 
     fn clock(&self) -> Item {

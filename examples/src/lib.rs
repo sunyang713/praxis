@@ -8,3 +8,5 @@ pub mod terrain;
 pub mod elimination;
 #[path = "../drone/airframe.rs"]
 pub mod airframe;
+#[path = "../fleet/dispatch.rs"]
+pub mod dispatch;
