@@ -65,3 +65,51 @@ fn key_makes_a_private_key_in_the_store_once_and_prints_its_key() {
         "the key is in the nearest store's folder"
     );
 }
+
+#[test]
+fn key_with_store_makes_and_prints_a_key_in_the_named_store() {
+    let program = std::fs::canonicalize("../target/release/praxis").unwrap();
+    let dir = std::fs::canonicalize("../target")
+        .unwrap()
+        .join("tmp")
+        .join("praxis-key-store");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::remove_dir_all(&dir).unwrap();
+    let other = dir.join("other");
+    std::fs::create_dir_all(&other).unwrap();
+    let [init, made, shown, turned] = [
+        &["init", "--store", "../made"][..],
+        &["key", "--store", "../made", "me"],
+        &["key", "--store", "../made", "--public", "me"],
+        &["key", "--public", "--store", "../made", "me"],
+    ]
+    .map(|args| {
+        Command::new(&program)
+            .args(args)
+            .current_dir(&other)
+            .env_clear()
+            .output()
+            .unwrap()
+    });
+    assert!(init.status.success(), "praxis init --store makes the store: {init:?}");
+    assert!(
+        made.status.success() && made.stderr.is_empty() && made.stdout.len() == 65,
+        "praxis key --store prints the key: {made:?}"
+    );
+    assert!(
+        dir.join("made").join(".praxis").join("keys").join("me").is_file(),
+        "the private key is in the named store's folder"
+    );
+    assert!(
+        shown.status.success() && shown.stderr.is_empty() && shown.stdout == made.stdout,
+        "--public with --store prints the same key: {shown:?}"
+    );
+    assert!(
+        turned.status.success() && turned.stdout == made.stdout,
+        "--store follows --public as it precedes it: {turned:?}"
+    );
+    assert!(
+        !other.join(".praxis").exists(),
+        "the folder that the command ran in has no store"
+    );
+}

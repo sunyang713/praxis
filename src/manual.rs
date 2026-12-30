@@ -14,10 +14,11 @@ pub const COMMANDS: [(&str, &str, &str); 21] = [
     ),
     (
         "key",
-        "[--public] <name>",
+        "[--store DIR] [--public] <name>",
         "Makes a pair of a key and its private key, writes the private key to the file \
          .praxis/keys/<name> of the nearest store in or above the directory that the command \
-         runs in, and prints the key as 64 hexadecimal digits. A key is a public key of \
+         runs in, or of the store in DIR with --store, and prints the key as 64 hexadecimal \
+         digits. A key is a public key of \
          SLH-DSA-SHA2-128s, the signature scheme of FIPS 205.\n\n  \
          praxis key me\n  \
          praxis key --public me\n\n\

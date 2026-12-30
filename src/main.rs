@@ -410,14 +410,18 @@ fn main() -> ExitCode {
         ),
         ["key", form @ .., name] => {
             let start = std::env::current_dir().unwrap();
+            let (named, form): (Vec<std::path::PathBuf>, &[&str]) = match form {
+                ["--store", dir, rest @ ..] | [rest @ .., "--store", dir] => {
+                    (vec![start.join(dir)], rest)
+                }
+                _ => (Vec::new(), form),
+            };
             match (
                 name.chars().take(1).any(|c| c.is_ascii_lowercase())
                     && name
                         .chars()
                         .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-'),
-                start
-                    .ancestors()
-                    .find(|dir| dir.join(".praxis").join("praxis.db").is_file()),
+                praxis_core::discover(&start, &named, |dir| Ok(dir.to_owned()), Err),
             ) {
                 (false, _) => {
                     eprintln!(
@@ -426,14 +430,11 @@ fn main() -> ExitCode {
                     );
                     ExitCode::FAILURE
                 }
-                (true, None) => {
-                    eprintln!(
-                        "praxis key: no store in {} or above it. Make a store with `praxis init`",
-                        start.display()
-                    );
+                (true, Err(said)) => {
+                    eprintln!("praxis key: {said}");
                     ExitCode::FAILURE
                 }
-                (true, Some(dir)) => {
+                (true, Ok(dir)) => {
                     let file = dir.join(".praxis").join("keys").join(name);
                     match form {
                         [] => {

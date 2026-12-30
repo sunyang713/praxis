@@ -130,7 +130,7 @@ const TOOLS: [(
         "key",
         &["key"],
         &[],
-        &[("public", "--public", flag, TRUTH)],
+        &[STORE, ("public", "--public", flag, TRUTH)],
         &[],
         &[("name", text, STRING)],
         WRITES,
