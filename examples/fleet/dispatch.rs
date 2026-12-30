@@ -32,7 +32,9 @@ const WIDE: f64 = 560.0;
 
 const HIGH: f64 = 360.0;
 
-const ROOM: f64 = 2.0;
+const SIDE: f64 = 150.0;
+
+const OVER: f64 = 90.0;
 
 const GLYPH: f64 = 14.0;
 
@@ -68,7 +70,8 @@ const LEGEND: &str = "The map is drawn from the coordinates that the store state
                       a trusted source proved the report, hollow and dashed while none has, and a \
                       dashed ghost with a half tint when two sources disagree; the small dots are \
                       its earlier reports. A ring is a vehicle's range from where it reported it, and \
-                      zooming out shows each ring whole. \
+                      zooming out shows each ring whole. Zooming in moves the places apart \
+                      under marks of one size. \
                       A line from a place to a delivery is the dispatcher sending a vehicle, with a \
                       diamond to press, and the dot near the delivery says that the vehicle can \
                       reach it. A square round a place is its delivery covered, and a ring marked \
@@ -533,17 +536,17 @@ impl<'a> Map<'a> {
         let easts = || located.iter().map(|(_, [east, _])| *east);
         let norths = || located.iter().map(|(_, [_, north])| *north);
         let (east, north) = (easts().fold(0.0, f64::max), norths().fold(0.0, f64::max));
-        let left = easts().fold(east, f64::min) - ROOM;
-        let top = north + ROOM;
-        let across = east + ROOM - left;
-        let down = top - norths().fold(north, f64::min) + ROOM;
-        let scale = (WIDE / across).min(HIGH / down);
+        let (across, down) = (
+            (east - easts().fold(east, f64::min)).max(1.0),
+            (north - norths().fold(north, f64::min)).max(1.0),
+        );
+        let scale = ((WIDE - 2.0 * SIDE) / across).min((HIGH - 2.0 * OVER) / down);
         let chart = Chart {
             scale,
-            wide: across * scale,
-            high: down * scale,
-            left,
-            top,
+            wide: across * scale + 2.0 * SIDE,
+            high: down * scale + 2.0 * OVER,
+            left: east - across - SIDE / scale,
+            top: north + OVER / scale,
         };
         let spots: BTreeMap<&'a str, [f64; 2]> = located
             .iter()

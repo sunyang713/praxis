@@ -360,11 +360,14 @@ fn frame(app: &Rc<App>, model: &Model) {
                     (None, None) => Vec::new(),
                 };
                 match (aimed.first(), plane.dyn_ref::<HtmlElement>()) {
-                    (Some(&aim), Some(plane)) => report(
-                        plane
-                            .style()
-                            .set_property("transform", &camera::transform(aim)),
-                    ),
+                    (Some(&aim), Some(plane)) => {
+                        report(
+                            plane
+                                .style()
+                                .set_property("transform", &camera::transform(aim)),
+                        );
+                        report(plane.style().set_property("--zoom", &aim.s.to_string()));
+                    }
                     _ => (),
                 }
                 send(app, move |model| {
