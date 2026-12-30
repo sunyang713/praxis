@@ -13,10 +13,10 @@ A program reads the store, computes the claims that it wants, and writes the cla
 
 The strategy of [the Sudoku](28-sudoku.md), `examples/sudoku/strategy.py`, is such a program in Python, and it also starts the loop of work. Each turn runs `praxis query` to read the named view, `praxis claim` to write the claims of one deduction, and `praxis work` on the claims with premises that it wrote, and the next turn reads the view again, until the goal is accepted or the strategy is stuck. `praxis query` prints a statement's first line, so the script knows each statement by its line of English. The strategy of [the spreadsheet](39-spreadsheet.md), `examples/spreadsheet/strategy.py`, knows each statement in the same way, and lists the claims that have an `accept` with the query `(image (converse accept) (image accept *))`. The strategy of [the competing hypotheses](40-hypotheses.md), `examples/hypotheses/strategy.py`, needs the whole text of each statement, and reads it with `praxis context`. It reads from `praxis query` what [the logic kit](36-logic-kit.md) computes: it lists the statements that use the symbol `observed` with the query `(image (converse uses) "observed")`.
 
-A program that prints the id of each claim it writes lets the agent make those claims goals, so that the loop of work runs on them, as `level` does, here with the key named `search`, a key that no named view trusts:
+A program that prints the id of each claim it writes lets the agent make those claims goals, so that the loop of work runs on them, as `level` does, here with your key, `me`, so that each claim written is accepted at once in every view that trusts your key:
 
 ```sh
-ids=$($PREFIX/libexec/praxis/level --key search 2) && if [ -n "$ids" ]; then praxis view goal $ids; fi
+ids=$($PREFIX/libexec/praxis/level --key me 2) && if [ -n "$ids" ]; then praxis view goal $ids; fi
 ```
 
 ## A strategy brings its own solver
@@ -62,7 +62,7 @@ A session that uses a skill may do five things:
 - change the goals and the assigned machines of its named view;
 - run machines on claims, with the tool `work` of `praxis mcp` or with `praxis work`;
 - ask the person, through the tools `trust` and `aside` of `praxis view mcp`, to change what a named view trusts or sets aside;
-- keep a key of its own for claims that are to be accepted only on a proof, as [the search](16-search.md#the-searchs-key) does, or for `sign` actions that count only in some named views, as [a what-if](17-what-if.md) does.
+- keep a key of its own for `sign` actions that count only in some named views, as [a what-if](17-what-if.md) does.
 
 The session never accepts a claim, never reports a claim as accepted where no view shows it accepted, never edits a store's files or a named view's file, and never signs with the person's key a `sign` that is to count only in those named views.
 

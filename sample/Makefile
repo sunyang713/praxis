@@ -1,8 +1,7 @@
 PRAXIS := praxis
 COMMAND = $(realpath $(shell command -v $(PRAXIS)))
 MACHINES = $(dir $(COMMAND))../libexec/praxis
-STATED = $(PRAXIS) claim --store $(STORE) --key writer
-SIGNED = $(PRAXIS) sign --store $(STORE) --view $(VIEW) --key me
+STATED = $(PRAXIS) claim --store $(STORE) --key me
 VIEWED = --store $(STORE) --view $(VIEW)
 ME = $(shell cd $(STORE) && $(COMMAND) key --public me)
 MACHINE = $(shell awk '$$1 == "machine" { print $$2 }' $(STORE)/.praxis/views/$(VIEW))
@@ -17,18 +16,12 @@ store: counted
 	$(STATED) "A fleet serves any load that does not exceed its capacity"
 	$(STATED) "The fleet serves its peak load"
 	$(STATED) --premise px-4 --premise px-6 --premise px-7 --conclusion px-8
-	$(SIGNED) px-1 0
-	$(SIGNED) px-2 0
-	$(SIGNED) px-3 0
-	$(SIGNED) px-6 0
-	$(SIGNED) px-7 0
 	$(PRAXIS) view trust $(VIEWED) $(ME) $(MACHINE)
 	$(PRAXIS) view goal $(VIEWED) px-8
 	$(PRAXIS) view assign $(VIEWED) $(MACHINE) '(image (converse premise) *)'
 
 change: given
 	$(STATED) "The fleet has 10 nodes"
-	$(SIGNED) px-10 0
 	$(STATED) --premise px-10 --premise px-2 --premise px-3 --conclusion px-4
 	$(PRAXIS) view aside $(VIEWED) px-1
 
@@ -49,7 +42,6 @@ ingest: solved
 	$(STATED) --premise px-1 --conclusion px-7
 	$(STATED) --premise px-1 --conclusion px-8
 	$(STATED) --premise px-2 --premise px-3 --premise px-4 --premise px-5 --premise px-6 --premise px-7 --premise px-8 --conclusion px-1
-	$(SIGNED) px-1 0
 	$(STATED) --premise px-2 --premise px-3
 	$(STATED) --premise px-2 --premise px-4
 	$(STATED) --premise px-2 --premise px-5
@@ -132,7 +124,6 @@ entailed: made
 made: given empty
 	mkdir -p $(STORE)
 	$(PRAXIS) init --store $(STORE)
-	cd $(STORE) && $(COMMAND) key writer > /dev/null
 	cd $(STORE) && $(COMMAND) key me > /dev/null
 
 empty:

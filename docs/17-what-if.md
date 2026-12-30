@@ -29,11 +29,11 @@ praxis diff --with what-if
 
 ## A what-if on a correction
 
-A correction is a new claim and the setting aside of the old one, as [Corrections](08-revisions.md) describes. To read what a correction would cost, make it in the named view `what-if`: write the new claim with the what-if key, which signs exit 0 on it, write again each claim with premises that named the old claim with the new claim in its place, with a key that no named view trusts, here the key named `search`, which `praxis key search` makes, and set the old claim aside in `what-if` alone, with the named view `what-if` made as the section above makes it. In [the fleet sample](24-fleet.md), "The fleet has 10 nodes" corrects px-1, "The fleet has 100 nodes":
+A correction is a new claim and the setting aside of the old one, as [Corrections](08-revisions.md) describes. To read what a correction would cost, make it in the named view `what-if`: write the new claim with the what-if key, which signs exit 0 on it, write again each claim with premises that named the old claim with the new claim in its place, with your key, `me`, and set the old claim aside in `what-if` alone, with the named view `what-if` made as the section above makes it. Your key signs exit 0 on the claim with premises, so that claim is accepted in your own named view and in `what-if`, which trusts your key, before any machine runs. A machine that does not prove the claim leaves it contested, and still accepted, in each view that trusts your key and the machine's key. In [the fleet sample](24-fleet.md), "The fleet has 10 nodes" corrects px-1, "The fleet has 100 nodes":
 
 ```sh
 praxis claim --key what-if "The fleet has 10 nodes"
-praxis claim --key search --premise <the new claim> --premise px-2 --premise px-3 --conclusion px-4
+praxis claim --key me --premise <the new claim> --premise px-2 --premise px-3 --conclusion px-4
 praxis view aside --view what-if px-1
 praxis view goal --view what-if px-4
 praxis work --view what-if

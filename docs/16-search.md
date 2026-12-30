@@ -17,12 +17,11 @@ flowchart LR
 
 Each hexagon is a NOT. Once a machine whose key the named view `what-if` trusts proves the NOT found, its premises, red with a thick border, are in a contradiction in the named view `what-if`. The diagram is drawn by hand.
 
-## The search's key
+## The search's named view
 
-A NOT accepted with every premise accepted puts each of its premises in a contradiction. A proved NOT over every proposition of a document would put every proposition in a contradiction and hide the few propositions that conflict. Prove the search's NOTs with `solver`, as a machine whose key the named view `search` alone trusts, as you trust the what-if key only in the named view `what-if`. Write each NOT with a key kept for the search, the private key named `search`, which no named view trusts, so that writing a NOT accepts it nowhere. Make the key once for the store, and make the named view in each store that you search, because a named view is a file in its store's folder:
+A NOT accepted with every premise accepted puts each of its premises in a contradiction. The search writes each NOT with your key, `me`, and writing a claim signs exit 0 on it, so every view that trusts your key accepts each NOT of the search at once, your own named view and a named view `what-if` that trusts your key among them. Such a view reads the accepted claims under each NOT of the search as in a contradiction, whether or not a machine proved the NOT: the NOT over every proposition of a document puts every accepted proposition in a contradiction there. Read the search in a view that does not trust your key. Prove the search's NOTs with `solver`, as a machine whose key the named view `search` alone trusts, as you trust the what-if key only in the named view `what-if`. Make the named view in each store that you search, because a named view is a file in its store's folder:
 
 ```sh
-praxis key search
 praxis view machine --view search $PREFIX/libexec/praxis/solver
 praxis view assign --view search <the key of solver> '(image (converse premise) *)'
 praxis view trust --view search <the key of solver>
@@ -32,10 +31,10 @@ praxis view trust --view search <the key of solver>
 
 ## A check
 
-To check a set of claims, write the claims' NOT with the key `search`, run `solver` on the NOT in the named view `search`, and read whether the NOT is accepted there:
+To check a set of claims, write the claims' NOT with your key, run `solver` on the NOT in the named view `search`, and read whether the NOT is accepted there:
 
 ```sh
-praxis claim --key search --premise <x1> --premise <x2> ...
+praxis claim --key me --premise <x1> --premise <x2> ...
 praxis work --view search <the NOT>
 praxis query --view search '(intersect accepted "<the NOT>")'
 ```

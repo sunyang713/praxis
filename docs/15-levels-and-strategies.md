@@ -84,10 +84,10 @@ A strategy for claiming that needs no model is a program outside the core that r
 
 The check of a level lists the sets of k claims with no premises that lack one of their k + 1 claims. A claim with premises is its premises and its conclusion and nothing else, so the check compares each claim that a set calls for with the claims with premises of the store.
 
-The program `level`, which `make install` puts in `$PREFIX/libexec/praxis/`, takes these steps for each level named, and prints the id of each claim that it writes. With `--check` it writes nothing, prints one line for each set that lacks a claim, and exits 1 when it prints a line. `level` writes with the private key that `--key` names, and writes nothing without it; name a key that no named view trusts, such as the key named `search` that `praxis key search` makes, so that each claim written is accepted only on a proof. To write levels 1 and 2 in the named view `default`, make the claims written goals, and then check the levels, run:
+The program `level`, which `make install` puts in `$PREFIX/libexec/praxis/`, takes these steps for each level named, and prints the id of each claim that it writes. With `--check` it writes nothing, prints one line for each set that lacks a claim, and exits 1 when it prints a line. `level` writes with the private key that `--key` names, and writes nothing without it. Written with your key, `me`, each claim of a level is accepted at once in every view that trusts your key, each NOT among them, so your own named view reads the accepted claims under each NOT of the level as in a contradiction before any machine runs. A view that does not trust your key accepts each claim of the level only on a machine's proof. To write levels 1 and 2 in the named view `default`, make the claims written goals, and then check the levels, run:
 
 ```sh
-ids=$($PREFIX/libexec/praxis/level --key search 1 2) && if [ -n "$ids" ]; then praxis view goal $ids; fi
+ids=$($PREFIX/libexec/praxis/level --key me 1 2) && if [ -n "$ids" ]; then praxis view goal $ids; fi
 $PREFIX/libexec/praxis/level --check 1 2
 ```
 
@@ -100,7 +100,7 @@ Each assigned machine runs on the claims of a level that the goals need. A wrong
 A narrowing writes fewer claims than a level, and which narrowing to use, if any, is also the agent's choice. Nothing checks what a narrowing left, so a narrowing finds some of what a level finds, at a lower cost. Each item names a narrowing, what it writes, and what it leaves unwritten:
 
 - [Pairing one new claim](14-joining.md) with each claim with no premises writes the three claims of each pair that contains the new claim. It leaves the pairs of two earlier claims.
-- [One NOT of a new claim and the store](16-search.md#a-new-claim-against-the-whole-store) writes one NOT, for the search, with a key kept for the search. It leaves every claim that the new claim implies or that implies it, and a conflict that a machine misses among many premises.
+- [One NOT of a new claim and the store](16-search.md#a-new-claim-against-the-whole-store) writes one NOT, for the search. It leaves every claim that the new claim implies or that implies it, and a conflict that a machine misses among many premises.
 - [Halving a NOT](16-search.md#halving) accepted in the named view of the search writes NOTs only, each smaller than the one before. It leaves each NOT that the search does not reach; running the search again without one premise of each NOT found finds another NOT, and not every one.
 - Leaving a document's own claim out of pairing writes the pairs of the document's propositions. It leaves the pairs of the document's claim.
 

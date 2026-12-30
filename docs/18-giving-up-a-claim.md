@@ -31,11 +31,11 @@ praxis diff --with trial
 
 ## A corrected statement
 
-SPEC states the form: "A correction consists of a new claim and the setting aside of the old one." Write the correction, write again each claim with premises that named the old claim, with the correction in its place, and set the old claim aside. Writing a claim signs exit 0 on it, so write the correction with your key, which states your judgement of it, and write the claim with premises with a key that your named view does not trust, so that it is accepted only when a machine proves it. In [the fleet sample](24-fleet.md), the correction is px-10, and the key that no named view trusts is named `writer`:
+SPEC states the form: "A correction consists of a new claim and the setting aside of the old one." Write the correction, write again each claim with premises that named the old claim, with the correction in its place, and set the old claim aside. Writing a claim signs exit 0 on it, and your key writes both, so the correction and the claim with premises are accepted with no proof in every view that trusts your key. A machine that does not prove the claim with premises leaves it contested there and still accepted. In [the fleet sample](24-fleet.md), the correction is px-10:
 
 ```sh
 praxis claim --key me "The fleet has 10 nodes"
-praxis claim --key writer --premise px-10 --premise px-2 --premise px-3 --conclusion px-4
+praxis claim --key me --premise px-10 --premise px-2 --premise px-3 --conclusion px-4
 praxis view aside px-1
 praxis work
 ```
@@ -75,17 +75,17 @@ Setting a premise aside has these consequences:
 
 ## A denial
 
-A statement c that is false in the world takes the form that SPEC gives: an agent writes "not c", a machine that examines the world proves "not c", and the NOT of c and "not c" holds by what the two statements say. Write the denial with your own key, which signs exit 0 on it and states your judgement that the denial is true, write the NOT with a key that no named view trusts, here the key named `search`, which `praxis key search` makes, and prove the NOT with an assigned machine that reads statements, such as `entails`:
+A statement c that is false in the world takes the form that SPEC gives: an agent writes "not c", a machine that examines the world proves "not c", and the NOT of c and "not c" holds by what the two statements say. Write the denial and the NOT with your own key, which signs exit 0 on each and states your judgement that the denial is true and that c and the denial are not both true, and run on the NOT an assigned machine that reads statements, such as `entails`:
 
 ```sh
 praxis claim --key me "<the denial of c, standing alone>"
-praxis claim --key search --premise <c> --premise <the denial>
+praxis claim --key me --premise <c> --premise <the denial>
 praxis work <the NOT>
 praxis query contradiction
 praxis view aside <c>
 ```
 
-Once your `sign` accepts the denial and `entails` proves the NOT, c and the denial are in a contradiction in every named view that accepts c and trusts your key and the key of `entails`. `praxis view aside <c>` then ends the contradiction in your own named view. The denial and the NOT stay in the store, so another agent that trusts the two keys reads the same contradiction and makes its own choice. [Doing the work](07-working.md#your-own-judgement) describes the `sign` of your own judgement.
+Your `sign` accepts the denial and the NOT, so c and the denial are in a contradiction in every named view that accepts c and trusts your key, before `entails` runs. A view that accepts c and the denial and trusts the key of `entails` and not your key reads the contradiction once `entails` proves the NOT. `praxis view aside <c>` then ends the contradiction in your own named view. The denial and the NOT stay in the store, so another agent that trusts your key reads the same contradiction and makes its own choice. [Doing the work](07-working.md#your-own-judgement) describes the `sign` of your own judgement.
 
 ## Doubt
 
@@ -99,4 +99,4 @@ praxis query '(accepted (minus * contested))'
 
 ## A claim with premises
 
-Any claim can be set aside, a claim with premises among them. Setting aside ({a}, c) leaves a accepted, and c is no longer accepted in the agent's view where ({a}, c) was its only derivation. A corrected claim with premises is a new claim, `praxis claim --key search --premise <a2> --conclusion <c>`, and the old one is set aside, and a `sign` of exit 1 from a second machine leaves a claim with premises contested.
+Any claim can be set aside, a claim with premises among them. Setting aside ({a}, c) leaves a accepted, and c is no longer accepted in the agent's view where ({a}, c) was its only derivation. A corrected claim with premises is a new claim, `praxis claim --key me --premise <a2> --conclusion <c>`, and the old one is set aside, and a `sign` of exit 1 from a second machine leaves a claim with premises contested.

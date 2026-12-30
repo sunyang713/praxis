@@ -19,6 +19,8 @@ flowchart LR
   px1 ---|exit 0| key
   px2 ---|exit 0| key
   px3 ---|exit 0| key
+  px4 ---|exit 0| key
+  px5 ---|exit 0| key
   px5 ---|proved| calculator
   classDef accepted fill:#d4edda,stroke:#2e7d32,color:#000
 ```
@@ -29,10 +31,10 @@ flowchart LR
   px1["px-1: The fleet has 100 nodes"]:::aside
   px2["px-2: Each node of the fleet has a capacity of 1,000 requests a second"]:::accepted
   px3["px-3: The fleet's capacity is the sum of the capacities of its nodes"]:::accepted
-  px4["px-4: The fleet's capacity is 100,000 requests a second"]:::notaccepted
+  px4["px-4: The fleet's capacity is 100,000 requests a second"]:::accepted
   px5(["px-5"]):::accepted
   px10["px-10: The fleet has 10 nodes"]:::accepted
-  px11(["px-11"]):::notaccepted
+  px11(["px-11"]):::contested
   key(("your key"))
   calculator[["calculator"]]
   px1 --> px5
@@ -46,23 +48,26 @@ flowchart LR
   px1 ---|exit 0| key
   px2 ---|exit 0| key
   px3 ---|exit 0| key
+  px4 ---|exit 0| key
+  px5 ---|exit 0| key
   px5 ---|proved| calculator
   px10 ---|exit 0| key
+  px11 ---|exit 0| key
   px11 ---|not proved| calculator
   classDef aside fill:#e2e3e5,stroke:#6c757d,stroke-dasharray:4 3,color:#000
   classDef accepted fill:#d4edda,stroke:#2e7d32,color:#000
-  classDef notaccepted fill:#e2e3e5,stroke:#6c757d,color:#000
+  classDef contested fill:#fff3cd,stroke:#b58900,color:#000
 ```
 
-The two diagrams are the capacity claims of [the fleet sample](24-fleet.md) before and after "The fleet has 10 nodes" corrects "The fleet has 100 nodes", drawn from the sample's store. px-1 is set aside. px-11 states that the new fleet size, with px-2 and px-3, implies the capacity px-4, and the calculator does not prove px-11. The calculator's proof of px-5 still counts, but px-5's premise px-1 is not accepted, so the fleet's capacity is no longer derived. Green is accepted, gray is not accepted, and gray with a dashed border is set aside. The circle is your key, and each line from a claim to it is your `sign` of exit 0 on the claim.
+The two diagrams are the capacity claims of [the fleet sample](24-fleet.md) before and after "The fleet has 10 nodes" corrects "The fleet has 100 nodes", drawn from the sample's store. px-1 is set aside. px-11 states that the new fleet size, with px-2 and px-3, implies the capacity px-4, and the calculator does not prove px-11. Your key wrote px-11, which signed exit 0 on it, so px-11 is contested and still accepted. The calculator's proof of px-5 still counts, but px-5's premise px-1 is not accepted, so px-5 no longer derives the fleet's capacity. px-4 stays accepted, because your key wrote it and because px-11 concludes it. Green is accepted, yellow is contested, and gray with a dashed border is set aside. The circle is your key, and each line from a claim to it is your `sign` of exit 0 on the claim.
 
 ## Writing a correction
 
-Write the new claim with `praxis claim`, write again each claim with premises that named the old claim, with the new claim in its place, and set the old claim aside with `praxis view aside`. Writing a claim signs exit 0 on it, so the key that writes a claim decides where the claim is accepted with no proof: write the new fact with your key, which states your judgement of it, and write the claim with premises with a key that your named view does not trust, such as the fleet sample's key named `writer`, so that it is accepted only when a machine proves it. In the fleet sample, the new claim is px-10:
+Write the new claim with `praxis claim`, write again each claim with premises that named the old claim, with the new claim in its place, and set the old claim aside with `praxis view aside`. Writing a claim signs exit 0 on it, so each claim that your key writes is accepted with no proof in every view that trusts your key: your key states your judgement of the new fact and of the claim with premises alike. A machine that runs on the claim with premises and does not prove it leaves the claim contested in your view and still accepted. A reader who looks at the claim in a view that does not trust your key believes it on a machine's proof alone. In the fleet sample, the new claim is px-10:
 
 ```sh
 praxis claim --key me "The fleet has 10 nodes"
-praxis claim --key writer --premise px-10 --premise px-2 --premise px-3 --conclusion px-4
+praxis claim --key me --premise px-10 --premise px-2 --premise px-3 --conclusion px-4
 praxis view aside px-1
 praxis work
 ```
