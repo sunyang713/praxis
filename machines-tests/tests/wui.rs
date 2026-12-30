@@ -481,6 +481,587 @@ fn the_deduction_draws_each_cell_that_a_statement_of_the_store_names() {
     );
 }
 
+fn counted(
+    lines: &[&[&str]],
+    parts: &[&str],
+    run: impl Fn(&str, &[&str]) -> (i32, Vec<u8>, Vec<u8>),
+    home: impl Fn() -> PathBuf,
+    write: impl Fn(PathBuf, &[u8]),
+) -> Vec<String> {
+    lines.iter().for_each(|line| {
+        let (code, _, said) = run("praxis", line);
+        assert_eq!(code, 0, "praxis {line:?}: {}", String::from_utf8_lossy(&said));
+    });
+    let (code, scene, said) = run("../pages/examples-wui", &["--scene", ""]);
+    assert_eq!(code, 0, "examples-wui --scene: {}", String::from_utf8_lossy(&said));
+    write(home().join("scene"), &scene);
+    parts
+        .iter()
+        .map(|part| {
+            String::from_utf8(run("/usr/bin/grep", &["-c", "-F", "-e", part, "scene"]).1).unwrap()
+        })
+        .collect()
+}
+
+#[test]
+fn the_terrain_draws_each_statement_by_the_schools_that_hold_it() {
+    let made = scratch("praxis-wui-terrain", &std::env::var_os("PATH").unwrap());
+    assert_eq!(
+        counted(
+            &[
+                &["init"][..],
+                &["key", "student"],
+                &["key", "incompatibilist"],
+                &["key", "compatibilist"],
+                &["key", "solver"],
+                &[
+                    "claim",
+                    "--key",
+                    "student",
+                    "--",
+                    "; Determinism is true: every actual act is determined.\n\
+                     (declare-sort Case 0)\n(declare-fun actual (Case) Bool)\n\
+                     (declare-fun determined (Case) Bool)\n\
+                     (assert (forall ((c Case)) (=> (actual c) (determined c))))",
+                ],
+                &[
+                    "claim",
+                    "--key",
+                    "student",
+                    "--",
+                    "; Someone has free will: some actual act is done freely.\n\
+                     (declare-sort Case 0)\n(declare-fun actual (Case) Bool)\n\
+                     (declare-fun free (Case) Bool)\n\
+                     (assert (exists ((c Case)) (and (actual c) (free c))))",
+                ],
+                &[
+                    "claim",
+                    "--key",
+                    "student",
+                    "--",
+                    "; Free will is incompatible with determinism: no determined act is done \
+                     freely.\n(declare-sort Case 0)\n(declare-fun determined (Case) Bool)\n\
+                     (declare-fun free (Case) Bool)\n\
+                     (assert (forall ((c Case)) (=> (determined c) (not (free c)))))",
+                ],
+                &[
+                    "claim",
+                    "--key",
+                    "student",
+                    "--",
+                    "; Free will is compatible with determinism: some determined act is done \
+                     freely.\n(declare-sort Case 0)\n(declare-fun determined (Case) Bool)\n\
+                     (declare-fun free (Case) Bool)\n\
+                     (assert (exists ((c Case)) (and (determined c) (free c))))",
+                ],
+                &["claim", "--key", "student", "--premise", "px-3", "--premise", "px-4"],
+                &["sign", "--key", "incompatibilist", "px-1", "0"],
+                &["sign", "--key", "incompatibilist", "px-3", "0"],
+                &["sign", "--key", "compatibilist", "px-4", "0"],
+                &["sign", "--key", "solver", "px-5", "0"],
+                &["view", "trust", "incompatibilist", "compatibilist", "solver"],
+                &["view", "name", "incompatibilist", "the incompatibilist school"],
+                &["view", "name", "compatibilist", "the compatibilist school"],
+                &["view", "name", "student", "the student"],
+            ],
+            &[
+                "title praxis-wui-terrain · terrain",
+                "button.school.",
+                "line.spoke ",
+                "button.school.middle key=",
+                "button.school.east.on key=",
+                "button.school.west.on key=",
+                "text=\"the student\" title=\"The student: it holds 4 statements and denies 0 \
+                 statements",
+                "text=\"the incompatibilist school\" title=\"The incompatibilist school: it holds \
+                 2 statements and denies 0 statements",
+                "text=\"the compatibilist school\" title=\"The compatibilist school: it holds 1 \
+                 statement and denies 0 statements",
+                "line.spoke.on ",
+                "line.notch.on ",
+                "button.mark.accepted key=px-1",
+                "button.mark.open key=px-2",
+                "button.mark.contradiction.accepted key=px-3",
+                "button.mark.contradiction.accepted key=px-4",
+                "svg.fault.live.near key=px-5",
+            ],
+            |program, line| {
+                let did = ran(&made, program, line);
+                (did.status.code().unwrap(), did.stdout, did.stderr)
+            },
+            || made.home.clone(),
+            |file, bytes| std::fs::write(file, bytes).unwrap(),
+        ),
+        [
+            "1\n", "3\n", "1\n", "1\n", "1\n", "1\n", "1\n", "1\n", "1\n", "2\n", "3\n", "1\n",
+            "1\n", "1\n", "1\n", "1\n"
+        ],
+        "the count of the scene's lines with each part: the examples' application opens the \
+         store on the terrain, whose map has three schools: the key that wrote the four \
+         statements, which the view does not trust and whose spoke is the one that is not \
+         dark, and the two keys that sign statements, each trusted and named, with a dark \
+         spoke to each and a dark tick on each of the three statements that its ground holds; \
+         the statement that one trusted school holds is an accepted mark, the \
+         statement that no school holds is a mark not accepted, the two statements that the \
+         schools hold against each other are marks in a contradiction, and the NOT of the two \
+         is a live fault line"
+    );
+}
+
+#[test]
+fn the_elimination_draws_each_item_of_evidence_and_the_hypothesis_that_it_refutes() {
+    let made = scratch("praxis-wui-elimination", &std::env::var_os("PATH").unwrap());
+    assert_eq!(
+        counted(
+            &[
+                &["init"][..],
+                &["key", "investigator"],
+                &["key", "recorder"],
+                &["key", "solver"],
+                &[
+                    "claim",
+                    "--key",
+                    "investigator",
+                    "--",
+                    "; A bird strike stopped the left engine.\n(declare-fun cause (Int) Bool)\n\
+                     (assert (= (cause 1) true))",
+                ],
+                &[
+                    "claim",
+                    "--key",
+                    "investigator",
+                    "--",
+                    "; No bird strike stopped the left engine.\n(declare-fun cause (Int) Bool)\n\
+                     (assert (= (cause 1) false))",
+                ],
+                &[
+                    "claim",
+                    "--key",
+                    "investigator",
+                    "--",
+                    "; A bird strike entails that the crew heard a bang as the power went.\n\
+                     (declare-fun entails (Int Int) Bool)\n(declare-fun observed (String) Int)\n\
+                     (assert (= (entails 1 1) (>= (observed \"bangs heard by the crew\") 1)))",
+                ],
+                &[
+                    "claim",
+                    "--key",
+                    "investigator",
+                    "--",
+                    "; The crew heard no bang as the power went.\n\
+                     (declare-fun observed (String) Int)\n\
+                     (assert (= (observed \"bangs heard by the crew\") 0))",
+                ],
+                &[
+                    "claim",
+                    "--key",
+                    "investigator",
+                    "--",
+                    "; Two fan blades have impact damage.\n(declare-fun observed (String) Int)\n\
+                     (assert (= (observed \"fan blades with impact damage\") 2))",
+                ],
+                &[
+                    "claim",
+                    "--key",
+                    "investigator",
+                    "--",
+                    "; The left tank's fuel holds 40 ppm of water.\n\
+                     (declare-fun observed (String) Int)\n\
+                     (assert (= (observed \"water in the left tank's fuel, ppm\") 40))",
+                ],
+                &[
+                    "claim",
+                    "--key",
+                    "investigator",
+                    "--",
+                    "; The left tank's fuel holds 300 ppm of water.\n\
+                     (declare-fun observed (String) Int)\n\
+                     (assert (= (observed \"water in the left tank's fuel, ppm\") 300))",
+                ],
+                &[
+                    "claim",
+                    "--key",
+                    "investigator",
+                    "--premise",
+                    "px-3",
+                    "--premise",
+                    "px-4",
+                    "--conclusion",
+                    "px-2",
+                ],
+                &["claim", "--key", "investigator", "--premise", "px-6", "--premise", "px-7"],
+                &["sign", "--key", "recorder", "px-4", "0"],
+                &["sign", "--key", "recorder", "px-6", "0"],
+                &["sign", "--key", "recorder", "px-7", "0"],
+                &["sign", "--key", "solver", "px-3", "0"],
+                &["sign", "--key", "solver", "px-8", "0"],
+                &["sign", "--key", "solver", "px-9", "0"],
+                &["view", "trust", "recorder", "solver"],
+            ],
+            &[
+                "title praxis-wui-elimination · elimination",
+                "button.evidence.accepted key=px-4",
+                "button.evidence.open key=px-5",
+                "button.evidence.contradiction.accepted.premise.lit key=px-6",
+                "button.evidence.contradiction.accepted.premise.lit key=px-7",
+                "line.arc.contradiction.lit ",
+                "line.blade.live key=px-8",
+                "div.body.fallen key=body-1",
+                "button.core.accepted.derived key=px-2",
+                "button.facet.accepted.cut key=px-3",
+                "button.name.open key=px-1 text=\"A bird strike stopped the left engine.\"",
+                "line.side.cut ",
+                "line.slash ",
+                "span.hub key=hub text=\"none stands\"",
+            ],
+            |program, line| {
+                let did = ran(&made, program, line);
+                (did.status.code().unwrap(), did.stdout, did.stderr)
+            },
+            || made.home.clone(),
+            |file, bytes| std::fs::write(file, bytes).unwrap(),
+        ),
+        [
+            "1\n", "1\n", "1\n", "1\n", "1\n", "20\n", "1\n", "1\n", "1\n", "1\n", "1\n",
+            "2\n", "1\n", "1\n"
+        ],
+        "the count of the scene's lines with each part: the examples' application opens the \
+         store on the elimination, whose rim has the item that a trusted source confirmed as \
+         accepted evidence, the item that no source confirmed as evidence not accepted, and the \
+         two items that cannot both be true as evidence in a contradiction, joined by an arc \
+         of eighteen pieces and two ends; the accepted item's line cuts the one side of the one \
+         hypothesis, which is drawn broken in two with a slash, and the hypothesis's body has \
+         fallen with its denial derived, and the hub says that none stands"
+    );
+}
+
+#[test]
+fn the_airframe_draws_the_drone_from_the_parts_that_the_store_states() {
+    let made = scratch("praxis-wui-airframe", &std::env::var_os("PATH").unwrap());
+    assert_eq!(
+        counted(
+            &[
+                &["init"][..],
+                &["key", "builder"],
+                &["key", "datasheets"],
+                &[
+                    "claim",
+                    "--key",
+                    "builder",
+                    "--",
+                    "; The drone's frame is the 5-inch frame.\n(declare-sort Part 0)\n\
+                     (declare-const |the 5-inch frame| Part)\n(declare-const frame Part)\n\
+                     (assert (= frame |the 5-inch frame|))",
+                ],
+                &[
+                    "claim",
+                    "--key",
+                    "builder",
+                    "--",
+                    "; The 5-inch frame has 4 arms.\n(declare-sort Part 0)\n\
+                     (declare-const |the 5-inch frame| Part)\n(declare-fun arms (Part) Real)\n\
+                     (assert (= (arms |the 5-inch frame|) 4))",
+                ],
+                &[
+                    "claim",
+                    "--key",
+                    "builder",
+                    "--",
+                    "; Each arm of the 5-inch frame holds its motor 110 mm from the frame's \
+                     centre.\n(declare-sort Part 0)\n(declare-const |the 5-inch frame| Part)\n\
+                     (declare-fun arm-length (Part) Real)\n\
+                     (assert (= (arm-length |the 5-inch frame|) 110))",
+                ],
+                &[
+                    "claim",
+                    "--key",
+                    "builder",
+                    "--",
+                    "; The drone's propellers are the 5-inch propeller.\n(declare-sort Part 0)\n\
+                     (declare-const |the 5-inch propeller| Part)\n\
+                     (declare-const propellers Part)\n\
+                     (assert (= propellers |the 5-inch propeller|))",
+                ],
+                &[
+                    "claim",
+                    "--key",
+                    "builder",
+                    "--",
+                    "; The 5-inch propeller is 5 inches across.\n(declare-sort Part 0)\n\
+                     (declare-const |the 5-inch propeller| Part)\n\
+                     (declare-fun diameter (Part) Real)\n\
+                     (assert (= (diameter |the 5-inch propeller|) 5))",
+                ],
+                &[
+                    "claim",
+                    "--key",
+                    "builder",
+                    "--",
+                    "; The drone's full thrust is 1800 g.\n(declare-const full-thrust Real)\n\
+                     (assert (= full-thrust 1800))",
+                ],
+                &[
+                    "claim",
+                    "--key",
+                    "builder",
+                    "--",
+                    "; The drone's all-up mass is 480 g.\n(declare-const all-up-mass Real)\n\
+                     (assert (= all-up-mass 480))",
+                ],
+                &[
+                    "claim",
+                    "--key",
+                    "builder",
+                    "--",
+                    "; The drone's all-up mass is 520 g.\n(declare-const all-up-mass Real)\n\
+                     (assert (= all-up-mass 520))",
+                ],
+                &["claim", "--key", "builder", "--premise", "px-7", "--premise", "px-8"],
+                &["sign", "--key", "datasheets", "px-1", "0"],
+                &["sign", "--key", "datasheets", "px-6", "0"],
+                &["sign", "--key", "datasheets", "px-7", "0"],
+                &["sign", "--key", "datasheets", "px-8", "0"],
+                &["sign", "--key", "datasheets", "px-9", "0"],
+                &["view", "trust", "datasheets"],
+            ],
+            &[
+                "title praxis-wui-airframe · airframe",
+                "svg.frame.part.accepted key=px-1",
+                "button.chip.part.accepted key=px-1 text=\"frame\"",
+                "line.arm ",
+                "button.rotor.part.open key=px-4",
+                "button.figure.part.accepted key=px-6",
+                "button.value.part.accepted key=px-6 text=\"▮ 1800\"",
+                "button.limit.part.contradiction.accepted.premise key=px-7",
+                "button.limit.part.contradiction.accepted.premise key=px-8",
+                "button.value.part.contradiction.accepted.premise key=px-7 text=\"— 480\"",
+                "button.value.part.contradiction.accepted.premise key=px-8 text=\"— 520\"",
+                "svg.fault.part.accepted.subject.now.live key=px-9",
+                "line.crack ",
+            ],
+            |program, line| {
+                let did = ran(&made, program, line);
+                (did.status.code().unwrap(), did.stdout, did.stderr)
+            },
+            || made.home.clone(),
+            |file, bytes| std::fs::write(file, bytes).unwrap(),
+        ),
+        [
+            "1\n", "1\n", "1\n", "4\n", "4\n", "1\n", "1\n", "1\n", "1\n", "1\n", "1\n", "1\n",
+            "1\n"
+        ],
+        "the count of the scene's lines with each part: the examples' application opens the \
+         store on the airframe, which draws the accepted frame with its chip and its four arms, \
+         the propellers that no trusted key signed as a rotor not accepted at each of the four \
+         arms, the accepted full thrust as a bar of the lift column with its value, the two \
+         all-up masses that cannot both be true as limits and values in a contradiction, and \
+         the NOT of the two as a live fault of one line"
+    );
+}
+
+#[test]
+fn the_dispatch_draws_each_report_at_the_place_that_the_store_states() {
+    let made = scratch("praxis-wui-dispatch", &std::env::var_os("PATH").unwrap());
+    assert_eq!(
+        counted(
+            &[
+                &["init"][..],
+                &["key", "planner"],
+                &["key", "telemetry"],
+                &[
+                    "claim",
+                    "--key",
+                    "planner",
+                    "--",
+                    "; The depot is 17 km east of the map's south-west corner.\n\
+                     (declare-sort Place 0)\n(declare-const depot Place)\n\
+                     (declare-fun east (Place) Int)\n(assert (= (east depot) 17))",
+                ],
+                &[
+                    "claim",
+                    "--key",
+                    "planner",
+                    "--",
+                    "; The depot is 11 km north of the map's south-west corner.\n\
+                     (declare-sort Place 0)\n(declare-const depot Place)\n\
+                     (declare-fun north (Place) Int)\n(assert (= (north depot) 11))",
+                ],
+                &[
+                    "claim",
+                    "--key",
+                    "planner",
+                    "--",
+                    "; At 06:00, the van Kestrel is at the depot.\n(declare-sort Vehicle 0)\n\
+                     (declare-sort Place 0)\n(declare-const kestrel Vehicle)\n\
+                     (declare-const depot Place)\n(declare-fun at (Vehicle Int) Place)\n\
+                     (assert (= (at kestrel 360) depot))",
+                ],
+                &[
+                    "claim",
+                    "--key",
+                    "planner",
+                    "--",
+                    "; At 06:00, the van Kestrel has 32 km of range left.\n\
+                     (declare-sort Vehicle 0)\n(declare-const kestrel Vehicle)\n\
+                     (declare-fun range (Vehicle Int) Int)\n\
+                     (assert (= (range kestrel 360) 32))",
+                ],
+                &[
+                    "claim",
+                    "--key",
+                    "planner",
+                    "--",
+                    "; At 06:00, the van Kestrel has 30 km of range left.\n\
+                     (declare-sort Vehicle 0)\n(declare-const kestrel Vehicle)\n\
+                     (declare-fun range (Vehicle Int) Int)\n\
+                     (assert (= (range kestrel 360) 30))",
+                ],
+                &[
+                    "claim",
+                    "--key",
+                    "planner",
+                    "--",
+                    "; At 06:00, the van Heron is at the depot.\n(declare-sort Vehicle 0)\n\
+                     (declare-sort Place 0)\n(declare-const heron Vehicle)\n\
+                     (declare-const depot Place)\n(declare-fun at (Vehicle Int) Place)\n\
+                     (assert (= (at heron 360) depot))",
+                ],
+                &["claim", "--key", "planner", "--premise", "px-4", "--premise", "px-5"],
+                &["sign", "--key", "telemetry", "px-1", "0"],
+                &["sign", "--key", "telemetry", "px-2", "0"],
+                &["sign", "--key", "telemetry", "px-3", "0"],
+                &["sign", "--key", "telemetry", "px-4", "0"],
+                &["sign", "--key", "telemetry", "px-5", "0"],
+                &["sign", "--key", "telemetry", "px-7", "0"],
+                &["view", "trust", "telemetry"],
+            ],
+            &[
+                "title praxis-wui-dispatch · dispatch",
+                "button.stroke.east.accepted key=px-1",
+                "button.stroke.north.accepted key=px-2",
+                "button.glyph.accepted key=px-3",
+                "button.glyph.open key=px-6",
+                "button.token.contradiction.accepted.premise key=px-4 text=\"32 km\"",
+                "button.token.contradiction.accepted.premise key=px-5 text=\"30 km\"",
+                "span.reach.contradiction.accepted.premise key=px-",
+                "button.conflict.contradiction.accepted.subject.now key=px-7",
+            ],
+            |program, line| {
+                let did = ran(&made, program, line);
+                (did.status.code().unwrap(), did.stdout, did.stderr)
+            },
+            || made.home.clone(),
+            |file, bytes| std::fs::write(file, bytes).unwrap(),
+        ),
+        ["1\n", "1\n", "1\n", "1\n", "1\n", "1\n", "1\n", "2\n", "1\n"],
+        "the count of the scene's lines with each part: the examples' application opens the \
+         store on the dispatch, whose map has the depot as a cross of its two accepted \
+         coordinates, the report that a trusted key signed as an accepted disc, the report \
+         that no trusted key signed as a disc not accepted, the two ranges of one van at one \
+         time as tokens and rings in a contradiction, and the NOT of the two as a conflict"
+    );
+}
+
+#[test]
+fn the_approach_draws_each_claim_that_the_goal_needs_at_its_state() {
+    let made = scratch("praxis-wui-approach", &std::env::var_os("PATH").unwrap());
+    assert_eq!(
+        counted(
+            &[
+                &["init"][..],
+                &["key", "planner"],
+                &["key", "ana"],
+                &[
+                    "claim",
+                    "--key",
+                    "planner",
+                    "--",
+                    "; The team blog is live with its first post.\n\
+                     (declare-fun done (String) Bool)\n\
+                     (assert (= (done \"blog launch\") true))",
+                ],
+                &[
+                    "claim",
+                    "--key",
+                    "planner",
+                    "--",
+                    "; The blog's domain points at the web host.\n\
+                     (declare-fun done (String) Bool)\n(assert (= (done \"domain\") true))",
+                ],
+                &[
+                    "claim",
+                    "--key",
+                    "planner",
+                    "--",
+                    "; The blog uses the default theme of its site generator.\n\
+                     (declare-fun done (String) Bool)\n\
+                     (assert (= (done \"default theme\") true))",
+                ],
+                &[
+                    "claim",
+                    "--key",
+                    "planner",
+                    "--",
+                    "; The blog's first post is published.\n(declare-fun done (String) Bool)\n\
+                     (assert (= (done \"first post\") true))",
+                ],
+                &[
+                    "claim",
+                    "--key",
+                    "planner",
+                    "--",
+                    "; The blog's first post is not published.\n\
+                     (declare-fun done (String) Bool)\n\
+                     (assert (= (done \"first post\") false))",
+                ],
+                &[
+                    "claim",
+                    "--key",
+                    "planner",
+                    "--premise",
+                    "px-2",
+                    "--premise",
+                    "px-3",
+                    "--premise",
+                    "px-4",
+                    "--conclusion",
+                    "px-1",
+                ],
+                &["claim", "--key", "planner", "--premise", "px-4", "--premise", "px-5"],
+                &["sign", "--key", "ana", "px-2", "0"],
+                &["sign", "--key", "ana", "px-4", "0"],
+                &["sign", "--key", "ana", "px-5", "0"],
+                &["sign", "--key", "ana", "px-6", "0"],
+                &["sign", "--key", "ana", "px-7", "0"],
+                &["view", "trust", "ana"],
+                &["view", "goal", "px-1"],
+            ],
+            &[
+                "title praxis-wui-approach · approach",
+                "button.goal.open key=px-1 text=\"blog launch\"",
+                "button.item.flight.landed.accepted key=px-2",
+                "button.item.flight.ready.open key=px-3",
+                "button.item.dot.blocked.open key=px-1",
+                "button.item.flight.conflict.contradiction.accepted key=px-4",
+                "button.item.flight.conflict.contradiction.accepted key=px-5",
+                "button.item.flight.conflict.accepted key=px-7",
+            ],
+            |program, line| {
+                let did = ran(&made, program, line);
+                (did.status.code().unwrap(), did.stdout, did.stderr)
+            },
+            || made.home.clone(),
+            |file, bytes| std::fs::write(file, bytes).unwrap(),
+        ),
+        ["1\n", "1\n", "1\n", "1\n", "1\n", "1\n", "1\n", "1\n"],
+        "the count of the scene's lines with each part: the examples' application opens the \
+         store on the approach, whose one band is the goal, not accepted; the claim that a \
+         trusted key signed has landed, the claim that nothing waits on is ready, the goal \
+         waits as a blocked dot, and the two claims that cannot both be true are in a \
+         contradiction at the top with the NOT of the two"
+    );
+}
+
 #[test]
 fn an_action_appended_to_a_served_store_reaches_the_stream() {
     let made = scratch("praxis-wui-live", &std::env::var_os("PATH").unwrap());
