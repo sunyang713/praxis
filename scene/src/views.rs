@@ -1,4 +1,3 @@
-pub mod airframe;
 pub mod approach;
 pub mod dispatch;
 pub mod river;
@@ -43,9 +42,4 @@ pub struct Surface {
     pub draw: fn(&Context<'_>) -> Result<Item, String>,
 }
 
-pub static LIST: [Surface; 4] = [
-    approach::VIEW,
-    dispatch::VIEW,
-    river::VIEW,
-    airframe::VIEW,
-];
+pub static LIST: [Surface; 3] = [approach::VIEW, dispatch::VIEW, river::VIEW];

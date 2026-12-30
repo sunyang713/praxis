@@ -1,16 +1,7 @@
-use crate::draw::{Item, item, real};
-use crate::views::{Applies, Context, Relations, Surface};
-use crate::world::{Mark, glyph};
 use praxis_log::View;
+use praxis_scene::{Applies, Item, Mark, Relations, Surface, glyph, item, real, staged};
 use std::collections::BTreeSet;
 use std::f64::consts::{FRAC_PI_2, TAU};
-
-pub const VIEW: Surface = Surface {
-    name: "airframe",
-    sheet: include_str!("airframe.css"),
-    applies,
-    draw,
-};
 
 const VOCABULARY: [&str; 6] = [
     "frame",
@@ -191,17 +182,6 @@ struct Drone {
     pushes: Vec<String>,
     packs: Vec<Pack>,
     scale: f64,
-}
-
-fn applies(relations: &Relations) -> Applies {
-    match VOCABULARY.iter().all(|name| {
-        relations
-            .get(*name)
-            .is_some_and(|members| !members.is_empty())
-    }) {
-        true => Applies::Yes,
-        false => Applies::No,
-    }
 }
 
 fn rank(whole: &View, id: &str) -> usize {
@@ -578,7 +558,20 @@ const LEGEND: &str = "The drone is drawn from above to scale from the parts that
                       with an accepted claim in focus a notch marks each part that would stop \
                       being accepted if it were set aside.";
 
-fn draw(context: &Context<'_>) -> Result<Item, String> {
+pub const VIEW: Surface = Surface {
+    name: "airframe",
+    sheet: include_str!("airframe.css"),
+    applies: |relations| {
+        match VOCABULARY.iter().all(|name| {
+            relations
+                .get(*name)
+                .is_some_and(|members| !members.is_empty())
+        }) {
+            true => Applies::Yes,
+            false => Applies::No,
+        }
+    },
+    draw: |context| {
     let (whole, read) = (context.whole, context.read);
     let relations = &context.end.view.relations;
     let plane = drone(relations, whole);
@@ -1318,7 +1311,7 @@ fn draw(context: &Context<'_>) -> Result<Item, String> {
                 .collect::<Vec<Item>>()
         })
         .collect();
-    Ok(crate::draw::staged("craft", field, [
+    Ok(staged("craft", field, [
         item("div", "card").key("card").with(card),
         item("p", "title").key("title").text(&heading),
         item("p", "verdict").key("verdict").text(&verdict),
@@ -1326,4 +1319,5 @@ fn draw(context: &Context<'_>) -> Result<Item, String> {
         item("div", "acts").key("acts").with(acts),
         item("p", "legend").key("legend").text(LEGEND),
     ]))
-}
+    },
+};

@@ -114,8 +114,10 @@ pub const COMMANDS: [(&str, &str, &str); 21] = [
          the wheel or a pinch on a trackpad zooms it, and a double click off its marks \
          returns it to the whole. Every store has the hood: the graph of \
          its claims, their premises and conclusions, and their sign actions, in the words of \
-         SPEC. A store whose statements a view reads opens on that view, as the example of the \
-         drone opens on its airframe, and lifting the hood keeps the position, the focus, the trust, and the claims \
+         SPEC. A store opens on a page that reads its statements, where the application has \
+         one, or else on the argument, which draws the proof tree of each goal, where its \
+         named view has a goal, or else on the hood, and lifting the hood keeps the position, \
+         the focus, the trust, and the claims \
          set aside. With --view NAME, the page reads with the named view NAME, a file in \
          .praxis/views/ in the store's folder, of the lines trust KEY, to KEY ID, aside ID, goal ID, \
          assign KEY QUERY, machine KEY HASH, and name KEY NAME. One --view applies \

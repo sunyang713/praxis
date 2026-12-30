@@ -6,3 +6,5 @@ pub mod score;
 pub mod terrain;
 #[path = "../hypotheses/elimination.rs"]
 pub mod elimination;
+#[path = "../drone/airframe.rs"]
+pub mod airframe;
