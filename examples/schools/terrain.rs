@@ -1,16 +1,7 @@
-use crate::draw::{Item, item, real};
-use crate::views::{Applies, Context, Relations, Surface};
-use crate::world::{Mark, glyph};
 use praxis_log::{Action, Exit, Log, View, provenance};
+use praxis_scene::{Applies, Item, Mark, Surface, glyph, item, real, staged};
 use std::collections::{BTreeMap, BTreeSet};
 use std::f64::consts::{FRAC_PI_2, TAU};
-
-pub const VIEW: Surface = Surface {
-    name: "terrain",
-    sheet: include_str!("terrain.css"),
-    applies,
-    draw,
-};
 
 const VOCABULARY: [&str; 2] = ["Case", "actual"];
 
@@ -103,19 +94,6 @@ struct Debate<'a> {
 type Placed<'a> = BTreeMap<&'a String, [f64; 2]>;
 
 type Sets<'a> = BTreeMap<&'a String, Vec<usize>>;
-
-fn applies(relations: &Relations) -> Applies {
-    let declared: BTreeSet<&str> = relations
-        .get("declares")
-        .into_iter()
-        .flatten()
-        .map(|(_, symbol)| symbol.as_str())
-        .collect();
-    match VOCABULARY.iter().all(|word| declared.contains(word)) {
-        true => Applies::Yes,
-        false => Applies::No,
-    }
-}
 
 fn shape(view: &View, id: &str) -> Option<Shape> {
     view.claims.get(id).map(|entry| {
@@ -496,7 +474,22 @@ fn worded(states: &[&str]) -> String {
     .join(" ")
 }
 
-fn draw(context: &Context<'_>) -> Result<Item, String> {
+pub const VIEW: Surface = Surface {
+    name: "terrain",
+    sheet: include_str!("terrain.css"),
+    applies: |relations| {
+        let declared: BTreeSet<&str> = relations
+            .get("declares")
+            .into_iter()
+            .flatten()
+            .map(|(_, symbol)| symbol.as_str())
+            .collect();
+        match VOCABULARY.iter().all(|word| declared.contains(word)) {
+            true => Applies::Yes,
+            false => Applies::No,
+        }
+    },
+    draw: |context| {
     let (whole, read) = (context.whole, context.read);
     let debate = debated(whole);
     let schools: &[&String] = &debate.schools;
@@ -1286,11 +1279,12 @@ fn draw(context: &Context<'_>) -> Result<Item, String> {
                 .chain(labels)
                 .chain(marks),
         );
-    Ok(crate::draw::staged("debate", field, [
+    Ok(staged("debate", field, [
         item("div", "questions").key("questions").with(questions),
         item("p", "subject").key("subject").text(&heading),
         item("p", "verdict").key("verdict").text(&verdict),
         item("div", "routes").key("routes").with(routes),
         item("p", "legend").key("legend").text(LEGEND),
     ]))
-}
+    },
+};

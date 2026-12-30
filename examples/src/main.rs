@@ -14,7 +14,11 @@ fn main() -> std::process::ExitCode {
             }
         },
         |path, text| std::fs::write(path, text).unwrap(),
-        &[praxis_examples::deduction::VIEW, praxis_examples::score::VIEW],
+        &[
+            praxis_examples::deduction::VIEW,
+            praxis_examples::score::VIEW,
+            praxis_examples::terrain::VIEW,
+        ],
         &[],
     )
 }

@@ -57,7 +57,7 @@ A strategy is a program that decides which claims to write. The claims that it w
 
 ## Demos
 
-Each demo is a read-only example store. The site's application opens a store on a view of its own where one applies to it, as the Sudoku opens on its deduction, a page of the examples, and the schools on their terrain, and every store has the hood under it: the graph of its claims in SPEC's words.
+Each demo is a read-only example store. The site's application opens a store on a view of its own where one applies to it, as the Sudoku opens on its deduction and the schools on their terrain, two pages of the examples, and every store has the hood under it: the graph of its claims in SPEC's words.
 
 - 28 [The Sudoku](28-sudoku.md): two puzzles that a Python script solves by two rules and by supposing a digit and refuting it, each step proved by a machine that computes, drawn as the board filling in with each cell opened on the cells that force it; <a href="../stores/?store=sudoku">the published puzzle</a> and <a href="../stores/?store=sudoku-2">the second</a>.
 
