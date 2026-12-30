@@ -4,3 +4,5 @@ pub mod deduction;
 pub mod score;
 #[path = "../schools/terrain.rs"]
 pub mod terrain;
+#[path = "../hypotheses/elimination.rs"]
+pub mod elimination;

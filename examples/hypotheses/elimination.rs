@@ -1,15 +1,6 @@
-use crate::draw::{Item, item, real};
-use crate::views::{Applies, Context, Relations, Surface};
-use crate::world::{Mark, Read};
 use praxis_log::{Action, Claim, View, provenance};
+use praxis_scene::{Applies, Item, Mark, Read, Surface, item, real, staged};
 use std::collections::{BTreeMap, BTreeSet};
-
-pub const VIEW: Surface = Surface {
-    name: "elimination",
-    sheet: include_str!("elimination.css"),
-    applies,
-    draw,
-};
 
 const NAMES: [&str; 5] = ["cause", "cause-1", "entails-1", "entails-2", "observed-1"];
 
@@ -121,17 +112,6 @@ enum Subject<'a> {
     Rule(&'a String),
     Conflict(usize),
     Exhausted(&'a String),
-}
-
-fn applies(relations: &Relations) -> Applies {
-    if NAMES
-        .iter()
-        .all(|name| relations.get(*name).is_some_and(|pairs| !pairs.is_empty()))
-    {
-        Applies::Yes
-    } else {
-        Applies::No
-    }
 }
 
 fn ranked(value: &str) -> Rank {
@@ -455,7 +435,20 @@ fn voices<'a>(read: &'a Read, claim: &str, sign: &dyn Fn(&'a Action) -> Vec<&'a 
         )
 }
 
-fn draw(context: &Context<'_>) -> Result<Item, String> {
+pub const VIEW: Surface = Surface {
+    name: "elimination",
+    sheet: include_str!("elimination.css"),
+    applies: |relations| {
+        if NAMES
+            .iter()
+            .all(|name| relations.get(*name).is_some_and(|pairs| !pairs.is_empty()))
+        {
+            Applies::Yes
+        } else {
+            Applies::No
+        }
+    },
+    draw: |context| {
     let read = context.read;
     let end = &context.end.view;
     let case = case(end);
@@ -1485,7 +1478,7 @@ fn draw(context: &Context<'_>) -> Result<Item, String> {
             .chain(marks)
             .chain(bodies),
         );
-    Ok(crate::draw::staged("trial", field, [
+    Ok(staged("trial", field, [
         item("div", "why").key("why").with(
             said.iter()
                 .enumerate()
@@ -1493,4 +1486,5 @@ fn draw(context: &Context<'_>) -> Result<Item, String> {
         ),
         item("p", "legend").key("legend").text(LEGEND),
     ]))
-}
+    },
+};

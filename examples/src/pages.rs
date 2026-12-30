@@ -3,5 +3,6 @@ fn main() {
         praxis_examples::deduction::VIEW,
         praxis_examples::score::VIEW,
         praxis_examples::terrain::VIEW,
+        praxis_examples::elimination::VIEW,
     ]);
 }
