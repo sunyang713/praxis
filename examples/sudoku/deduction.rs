@@ -4,21 +4,21 @@ use std::collections::{BTreeMap, BTreeSet};
 
 const REACH: usize = 9;
 
-const SIDE: f64 = 52.0;
+const WIDE: f64 = 368.0;
 
-const MARGIN: f64 = 10.0;
+const HIGH: f64 = 221.0;
 
-const RING: f64 = 19.0;
+const FROM: f64 = 10.0;
 
-const CLEAR: f64 = 7.0;
+const CLEAR: f64 = 5.0;
 
-const GLYPH: [f64; 2] = [22.0, 30.0];
+const OUT: [f64; 2] = [12.0, 11.0];
 
 const DOT: f64 = 5.0;
 
-const SEAM: f64 = 8.0;
+const INSET: f64 = 3.2;
 
-const GAUGE: f64 = 14.0;
+const GAUGE: f64 = 6.6;
 
 const LEGEND: &str = "A bold digit is proved by a machine, and a regular digit is derived, with a bar \
                       as tall as the chain of steps beneath it. A hollow digit is written and not \
@@ -28,8 +28,10 @@ const LEGEND: &str = "A bold digit is proved by a machine, and a regular digit i
                       premise in its row, column, or box to the digit that the premise rules out, \
                       a ring marks each premise, a dashed ring a premise beyond them, and a dotted \
                       strike a digit that the rule rules out through those. The box lines are the \
-                      rule, the outer frame is the goal, and a notched corner marks a cell that \
-                      would stop being accepted if the focus were set aside.";
+                      rule and the board's outer edge is the goal, and the two buttons above this \
+                      text name them. A bar at a cell's right marks the cell of the current action, \
+                      and a notched corner marks a cell that would stop being accepted if the focus \
+                      were set aside. Zooming in moves the cells apart under digits of one size.";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 struct Spot {
@@ -125,30 +127,34 @@ fn unit(side: usize, one: Spot, other: Spot) -> Option<Unit> {
     }
 }
 
-fn corner(at: Spot) -> [f64; 2] {
-    [real(at.across) * SIDE, real(at.down) * SIDE]
+fn corner([across, down]: [f64; 2], at: Spot) -> [f64; 2] {
+    [real(at.across) * across, real(at.down) * down]
 }
 
-fn slot(side: usize, digit: usize) -> [f64; 4] {
+fn slot([across, down]: [f64; 2], side: usize, digit: usize) -> [f64; 2] {
     let width = side.max(1);
-    let step = SIDE / real(width);
     let index = digit.saturating_sub(1);
+    let share = |place: usize, spread: f64| -> f64 {
+        0.5 + (real(place) - real(width - 1) / 2.0) * spread / real(width)
+    };
     [
-        real(index % width) * step,
-        real(index / width) * step,
-        step,
-        step,
+        across * share(index % width, 0.75),
+        down * share(index / width, 0.9),
     ]
+}
+
+fn about([x, y]: [f64; 2], [wide, high]: [f64; 2]) -> [f64; 4] {
+    [x - wide / 2.0, y - high / 2.0, wide, high]
 }
 
 fn ray(from: [f64; 2], to: [f64; 2]) -> Option<[f64; 4]> {
     let [across, down] = [to[0] - from[0], to[1] - from[1]];
     let length = across.hypot(down);
-    (length > RING + CLEAR).then(|| {
+    (length > FROM + CLEAR).then(|| {
         let [x, y] = [across / length, down / length];
         [
-            from[0] + x * RING,
-            from[1] + y * RING,
+            from[0] + x * FROM,
+            from[1] + y * FROM,
             to[0] - x * CLEAR,
             to[1] - y * CLEAR,
         ]
@@ -320,10 +326,10 @@ pub const VIEW: Surface = Surface {
     };
     let side = board.side;
     let digits = side * side;
-    let (wide, high) = (
-        real(board.columns.len()) * SIDE,
-        real(board.rows.len()) * SIDE,
-    );
+    let size = [
+        WIDE / real(board.columns.len().max(1)),
+        HIGH / real(board.rows.len().max(1)),
+    ];
     let subject = subject(context);
     let here = subject
         .as_ref()
@@ -457,22 +463,84 @@ pub const VIEW: Surface = Surface {
         };
         format!("{} {}{how}", (context.reading)(id), worded(&states))
     };
+    let ruled = |other: usize| -> (&'static str, String) {
+        match direct.get(&other) {
+            Some((premise, way)) => (
+                "direct",
+                format!(
+                    "{other} is ruled out here by the {other} at {}, in the same {}",
+                    board
+                        .spot
+                        .get(*premise)
+                        .map_or_else(String::new, |at| named(*at)),
+                    way.word()
+                ),
+            ),
+            None => (
+                "far",
+                format!(
+                    "{other} is ruled out here by the rule, through premises beyond this \
+                     cell's row, column, and box"
+                ),
+            ),
+        }
+    };
+    let born = |id: &String| read.view.claims.contains_key(id);
+    let figure = |id: &String| -> Vec<usize> {
+        match board.digit.get(id) {
+            Some(digit) => match number(digit, side) {
+                Some(digit) => vec![digit],
+                None => Vec::new(),
+            },
+            None => Vec::new(),
+        }
+    };
+    let stated: BTreeSet<usize> = match opened {
+        Some(opened) => board
+            .spot
+            .iter()
+            .filter(|(id, at)| **at == opened.at && born(id))
+            .flat_map(|(id, _)| figure(id))
+            .collect(),
+        None => BTreeSet::new(),
+    };
     let glyph = |id: &String, index: usize, count: usize| -> Item {
-        let keyed = opened.filter(|opened| opened.claim == id);
-        let place = keyed.map_or_else(
-            || {
-                [
-                    (SIDE - real(count) * GLYPH[0]) / 2.0 + real(index) * GLYPH[0],
-                    (SIDE - GLYPH[1]) / 2.0,
-                    GLYPH[0],
-                    GLYPH[1],
-                ]
-            },
-            |opened| {
-                let [x, y, w, h] = slot(side, opened.digit);
-                [x + 1.0, y + 1.0, w - 2.0, h - 2.0]
-            },
-        );
+        let open: Vec<(bool, usize)> = match opened {
+            Some(opened) => figure(id)
+                .into_iter()
+                .filter(|_| board.spot.get(id) == Some(&opened.at) && born(id))
+                .map(|digit| (opened.claim == id, digit))
+                .collect(),
+            None => Vec::new(),
+        };
+        let (place, kinds, said) = match open.as_slice() {
+            [(true, digit), ..] => (
+                about(slot(size, side, *digit), [14.0, 13.0]),
+                vec!["keyed"],
+                String::new(),
+            ),
+            [(false, digit), ..] => {
+                let (kind, title) = ruled(*digit);
+                (
+                    about(slot(size, side, *digit), OUT),
+                    vec!["struck", kind],
+                    format!(" {title}."),
+                )
+            }
+            [] => (
+                about(
+                    [
+                        size[0] / 2.0
+                            + (real(index) - real(count.max(1) - 1) / 2.0)
+                                * ((size[0] * 0.75 - 9.5) / real(count.max(2) - 1)).min(14.4),
+                        size[1] / 2.0,
+                    ],
+                    [18.0, 28.0],
+                ),
+                Vec::new(),
+                String::new(),
+            ),
+        };
         let ring = match (premises.contains(id), here.is_some(), reach(id).is_some()) {
             (false, ..) => None,
             (true, true, false) => Some("premise far"),
@@ -481,78 +549,60 @@ pub const VIEW: Surface = Surface {
         let classes = std::iter::once("digit")
             .chain(read.states(id))
             .chain(ring)
-            .chain(keyed.map(|_| "keyed"))
+            .chain(kinds)
             .collect::<Vec<&str>>()
             .join(" ");
         item("button", &classes)
             .key(id)
             .text(board.digit.get(id).map_or("", |digit| digit.as_str()))
-            .title(&titled(id))
+            .title(&format!("{}{said}", titled(id)))
             .to(&(context.to)(&format!("focus {}", (context.label)(id))))
             .place(place)
     };
-    let gauge = |ids: &[&String]| -> Option<Item> {
-        ids.iter()
-            .filter(|id| read.states(id).contains(&"derived"))
-            .filter_map(|id| context.depths.get(*id))
+    let gauge = |at: Spot| -> Vec<Item> {
+        match board
+            .spot
+            .iter()
+            .filter(|(id, there)| **there == at && read.states(id).contains(&"derived"))
+            .filter_map(|(id, _)| context.depths.get(*id))
             .max()
-            .map(|depth| {
-                let tall = (SIDE - GAUGE) * real(*depth) / real(deepest);
-                item("span", "gauge").key("gauge").place([
-                    5.0,
-                    SIDE - GAUGE / 2.0 - tall,
-                    2.0,
-                    tall,
-                ])
-            })
+        {
+            Some(depth) => {
+                let [x, y] = corner(size, at);
+                let foot = y + size[1] - GAUGE / 2.0;
+                vec![
+                    item("line", "gauge")
+                        .key(&format!("gauge {} {}", at.down, at.across))
+                        .place([
+                            x + INSET,
+                            foot,
+                            x + INSET,
+                            foot - (size[1] - GAUGE) * real(*depth) / real(deepest),
+                        ]),
+                ]
+            }
+            None => Vec::new(),
+        }
     };
     let pips = |open: &[usize]| -> Vec<Item> {
         open.iter()
             .map(|digit| {
-                let [x, y, w, h] = slot(side, *digit);
-                item("span", "pip").key(&format!("pip {digit}")).place([
-                    x + (w - DOT) / 2.0,
-                    y + (h - DOT) / 2.0,
-                    DOT,
-                    DOT,
-                ])
+                item("span", "pip")
+                    .key(&format!("pip {digit}"))
+                    .place(about(slot(size, side, *digit), [DOT, DOT]))
             })
             .collect()
     };
     let outs = |opened: Opened| -> Vec<Item> {
         (1..=digits)
-            .filter(|other| *other != opened.digit)
+            .filter(|other| *other != opened.digit && !stated.contains(other))
             .map(|other| {
-                let [x, y, w, h] = slot(side, other);
-                let (class, title) = direct.get(&other).map_or_else(
-                    || {
-                        (
-                            "out far",
-                            format!(
-                                "{other} is ruled out here by the rule, through premises beyond \
-                                 this cell's row, column, and box"
-                            ),
-                        )
-                    },
-                    |(premise, way)| {
-                        (
-                            "out direct",
-                            format!(
-                                "{other} is ruled out here by the {other} at {}, in the same {}",
-                                board
-                                    .spot
-                                    .get(*premise)
-                                    .map_or_else(String::new, |at| named(*at)),
-                                way.word()
-                            ),
-                        )
-                    },
-                );
-                item("span", class)
+                let (kind, title) = ruled(other);
+                item("span", &format!("out {kind}"))
                     .key(&format!("out {other}"))
                     .text(&other.to_string())
                     .title(&title)
-                    .place([x + 1.0, y + 1.0, w - 2.0, h - 2.0])
+                    .place(about(slot(size, side, other), OUT))
             })
             .collect()
     };
@@ -603,48 +653,72 @@ pub const VIEW: Surface = Surface {
                     .map_or("", |value| value.as_str())
             ))
             .title(&title)
-            .place([corner(at)[0], corner(at)[1], SIDE, SIDE])
+            .place([
+                corner(size, at)[0],
+                corner(size, at)[1],
+                size[0],
+                size[1],
+            ])
             .with(
-                ids.iter()
-                    .enumerate()
-                    .map(|(index, id)| glyph(id, index, ids.len()))
-                    .chain(gauge(&ids))
-                    .chain(pips(&open))
-                    .chain(
-                        opened
-                            .filter(|opened| opened.at == at)
-                            .map_or_else(Vec::new, &outs),
-                    ),
+                std::iter::once(
+                    item("span", "face")
+                        .key("face")
+                        .place([0.0, 0.0, size[0], size[1]])
+                        .with([item("span", "inner").key("inner")]),
+                )
+                .chain(
+                    ids.iter()
+                        .enumerate()
+                        .map(|(index, id)| glyph(id, index, ids.len())),
+                )
+                .chain(pips(&open))
+                .chain(
+                    opened
+                        .filter(|opened| opened.at == at)
+                        .map_or_else(Vec::new, &outs),
+                ),
             )
     };
-    let cells: Vec<Item> = (0..board.rows.len())
+    let spots: Vec<Spot> = (0..board.rows.len())
         .flat_map(|down| (0..board.columns.len()).map(move |across| Spot { down, across }))
-        .map(&cell)
         .collect();
-    let rays: Vec<Item> = opened.map_or_else(Vec::new, |opened| {
-        let [x, y] = corner(opened.at);
-        near.iter()
-            .filter_map(|(premise, way)| {
-                let [across, down] = corner(*board.spot.get(*premise)?);
-                let target = number(board.digit.get(*premise)?, side).map_or(
-                    [x + SIDE / 2.0, y + SIDE / 2.0],
-                    |digit| {
-                        let [left, top, w, h] = slot(side, digit);
-                        [x + left + w / 2.0, y + top + h / 2.0]
-                    },
-                );
-                let ends = ray([across + SIDE / 2.0, down + SIDE / 2.0], target)?;
-                Some(
-                    item(
-                        "line",
-                        &format!("ray {}{}", way.word(), if live { " live" } else { "" }),
-                    )
-                    .key(&format!("{premise}>{}", opened.claim))
-                    .place(ends),
-                )
-            })
-            .collect()
-    });
+    let cells: Vec<Item> = spots.iter().copied().map(&cell).collect();
+    let rays: Vec<Item> = match opened {
+        Some(opened) => {
+            let [x, y] = corner(size, opened.at);
+            near.iter()
+                .flat_map(|(premise, way)| match board.spot.get(*premise) {
+                    Some(there) => {
+                        let [across, down] = corner(size, *there);
+                        let [left, top] = match figure(premise).as_slice() {
+                            [digit, ..] => slot(size, side, *digit),
+                            [] => [size[0] / 2.0, size[1] / 2.0],
+                        };
+                        match ray(
+                            [across + size[0] / 2.0, down + size[1] / 2.0],
+                            [x + left, y + top],
+                        ) {
+                            Some(ends) => vec![
+                                item(
+                                    "line",
+                                    &format!(
+                                        "ray {}{}",
+                                        way.word(),
+                                        if live { " live" } else { "" }
+                                    ),
+                                )
+                                .key(&format!("{premise}>{}", opened.claim))
+                                .place(ends),
+                            ],
+                            None => Vec::new(),
+                        }
+                    }
+                    None => Vec::new(),
+                })
+                .collect()
+        }
+        None => Vec::new(),
+    };
     let bare = |id: &String| -> bool {
         !board.spot.contains_key(id)
             && end
@@ -693,48 +767,92 @@ pub const VIEW: Surface = Surface {
             .collect::<Vec<&str>>()
             .join(" ")
     };
-    let ruled: Vec<Item> = match (rule, side > 0) {
-        (Some(id), true) => {
-            let downs = (1..board.columns.len() / side).map(|count| {
-                item("span", "seam down")
-                    .key(&format!("seam down {count}"))
-                    .place([real(count * side) * SIDE - SEAM / 2.0, 0.0, SEAM, high])
-            });
-            let acrosses = (1..board.rows.len() / side).map(|count| {
-                item("span", "seam across")
-                    .key(&format!("seam across {count}"))
-                    .place([0.0, real(count * side) * SIDE - SEAM / 2.0, wide, SEAM])
-            });
-            vec![
-                item("button", &framed(id, "rule"))
-                    .key(id)
-                    .title(&format!(
-                        "The rule{}: {} {}",
-                        match rules.as_slice() {
-                            [_] => "",
-                            _ => ", of which this is one statement",
-                        },
-                        (context.reading)(id),
-                        worded(&read.states(id))
-                    ))
-                    .to(&(context.to)(&format!("focus {}", (context.label)(id))))
-                    .place([0.0, 0.0, wide, high])
-                    .with(downs.chain(acrosses)),
-            ]
-        }
-        (Some(_), false) | (None, _) => Vec::new(),
+    let focusing =
+        |id: &String| -> String { (context.to)(&format!("focus {}", (context.label)(id))) };
+    let ruling: Vec<(&String, String)> = match rule {
+        Some(id) => vec![(
+            id,
+            format!(
+                "The rule{}: {} {}",
+                match rules.as_slice() {
+                    [_] => "",
+                    _ => ", of which this is one statement",
+                },
+                (context.reading)(id),
+                worded(&read.states(id))
+            ),
+        )],
+        None => Vec::new(),
     };
-    let framing = goal.map(|id| {
-        item("button", &framed(id, "goal"))
-            .key(id)
-            .title(&format!(
+    let aiming: Vec<(&String, String)> = match goal {
+        Some(id) => vec![(
+            id,
+            format!(
                 "The goal: {} {}",
                 (context.reading)(id),
                 worded(&read.states(id))
-            ))
-            .to(&(context.to)(&format!("focus {}", (context.label)(id))))
-            .place([0.0, 0.0, wide + 2.0 * MARGIN, high + 2.0 * MARGIN])
-    });
+            ),
+        )],
+        None => Vec::new(),
+    };
+    let lines: Vec<Item> = [
+        ("down", board.columns.len(), [size[0], 0.0, 0.0, HIGH]),
+        ("across", board.rows.len(), [0.0, size[1], WIDE, 0.0]),
+    ]
+    .into_iter()
+    .flat_map(|(word, last, [right, below, wide, high])| {
+        (0..=last).map(move |count| {
+            (
+                format!("{word} {count}"),
+                count == 0 || count == last,
+                side > 0 && count % side == 0,
+                [
+                    real(count) * right,
+                    real(count) * below,
+                    real(count) * right + wide,
+                    real(count) * below + high,
+                ],
+            )
+        })
+    })
+    .flat_map(|(key, outer, boxed, place)| {
+        let (kind, shown): (&'static str, &[(&String, String)]) = match (outer, boxed) {
+            (true, _) => ("edge", aiming.as_slice()),
+            (false, true) => ("seam", ruling.as_slice()),
+            (false, false) => ("thin", &[]),
+        };
+        match shown {
+            [(id, title), ..] => vec![
+                item("line", &framed(id, kind))
+                    .key(&key)
+                    .title(title)
+                    .to(&focusing(id))
+                    .place(place),
+                item("line", "hit")
+                    .key(&format!("hit {key}"))
+                    .title(title)
+                    .to(&focusing(id))
+                    .place(place),
+            ],
+            [] => vec![item("line", "thin").key(&key).place(place)],
+        }
+    })
+    .collect();
+    let chips: Vec<Item> = [("chip goal", "goal", &aiming), ("chip rule", "rule", &ruling)]
+        .into_iter()
+        .flat_map(|(kind, word, shown)| {
+            shown
+                .iter()
+                .map(|(id, title)| {
+                    item("button", &framed(id, kind))
+                        .key(id)
+                        .text(word)
+                        .title(title)
+                        .to(&focusing(id))
+                })
+                .collect::<Vec<Item>>()
+        })
+        .collect();
     let lost: String = {
         let cells = fall
             .iter()
@@ -868,19 +986,26 @@ pub const VIEW: Surface = Surface {
     });
     let field = item("div", "field")
         .key("field")
-        .place([0.0, 0.0, wide + 2.0 * MARGIN, high + 2.0 * MARGIN])
+        .place([0.0, 0.0, WIDE, HIGH])
         .with(
-            framing.into_iter().chain([item("div", "board")
-                .key("board")
-                .place([MARGIN, MARGIN, wide, high])
-                .with(
-                    ruled.into_iter().chain(cells).chain([item("svg", "rays")
-                        .key("rays")
-                        .place([0.0, 0.0, wide, high])
-                        .with(rays)]),
-                )]),
+            std::iter::once(
+                item("svg", "lines")
+                    .key("lines")
+                    .place([0.0, 0.0, WIDE, HIGH])
+                    .with(
+                        lines
+                            .into_iter()
+                            .chain(spots.iter().copied().flat_map(&gauge)),
+                    ),
+            )
+            .chain(cells)
+            .chain([item("svg", "rays")
+                .key("rays")
+                .place([0.0, 0.0, WIDE, HIGH])
+                .with(rays)]),
         );
     Ok(staged("puzzle", field, [
+        item("div", "marks").key("marks").with(chips),
         item("p", "caption").key("caption").text(&caption),
         item("p", "legend").key("legend").text(LEGEND),
     ]))
