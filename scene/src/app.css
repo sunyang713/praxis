@@ -19,21 +19,23 @@ button:hover, select:hover, input:hover { box-shadow: inset 0 0 0 1px var(--ink)
 .claim { display: grid; grid-template-columns: 2ch auto minmax(0, 1fr); gap: 1ch; width: 100%; background: none; box-shadow: none; }
 .claim:hover { box-shadow: inset 2px 0 var(--ink); }
 .said { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.rows { display: grid; gap: 2px; padding: calc(var(--u) / 2) var(--u); box-shadow: inset 0 -1px var(--rule); }
+.rows { position: relative; display: grid; gap: 2px; padding: calc(var(--u) / 2) var(--u); box-shadow: inset 0 -1px var(--rule); }
 .rows > * { min-width: 0; }
-.strip { display: flex; flex-wrap: wrap; align-items: start; gap: 2px 1ch; min-height: var(--u); padding-left: 10ch; line-height: var(--u); }
-.strip > .name { flex: none; width: 9ch; margin-left: -10ch; }
-.strip .switch { flex: 0 1 auto; min-width: 0; max-width: 100%; }
+.strip { display: flex; flex-wrap: nowrap; align-items: center; gap: 2px 1ch; height: var(--u); line-height: var(--u); overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+.strip::-webkit-scrollbar { display: none; }
+.strip > .name { flex: none; position: sticky; left: 0; z-index: 1; width: 10ch; margin-right: -1ch; background: var(--paper); }
+.strip .switch, .strip .none { flex: none; }
 .trust .switch { display: inline-flex; align-items: center; gap: .75ch; white-space: nowrap; }
 .trust .switch.key { padding: 0 1.25ch; border-radius: calc(var(--u) / 2); }
 .trust .switch.key.machine { border-radius: 0; }
 .trust .held { flex: none; }
 .trust .kind { flex: none; padding: 0 .5ch; font-size: 11px; line-height: 14px; color: var(--muted); box-shadow: inset 0 0 0 1px var(--muted); }
-.trust .words { display: flex; flex: 0 1 auto; flex-wrap: wrap; align-content: start; column-gap: 1ch; min-width: 0; height: var(--u); overflow: hidden; }
-.trust .called { flex: 0 1 auto; min-width: min(28ch, 100%); max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.trust .words { display: flex; flex: 0 1 auto; flex-wrap: nowrap; column-gap: 1ch; min-width: 0; height: var(--u); overflow: hidden; }
+.trust .called { flex: none; }
 .trust .deed { flex: none; }
-.strip.aside .switch, .strip.goal .switch { height: auto; min-height: var(--u); white-space: normal; overflow-wrap: anywhere; }
-.readout { height: var(--u); line-height: var(--u); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.strip.aside .switch, .strip.goal .switch { white-space: nowrap; }
+.readout { position: absolute; top: 100%; left: var(--u); z-index: 2; max-width: calc(100% - 2 * var(--u)); height: var(--u); padding: 0 .75ch; line-height: var(--u); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; background: var(--surface); box-shadow: inset 0 0 0 1px var(--rule); }
+.readout:empty { display: none; }
 .middle { position: relative; min-height: 0; overflow: hidden; }
 .surface { position: absolute; inset: 0; z-index: 0; overflow: auto; }
 .surface.own { display: grid; grid-template-columns: minmax(0, 40ch) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); overflow: hidden; }
@@ -63,6 +65,13 @@ button:hover, select:hover, input:hover { box-shadow: inset 0 0 0 1px var(--ink)
 .tick.past::before { border-color: var(--ink); color: var(--ink); }
 .tick.now::after { content: ""; position: absolute; top: 0; bottom: 0; right: 0; width: 0; border-right: 2px solid var(--ink); }
 .tick.hit { box-shadow: inset 0 -3px var(--ink); }
+.ticks[data-run] .tick { transform: translateX(-50%); }
+.ticks[data-run] .tick:hover { background: none; }
+.ticks[data-run] .tick[data-run] { flex: 0 0 10px; margin: 0 -5px; transform: none; pointer-events: none; }
+.ticks[data-run] .tick[data-run]::before { visibility: hidden; }
+.ticks[data-run] .tick.not-proved { z-index: 1; }
+.ticks[data-run] .tick.not-proved::before { visibility: visible; width: 8px; font-size: 12px; text-align: center; background: var(--paper); }
+.ticks[data-run] .tick.now::after { z-index: 2; }
 .stage { position: relative; min-width: 0; min-height: 0; overflow: hidden; cursor: grab; touch-action: none; user-select: none; }
 .surface.hood > .stage { position: absolute; inset: 0; }
 .stage:active { cursor: grabbing; }

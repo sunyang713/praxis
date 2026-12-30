@@ -344,25 +344,12 @@ fn page(site: &Site) -> String {
     format!(
         "<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n\
          <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n\
-         <title>Praxis</title>\n<style>\n{TOKENS}{}{}</style>\n</head>\n<body>\n\
+         <title>Praxis</title>\n<style>\n{TOKENS}{}</style>\n</head>\n<body>\n\
          <div id=\"app\"></div>\n<script type=\"module\">\n\
          import init, {{ {} }} from \"./praxis_islands.js\";\n\
          await init({{ module_or_path: new URL(\"./praxis_islands_bg.wasm\", import.meta.url) }});\n\
          {}</script>\n</body>\n</html>\n",
         sheets(site.pages),
-        ".rows .strip { flex-wrap: nowrap; align-items: center; height: var(--u); padding-left: 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }\n\
-         .rows .strip::-webkit-scrollbar { display: none; }\n\
-         .rows .strip > .name { position: sticky; left: 0; z-index: 1; width: 10ch; margin-left: 0; margin-right: -1ch; background: var(--paper); }\n\
-         .rows .strip .switch, .rows .strip .none { flex: none; max-width: none; }\n\
-         .rows .strip.aside .switch, .rows .strip.goal .switch { height: var(--u); white-space: nowrap; overflow-wrap: normal; }\n\
-         .rows .trust .words { flex-wrap: nowrap; }\n\
-         .rows .trust .called { flex: none; min-width: 0; }\n\
-         .ticks[data-run] .tick { transform: translateX(-50%); }\n\
-         .ticks[data-run] .tick:hover { background: none; }\n\
-         .ticks[data-run] .tick::before { background: var(--paper); }\n\
-         .ticks[data-run] .tick[data-run] { flex: 0 0 10px; margin: 0 -5px; transform: none; pointer-events: none; }\n\
-         .ticks[data-run] .tick.not-proved { z-index: 1; }\n\
-         .ticks[data-run] .tick.now::after { z-index: 2; }\n",
         site.starts.join(", "),
         site.starts
             .iter()

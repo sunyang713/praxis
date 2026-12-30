@@ -1015,7 +1015,7 @@ fn runs(ticks: &Element) -> (usize, usize, Vec<Element>) {
         .collect();
     (
         all.len()
-            .min(usize::try_from(ticks.client_width() / 10).unwrap().max(1)),
+            .min(usize::try_from(ticks.client_width() / 16).unwrap().max(1)),
         all.len(),
         all,
     )
