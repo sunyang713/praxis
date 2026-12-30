@@ -7,7 +7,7 @@ pub struct Camera {
 
 pub const FAR: f64 = 0.05;
 
-pub const NEAR: f64 = 2.0;
+pub const NEAR: f64 = 8.0;
 
 pub fn clamp(low: f64, high: f64, value: f64) -> f64 {
     high.min(low.max(value))

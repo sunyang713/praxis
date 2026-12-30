@@ -110,8 +110,9 @@ pub const COMMANDS: [(&str, &str, &str); 21] = [
          words, why the claim is accepted or is not: the keys that signed exit 0 on it, \
          by their names, or the premises that it follows from, what rests on it, and the action \
          at which it became accepted. The pane's button close closes the pane. A view's \
-         drawing fills the window beside the view's text, and a drag off its marks pans it, \
-         the wheel or a pinch on a trackpad zooms it, and a double click off its marks \
+         drawing fills the window beside the view's text, and a drag off its marks, the wheel, \
+         or two fingers on a trackpad moves it, a pinch on a trackpad or the wheel with the key \
+         Control zooms it, and a double click off its marks \
          returns it to the whole. Every store has the hood: the graph of \
          its claims, their premises and conclusions, and their sign actions, in the words of \
          SPEC. A store opens on a page that reads its statements, where the application has \

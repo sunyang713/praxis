@@ -4,20 +4,20 @@
 .dispatch .clock .time { font-size: 20px; line-height: 24px; color: var(--ink); }
 .dispatch .clock .past { color: var(--muted); }
 .dispatch .clock .current { color: var(--ink); text-decoration: underline 2px var(--ink); }
-.dispatch .frame { position: absolute; z-index: 0; border: 1px solid var(--muted); transition: border-color var(--enter) ease-out; }
-.dispatch .frame.derived { border-left-width: 4px; }
-.dispatch .frame.open { border: 1px dashed var(--faint); }
-.dispatch .frame.aside { border: 1px dotted var(--faint); }
-.dispatch .frame.contested { border: 2px dashed var(--mixed); }
-.dispatch .frame.contradiction { border: 2px solid var(--no); }
-.dispatch .frame.unborn { border: 0 none; }
-.dispatch .frame.premise { box-shadow: 0 0 0 1px var(--muted); }
-.dispatch .frame.focus { outline: 1px solid var(--focus); outline-offset: 3px; }
-.dispatch .frame.now::before { content: ""; position: absolute; left: -2px; top: -8px; width: calc(2 * var(--u)); border-top: 2px solid var(--ink); }
-.dispatch .map { position: absolute; z-index: 1; background: var(--surface); }
-.dispatch .map > * { position: absolute; }
-.dispatch .rings { overflow: hidden; pointer-events: none; }
-.dispatch .ring { position: absolute; transition: left var(--enter) ease-out, top var(--enter) ease-out, width var(--enter) ease-out, height var(--enter) ease-out, opacity var(--enter) ease-out; }
+.dispatch .plan { position: relative; padding: 0 .75ch; line-height: 18px; border: 1px solid var(--muted); transition: border-color var(--enter) ease-out; }
+.dispatch .plan.derived { border-left-width: 4px; }
+.dispatch .plan.open { border: 1px dashed var(--faint); }
+.dispatch .plan.aside { border: 1px dotted var(--faint); }
+.dispatch .plan.contested { border: 2px dashed var(--mixed); }
+.dispatch .plan.contradiction { border: 2px solid var(--no); }
+.dispatch .plan.unborn { visibility: hidden; }
+.dispatch .plan.premise { box-shadow: 0 0 0 1px var(--muted); }
+.dispatch .plan.focus { outline: 1px solid var(--focus); outline-offset: 3px; }
+.dispatch .plan.now::before { content: ""; position: absolute; left: -2px; top: -8px; width: calc(2 * var(--u)); border-top: 2px solid var(--ink); }
+.dispatch .plane > * { position: absolute; }
+.dispatch .past, .dispatch .near { z-index: 6; }
+.dispatch .recalls { z-index: 8; }
+.dispatch .ring { position: absolute; pointer-events: none; transition: left var(--enter) ease-out, top var(--enter) ease-out, width var(--enter) ease-out, height var(--enter) ease-out, opacity var(--enter) ease-out; }
 .dispatch .reach { position: absolute; inset: 0; border: 1px solid var(--muted); border-radius: 50%; transition: border-color var(--enter) ease-out; }
 .dispatch .reach.open { border-style: dashed; border-color: var(--faint); }
 .dispatch .reach.aside { border-style: dotted; border-color: var(--faint); }
@@ -88,12 +88,12 @@
 .dispatch .token.focus { outline: 1px solid var(--focus); outline-offset: 1px; }
 .dispatch .token.now { text-decoration: overline 2px var(--ink); }
 .dispatch .token:hover { text-decoration: underline 1px var(--ink); }
-.dispatch .recalled { z-index: 8; padding: 0 4px; text-align: left; font-family: var(--mono); font-size: 11px; background: var(--surface); }
+.dispatch .recalled { position: absolute; padding: 0 4px; white-space: nowrap; text-align: left; font-family: var(--mono); font-size: 11px; background: var(--surface); }
 .dispatch .van { z-index: 7; transition: left var(--enter) ease-out, top var(--enter) ease-out, opacity var(--enter) ease-out; }
 .dispatch .glyph, .dispatch .dot, .dispatch .pin { position: absolute; border-radius: 50%; background: var(--surface); transition: border-color var(--enter) ease-out; }
 .dispatch .glyph { border: 7px solid var(--ink); }
-.dispatch .dot { z-index: 6; border: 3px solid var(--muted); }
-.dispatch .pin { z-index: 6; border: 5px solid var(--ink); }
+.dispatch .dot { border: 3px solid var(--muted); }
+.dispatch .pin { border: 5px solid var(--ink); }
 .dispatch .glyph.open, .dispatch .dot.open, .dispatch .pin.open { border: 1.5px dashed var(--faint); }
 .dispatch .glyph.aside, .dispatch .dot.aside, .dispatch .pin.aside { border: 1.5px dotted var(--faint); }
 .dispatch .glyph.contested, .dispatch .dot.contested, .dispatch .pin.contested { border: 2px dashed var(--mixed); background-image: linear-gradient(90deg, var(--tint) 50%, transparent 50%); }
@@ -130,7 +130,8 @@
 .dispatch .rule.premise { box-shadow: inset 0 -1px var(--muted); }
 .dispatch .rule.focus { outline: 1px solid var(--focus); outline-offset: 2px; }
 .dispatch .rule.now::before { content: ""; position: absolute; left: 0; right: 0; top: -5px; border-top: 2px solid var(--ink); }
-.dispatch .scale { z-index: 2; border: 1px solid var(--muted); border-top: 0; font-size: 11px; line-height: 12px; color: var(--muted); text-align: center; pointer-events: none; }
+.dispatch .scale { z-index: 2; border-top: 1px solid var(--muted); pointer-events: none; }
+.dispatch .measure { position: absolute; left: 0; top: 0; padding-top: 2px; font-size: 11px; line-height: 12px; color: var(--muted); white-space: nowrap; }
 .dispatch .caption { max-width: 72ch; min-height: calc(3 * var(--u)); }
 .dispatch .key { max-width: 72ch; color: var(--muted); }
 .dispatch .leaving { transition-duration: var(--leave); transition-timing-function: ease-in; }

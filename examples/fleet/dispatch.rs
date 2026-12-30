@@ -32,11 +32,7 @@ const WIDE: f64 = 560.0;
 
 const HIGH: f64 = 360.0;
 
-const BESIDE: f64 = 140.0;
-
-const BELOW: f64 = 64.0;
-
-const ROOM: f64 = 4.0;
+const ROOM: f64 = 2.0;
 
 const GLYPH: f64 = 14.0;
 
@@ -67,16 +63,17 @@ const SCALE: f64 = 10.0;
 const SLOTS: [[f64; 2]; 4] = [[1.0, -1.0], [1.0, 1.0], [-1.0, -1.0], [-1.0, 1.0]];
 
 const LEGEND: &str = "The map is drawn from the coordinates that the store states: each place is a \
-                      cross of its two coordinates, and the frame round the map is the plan, solid \
+                      cross of its two coordinates, and the first mark of the rules is the plan, solid \
                       when it is feasible. A disc is where a vehicle was last reported, filled when \
                       a trusted source proved the report, hollow and dashed while none has, and a \
                       dashed ghost with a half tint when two sources disagree; the small dots are \
-                      its earlier reports. A ring is a vehicle's range from where it reported it. \
+                      its earlier reports. A ring is a vehicle's range from where it reported it, and \
+                      zooming out shows each ring whole. \
                       A line from a place to a delivery is the dispatcher sending a vehicle, with a \
                       diamond to press, and the dot near the delivery says that the vehicle can \
                       reach it. A square round a place is its delivery covered, and a ring marked \
                       with the sign of a conflict round a place holds claims that cannot all be \
-                      true, in red when they are all accepted. The words under the map are the \
+                      true, in red when they are all accepted. The words after the plan's mark are the \
                       rules. A notched corner marks what would stop being accepted if the claim in \
                       focus were set aside.";
 
@@ -218,12 +215,16 @@ struct Chart {
     scale: f64,
     wide: f64,
     high: f64,
+    left: f64,
     top: f64,
 }
 
 impl Chart {
     fn point(&self, [east, north]: [f64; 2]) -> [f64; 2] {
-        [east * self.scale, (self.top - north) * self.scale]
+        [
+            (east - self.left) * self.scale,
+            (self.top - north) * self.scale,
+        ]
     }
 }
 
@@ -529,21 +530,19 @@ impl<'a> Map<'a> {
                 ))
             })
             .collect();
-        let right = located
-            .iter()
-            .map(|(_, [east, _])| *east)
-            .fold(0.0, f64::max)
-            + ROOM;
-        let top = located
-            .iter()
-            .map(|(_, [_, north])| *north)
-            .fold(0.0, f64::max)
-            + ROOM;
-        let scale = (WIDE / right).min(HIGH / top);
+        let easts = || located.iter().map(|(_, [east, _])| *east);
+        let norths = || located.iter().map(|(_, [_, north])| *north);
+        let (east, north) = (easts().fold(0.0, f64::max), norths().fold(0.0, f64::max));
+        let left = easts().fold(east, f64::min) - ROOM;
+        let top = north + ROOM;
+        let across = east + ROOM - left;
+        let down = top - norths().fold(north, f64::min) + ROOM;
+        let scale = (WIDE / across).min(HIGH / down);
         let chart = Chart {
             scale,
-            wide: right * scale,
-            high: top * scale,
+            wide: across * scale,
+            high: down * scale,
+            left,
             top,
         };
         let spots: BTreeMap<&'a str, [f64; 2]> = located
@@ -744,12 +743,6 @@ impl<'a> Map<'a> {
             .copied()
     }
 
-    fn located(&self, report: &str) -> Option<[f64; 2]> {
-        let [x, y] = self.site(report)?;
-        let [across, down] = self.slot(self.fact(report)?.arg(0));
-        Some([x + across, y + down])
-    }
-
     fn premises_of(&self, id: &str) -> Vec<&'a str> {
         self.context
             .end
@@ -929,50 +922,20 @@ impl<'a> Map<'a> {
         let rings = self.rings();
         let shown: BTreeSet<String> = layers
             .iter()
-            .chain(std::iter::once(&rings))
+            .chain(&rings)
             .flat_map(keys)
             .collect();
         let (circles, tokens) = self.recalled(&shown);
-        let rings = Item {
-            children: rings.children.into_iter().chain(circles).collect(),
-            ..rings
-        };
-        let (wide, high) = (self.chart.wide, self.chart.high);
         item("div", "field")
             .key("field")
-            .place([0.0, 0.0, wide + 2.0 * BESIDE, high + 2.0 * BELOW])
-            .with([
-                self.frame(),
-                item("div", "map")
-                    .key("map")
-                    .place([BESIDE, BELOW, wide, high])
-                    .with(
-                        std::iter::once(rings)
-                            .chain(layers)
-                            .chain(tokens)
-                            .chain([self.scale()]),
-                    ),
-            ])
-    }
-
-    fn frame(&self) -> Item {
-        let square = [
-            0.0,
-            0.0,
-            self.chart.wide + 2.0 * BESIDE,
-            self.chart.high + 2.0 * BELOW,
-        ];
-        self.ordered
-            .iter()
-            .copied()
-            .find(|id| {
-                self.fact(id)
-                    .is_some_and(|said| said.fact == Fact::Feasible)
-            })
-            .map_or_else(
-                || item("div", "frame unborn").key("frame").place(square),
-                |plan| self.shown("button", "frame", plan).place(square),
-            )
+            .place([0.0, 0.0, self.chart.wide, self.chart.high])
+            .with(rings.into_iter().chain(circles).chain(layers).chain([
+                item("div", "recalls")
+                    .key("recalls")
+                    .place([0.0, 0.0, 0.0, 0.0])
+                    .with(tokens),
+                self.scale(),
+            ]))
     }
 
     fn scale(&self) -> Item {
@@ -981,22 +944,22 @@ impl<'a> Map<'a> {
         } else {
             SCALE
         };
-        item("span", "scale")
+        item("div", "scale")
             .key("scale")
-            .text(&format!("{km} km"))
-            .place([8.0, self.chart.high - 22.0, km * self.chart.scale, 16.0])
+            .place([0.0, self.chart.high, km * self.chart.scale, 0.0])
+            .with([item("span", "measure").text(&format!("{km} km"))])
     }
 
-    fn rings(&self) -> Item {
-        item("div", "rings")
-            .key("rings")
-            .place([0.0, 0.0, self.chart.wide, self.chart.high])
-            .with(self.vehicles.iter().flat_map(|vehicle| {
+    fn rings(&self) -> Vec<Item> {
+        self.vehicles
+            .iter()
+            .flat_map(|vehicle| {
                 self.latest(Fact::Range, vehicle)
                     .into_iter()
                     .flat_map(|range| self.circles(vehicle, range, Ring::Current))
                     .collect::<Vec<Item>>()
-            }))
+            })
+            .collect()
     }
 
     fn circles(&self, vehicle: &str, range: &str, ring: Ring) -> Vec<Item> {
@@ -1054,12 +1017,13 @@ impl<'a> Map<'a> {
             .filter(|(_, drawn)| drawn.is_empty())
             .enumerate()
             .map(|(row, (id, _))| {
+                let text = capitalised(&self.phrase(id));
                 self.shown("button", "token recalled", id)
-                    .text(&capitalised(&self.phrase(id)))
+                    .text(&text)
                     .place([
-                        4.0,
-                        4.0 + real(row) * (LINE + 4.0),
-                        self.chart.wide - 8.0,
+                        0.0,
+                        real(row) * (LINE + 4.0),
+                        width(std::slice::from_ref(&text)),
                         LINE + 2.0,
                     ])
             })
@@ -1159,14 +1123,16 @@ impl<'a> Map<'a> {
                         [before, after] => before
                             .iter()
                             .flat_map(|from| {
-                                after.iter().filter_map(move |to| {
-                                    let [x1, y1] = self.located(from)?;
-                                    let [x2, y2] = self.located(to)?;
-                                    Some(
-                                        item("line", "trail")
-                                            .key(&format!("{from}>{to}"))
-                                            .place([x1, y1, x2, y2]),
-                                    )
+                                after.iter().flat_map(move |to| match self.site(from) {
+                                    Some([x1, y1]) => match self.site(to) {
+                                        Some([x2, y2]) => vec![
+                                            item("line", "trail")
+                                                .key(&format!("{from}>{to}"))
+                                                .place([x1, y1, x2, y2]),
+                                        ],
+                                        None => Vec::new(),
+                                    },
+                                    None => Vec::new(),
                                 })
                             })
                             .collect::<Vec<Item>>(),
@@ -1186,25 +1152,29 @@ impl<'a> Map<'a> {
                     .flat_map(|group| match group.split_first() {
                         Some((first, others)) => others
                             .iter()
-                            .filter_map(|other| {
-                                let [x1, y1] = self.located(first)?;
-                                let [x2, y2] = self.located(other)?;
-                                let states: Vec<&str> = [first, other]
-                                    .iter()
-                                    .flat_map(|id| self.context.read.states(id))
-                                    .collect();
-                                let class = ["contradiction", "contested"]
-                                    .into_iter()
-                                    .find(|state| states.contains(state))
-                                    .map_or_else(
-                                        || "split".to_owned(),
-                                        |state| format!("split {state}"),
-                                    );
-                                Some(
-                                    item("line", &class)
-                                        .key(&format!("split {first}>{other}"))
-                                        .place([x1, y1, x2, y2]),
-                                )
+                            .flat_map(|other| match self.site(first) {
+                                Some([x1, y1]) => match self.site(other) {
+                                    Some([x2, y2]) => {
+                                        let states: Vec<&str> = [first, other]
+                                            .iter()
+                                            .flat_map(|id| self.context.read.states(id))
+                                            .collect();
+                                        let class = ["contradiction", "contested"]
+                                            .into_iter()
+                                            .find(|state| states.contains(state))
+                                            .map_or_else(
+                                                || "split".to_owned(),
+                                                |state| format!("split {state}"),
+                                            );
+                                        vec![
+                                            item("line", &class)
+                                                .key(&format!("split {first}>{other}"))
+                                                .place([x1, y1, x2, y2]),
+                                        ]
+                                    }
+                                    None => Vec::new(),
+                                },
+                                None => Vec::new(),
                             })
                             .collect::<Vec<Item>>(),
                         None => Vec::new(),
@@ -1478,12 +1448,17 @@ impl<'a> Map<'a> {
                         let length = across.hypot(down);
                         [tx + across * REACH / length, ty + down * REACH / length]
                     });
-                Some(self.shown("button", "pin", reach).place([
-                    x - PIN / 2.0,
-                    y - PIN / 2.0,
-                    PIN,
-                    PIN,
-                ]))
+                Some(
+                    item("div", "near")
+                        .key(&format!("near {reach}"))
+                        .place([tx, ty, 0.0, 0.0])
+                        .with([self.shown("button", "pin", reach).place([
+                            x - tx - PIN / 2.0,
+                            y - ty - PIN / 2.0,
+                            PIN,
+                            PIN,
+                        ])]),
+                )
             });
         handles.chain(pins).collect()
     }
@@ -1594,14 +1569,14 @@ impl<'a> Map<'a> {
             .key("card")
             .place([
                 if east {
-                    GLYPH / 2.0 + 3.0
+                    across + GLYPH / 2.0 + 3.0
                 } else {
-                    -(GLYPH / 2.0 + 3.0) - wide
+                    across - (GLYPH / 2.0 + 3.0) - wide
                 },
                 if south {
-                    GLYPH / 2.0
+                    down + GLYPH / 2.0
                 } else {
-                    -GLYPH / 2.0 - high
+                    down - GLYPH / 2.0 - high
                 },
                 wide,
                 high,
@@ -1633,45 +1608,55 @@ impl<'a> Map<'a> {
                         (latest.clone(), history.concat())
                     });
                 let split = latest.len() > 1;
-                let dots = history.iter().filter_map(|report| {
-                    let [x, y] = self.located(report)?;
-                    Some(self.shown("button", "dot", report).place([
-                        x - DOT / 2.0,
-                        y - DOT / 2.0,
-                        DOT,
-                        DOT,
-                    ]))
+                let [across, down] = self.slot(vehicle);
+                let dots = history.iter().flat_map(|report| match self.site(report) {
+                    Some([x, y]) => vec![
+                        item("div", "past")
+                            .key(&format!("past {report}"))
+                            .place([x, y, 0.0, 0.0])
+                            .with([self.shown("button", "dot", report).place([
+                                across - DOT / 2.0,
+                                down - DOT / 2.0,
+                                DOT,
+                                DOT,
+                            ])]),
+                    ],
+                    None => Vec::new(),
                 });
-                let current = latest.iter().enumerate().filter_map(|(rank, report)| {
-                    let [x, y] = self.located(report)?;
-                    let chips = if split {
-                        self.chips(report)
-                    } else {
-                        Vec::new()
-                    };
-                    let glyph = self.shown("button", "glyph", report).place([
-                        -GLYPH / 2.0,
-                        -GLYPH / 2.0,
-                        GLYPH,
-                        GLYPH,
-                    ]);
-                    Some(match rank {
-                        0 => item("div", "van")
-                            .key(&format!("van {vehicle}"))
-                            .place([x, y, 0.0, 0.0])
-                            .with([glyph, self.card(vehicle, self.entries(vehicle), chips)]),
-                        _ => item("div", "van ghost")
-                            .key(&format!("ghost {report}"))
-                            .place([x, y, 0.0, 0.0])
-                            .with([
-                                glyph,
-                                self.card(
-                                    vehicle,
-                                    vec![vec![("callsign", called(vehicle), None)]],
-                                    chips,
-                                ),
-                            ]),
-                    })
+                let current = latest.iter().enumerate().flat_map(|(rank, report)| {
+                    match self.site(report) {
+                        Some([x, y]) => {
+                            let chips = if split {
+                                self.chips(report)
+                            } else {
+                                Vec::new()
+                            };
+                            let glyph = self.shown("button", "glyph", report).place([
+                                across - GLYPH / 2.0,
+                                down - GLYPH / 2.0,
+                                GLYPH,
+                                GLYPH,
+                            ]);
+                            vec![match rank {
+                                0 => item("div", "van")
+                                    .key(&format!("van {vehicle}"))
+                                    .place([x, y, 0.0, 0.0])
+                                    .with([glyph, self.card(vehicle, self.entries(vehicle), chips)]),
+                                _ => item("div", "van ghost")
+                                    .key(&format!("ghost {report}"))
+                                    .place([x, y, 0.0, 0.0])
+                                    .with([
+                                        glyph,
+                                        self.card(
+                                            vehicle,
+                                            vec![vec![("callsign", called(vehicle), None)]],
+                                            chips,
+                                        ),
+                                    ]),
+                            }]
+                        }
+                        None => Vec::new(),
+                    }
                 });
                 dots.chain(current).collect::<Vec<Item>>()
             })
@@ -1682,11 +1667,25 @@ impl<'a> Map<'a> {
         item("div", "rules").key("rules").with(
             self.ordered
                 .iter()
-                .filter_map(|id| {
+                .flat_map(|id| match self.fact(id) {
+                    Some(said) => {
+                        if said.fact == Fact::Feasible {
+                            vec![self.shown("button", "plan", id).text(match said.truth() {
+                                Truth::Holds => "feasible",
+                                Truth::Fails => "not feasible",
+                            })]
+                        } else {
+                            Vec::new()
+                        }
+                    }
+                    None => Vec::new(),
+                })
+                .take(1)
+                .chain(self.ordered.iter().filter_map(|id| {
                     self.rules
                         .get(id)
                         .map(|word| self.shown("button", "rule", id).text(word))
-                }),
+                })),
         )
     }
 

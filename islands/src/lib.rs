@@ -1277,25 +1277,26 @@ fn wheeled(app: &Rc<App>, event: &WheelEvent) {
                     f64::from(event.client_x()) - around.left(),
                     f64::from(event.client_y()) - around.top(),
                 );
-                let rate = if event.ctrl_key() || event.meta_key() {
-                    0.01
-                } else {
-                    0.002
-                };
-                let turned = event.delta_y() * if event.delta_mode() == 1 { 16.0 } else { 1.0 };
+                let lines = if event.delta_mode() == 1 { 16.0 } else { 1.0 };
+                let (across, down) = (event.delta_x() * lines, event.delta_y() * lines);
+                let pinched = event.ctrl_key();
                 let far = far(&stage);
                 send(app, move |model| match model.camera.first() {
                     Some(at) => (
                         Model {
-                            camera: vec![camera::zoomed(
-                                *at,
-                                pointer,
-                                camera::clamp(
-                                    far.min(at.s),
-                                    camera::NEAR,
-                                    at.s * (-camera::clamp(-60.0, 60.0, turned) * rate).exp(),
-                                ),
-                            )],
+                            camera: vec![if pinched {
+                                camera::zoomed(
+                                    *at,
+                                    pointer,
+                                    camera::clamp(
+                                        far.min(at.s),
+                                        camera::NEAR,
+                                        at.s * (-camera::clamp(-60.0, 60.0, down) * 0.01).exp(),
+                                    ),
+                                )
+                            } else {
+                                camera::panned(*at, -across, -down)
+                            }],
                             ..model
                         },
                         vec![effect(frame)],
