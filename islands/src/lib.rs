@@ -17,6 +17,26 @@ use web_sys::{
 
 const SVG: &str = "http://www.w3.org/2000/svg";
 
+const SLOP: f64 = 4.0;
+
+struct Drag {
+    start: Camera,
+    x: f64,
+    y: f64,
+    slack: f64,
+    stage: Element,
+    pointer: i32,
+}
+
+#[derive(Clone, Copy)]
+struct Finger {
+    x: f64,
+    y: f64,
+    left: f64,
+    top: f64,
+    far: f64,
+}
+
 type Done = Result<(), JsValue>;
 
 struct Held {
@@ -41,7 +61,10 @@ struct Model {
     state: State,
     last: Vec<Item>,
     camera: Vec<Camera>,
-    drag: Vec<(Camera, f64, f64)>,
+    fitted: Vec<Camera>,
+    drag: Vec<Drag>,
+    fingers: BTreeMap<i32, Finger>,
+    travel: f64,
     scrubbing: Vec<i32>,
     playing: Vec<i32>,
     typing: Vec<i32>,
@@ -297,6 +320,23 @@ fn left(model: &Model) -> usize {
     }
 }
 
+fn far(stage: &Element) -> f64 {
+    let around = stage.get_bounding_client_rect();
+    match stage.first_element_child() {
+        Some(plane) => match plane.dyn_ref::<HtmlElement>() {
+            Some(plane) => camera::clamp(
+                0.001,
+                camera::FAR,
+                (around.width() / f64::from(plane.offset_width().max(1)))
+                    .min(around.height() / f64::from(plane.offset_height().max(1)))
+                    / 8.0,
+            ),
+            None => camera::FAR,
+        },
+        None => camera::FAR,
+    }
+}
+
 fn frame(app: &Rc<App>, model: &Model) {
     match app
         .document
@@ -330,6 +370,10 @@ fn frame(app: &Rc<App>, model: &Model) {
                 send(app, move |model| {
                     (
                         Model {
+                            fitted: match model.camera.first() {
+                                Some(_) => model.fitted,
+                                None => aimed.clone(),
+                            },
                             camera: aimed,
                             ..model
                         },
@@ -754,6 +798,7 @@ fn follow(app: &Rc<App>, slots: Vec<String>) {
     send(app, move |model| {
         match trail(&model.last, &slots)
             .into_iter()
+            .filter(|_| model.travel < SLOP)
             .find_map(|item| match &item.to {
                 Some(to) => Some(to.clone()),
                 None => None,
@@ -941,6 +986,16 @@ fn keyed(app: &Rc<App>, event: &KeyboardEvent) {
         ("INPUT" | "SELECT", _) => (),
         (_, "ArrowLeft") => send(app, |model| act(model, "step -1")),
         (_, "ArrowRight") => send(app, |model| act(model, "step 1")),
+        (_, "Escape") => send(app, |model| {
+            match (
+                format!("focus {}", model.state.focus).as_str(),
+                model.state.hood,
+            ) {
+                ("focus ", false) => (model, Vec::new()),
+                ("focus ", true) => act(model, "hood"),
+                (close, _) => act(model, close),
+            }
+        }),
         _ => (),
     }
 }
@@ -981,22 +1036,58 @@ fn pressed(app: &Rc<App>, event: &PointerEvent) {
                 sought(app, &ticks, f64::from(event.client_x()));
                 report(ticks.set_pointer_capture(pointer));
             }
-            (None, None, Some(stage)) => {
-                let (x, y) = (f64::from(event.client_x()), f64::from(event.client_y()));
+            (None, mark, Some(stage)) => {
+                let (x, y, pointer) = (
+                    f64::from(event.client_x()),
+                    f64::from(event.client_y()),
+                    event.pointer_id(),
+                );
+                let slack = match mark {
+                    Some(_) => SLOP,
+                    None => {
+                        report(stage.set_pointer_capture(pointer));
+                        0.0
+                    }
+                };
+                let around = stage.get_bounding_client_rect();
+                let finger = Finger {
+                    x,
+                    y,
+                    left: around.left(),
+                    top: around.top(),
+                    far: far(&stage),
+                };
+                let first = event.is_primary();
                 send(app, move |model| {
+                    let fingers: BTreeMap<i32, Finger> = model
+                        .fingers
+                        .iter()
+                        .filter(|_| !first)
+                        .map(|(id, at)| (*id, *at))
+                        .chain([(pointer, finger)])
+                        .collect();
                     (
                         Model {
                             drag: model
                                 .camera
                                 .iter()
-                                .map(|camera| (*camera, x, y))
+                                .filter(|_| fingers.len() == 1)
+                                .map(|camera| Drag {
+                                    start: *camera,
+                                    x,
+                                    y,
+                                    slack,
+                                    stage: stage.clone(),
+                                    pointer,
+                                })
                                 .collect(),
+                            fingers,
+                            travel: 0.0,
                             ..model
                         },
                         Vec::new(),
                     )
                 });
-                report(stage.set_pointer_capture(event.pointer_id()));
             }
             _ => (),
         },
@@ -1005,10 +1096,39 @@ fn pressed(app: &Rc<App>, event: &PointerEvent) {
 }
 
 fn moved(app: &Rc<App>, event: &PointerEvent) {
-    let (x, y) = (f64::from(event.client_x()), f64::from(event.client_y()));
+    let (x, y, pointer) = (
+        f64::from(event.client_x()),
+        f64::from(event.client_y()),
+        event.pointer_id(),
+    );
     send(app, move |model| {
-        match (model.scrubbing.first(), model.drag.first()) {
-            (Some(_), _) => (
+        let fingers: BTreeMap<i32, Finger> = model
+            .fingers
+            .iter()
+            .map(|(id, at)| {
+                (
+                    *id,
+                    if *id == pointer {
+                        Finger { x, y, ..*at }
+                    } else {
+                        *at
+                    },
+                )
+            })
+            .collect();
+        match (
+            model.scrubbing.first(),
+            model.camera.first(),
+            model
+                .fingers
+                .values()
+                .zip(fingers.values())
+                .map(|(was, now)| (*was, *now))
+                .collect::<Vec<(Finger, Finger)>>()
+                .as_slice(),
+            model.drag.first(),
+        ) {
+            (Some(_), ..) => (
                 model,
                 vec![effect(move |app, _| {
                     match app.document.query_selector(".ticks").unwrap() {
@@ -1017,24 +1137,92 @@ fn moved(app: &Rc<App>, event: &PointerEvent) {
                     }
                 })],
             ),
-            (None, Some((start, from, top))) => (
-                Model {
-                    camera: vec![camera::panned(*start, x - from, y - top)],
-                    ..model
-                },
-                vec![effect(frame)],
-            ),
-            (None, None) => (model, Vec::new()),
+            (None, Some(camera), [(a, c), (b, d)], _) => {
+                let between = ((c.x + d.x) / 2.0, (c.y + d.y) / 2.0);
+                (
+                    Model {
+                        camera: vec![camera::zoomed(
+                            camera::panned(
+                                *camera,
+                                between.0 - (a.x + b.x) / 2.0,
+                                between.1 - (a.y + b.y) / 2.0,
+                            ),
+                            (between.0 - c.left, between.1 - c.top),
+                            camera::clamp(
+                                c.far.min(camera.s),
+                                camera::NEAR,
+                                camera.s * (c.x - d.x).hypot(c.y - d.y)
+                                    / (a.x - b.x).hypot(a.y - b.y).max(1.0),
+                            ),
+                        )],
+                        fingers,
+                        travel: SLOP,
+                        ..model
+                    },
+                    vec![effect(frame)],
+                )
+            }
+            (None, _, _, Some(drag)) => {
+                let travel = model.travel.max((x - drag.x).hypot(y - drag.y));
+                let effects: Vec<Effect> =
+                    match (model.travel >= drag.slack, travel >= drag.slack) {
+                        (_, false) => Vec::new(),
+                        (true, true) => vec![effect(frame)],
+                        (false, true) => {
+                            let (stage, pointer) = (drag.stage.clone(), drag.pointer);
+                            vec![
+                                effect(move |_, _| report(stage.set_pointer_capture(pointer))),
+                                effect(frame),
+                            ]
+                        }
+                    };
+                (
+                    Model {
+                        camera: match effects.first() {
+                            Some(_) => {
+                                vec![camera::panned(drag.start, x - drag.x, y - drag.y)]
+                            }
+                            None => model.camera.clone(),
+                        },
+                        fingers,
+                        travel,
+                        ..model
+                    },
+                    effects,
+                )
+            }
+            (None, _, _, None) => (Model { fingers, ..model }, Vec::new()),
         }
     });
 }
 
-fn released(app: &Rc<App>, _: &PointerEvent) {
-    send(app, |model| {
+fn released(app: &Rc<App>, event: &PointerEvent) {
+    let pointer = event.pointer_id();
+    timed(
+        app,
+        0,
+        |model| {
+            (
+                Model {
+                    travel: 0.0,
+                    ..model
+                },
+                Vec::new(),
+            )
+        },
+        |model, _| model,
+    );
+    send(app, move |model| {
         (
             Model {
                 scrubbing: Vec::new(),
                 drag: Vec::new(),
+                fingers: model
+                    .fingers
+                    .iter()
+                    .filter(|(id, _)| **id != pointer)
+                    .map(|(id, at)| (*id, *at))
+                    .collect(),
                 ..model
             },
             Vec::new(),
@@ -1058,6 +1246,7 @@ fn wheeled(app: &Rc<App>, event: &WheelEvent) {
                     0.002
                 };
                 let turned = event.delta_y() * if event.delta_mode() == 1 { 16.0 } else { 1.0 };
+                let far = far(&stage);
                 send(app, move |model| match model.camera.first() {
                     Some(at) => (
                         Model {
@@ -1065,7 +1254,7 @@ fn wheeled(app: &Rc<App>, event: &WheelEvent) {
                                 *at,
                                 pointer,
                                 camera::clamp(
-                                    camera::FAR,
+                                    far.min(at.s),
                                     camera::NEAR,
                                     at.s * (-camera::clamp(-60.0, 60.0, turned) * rate).exp(),
                                 ),
@@ -1200,6 +1389,21 @@ async fn begin(pages: &'static [Surface]) -> Done {
     on::<PointerEvent>(Rc::clone(&app), &app.document, "pointerover", hovered);
     on::<WheelEvent>(Rc::clone(&app), &app.document, "wheel", wheeled);
     on::<Event>(Rc::clone(&app), &app.window, "popstate", popped);
+    on::<Event>(Rc::clone(&app), &app.window, "resize", |app, _| {
+        send(app, |model| {
+            if model.camera == model.fitted {
+                (
+                    Model {
+                        camera: Vec::new(),
+                        ..model
+                    },
+                    vec![effect(frame)],
+                )
+            } else {
+                (model, Vec::new())
+            }
+        });
+    });
     send(&app, enter);
     spawn_local(async move {
         drop(
@@ -1214,7 +1418,10 @@ async fn begin(pages: &'static [Surface]) -> Done {
                         state,
                         last: Vec::new(),
                         camera: Vec::new(),
+                        fitted: Vec::new(),
                         drag: Vec::new(),
+                        fingers: BTreeMap::new(),
+                        travel: 0.0,
                         scrubbing: Vec::new(),
                         playing: Vec::new(),
                         typing: Vec::new(),
