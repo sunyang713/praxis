@@ -5,17 +5,17 @@ use std::f64::consts::{FRAC_PI_2, TAU};
 
 const VOCABULARY: [&str; 2] = ["Case", "actual"];
 
-const WIDE: f64 = 560.0;
+const WIDE: f64 = 768.0;
 
-const HIGH: f64 = 440.0;
+const HIGH: f64 = 644.0;
 
-const MIDDLE: [f64; 2] = [280.0, 224.0];
+const MIDDLE: [f64; 2] = [384.0, 308.0];
 
-const RADIUS: f64 = 160.0;
+const RADIUS: f64 = 240.0;
 
-const REACH: f64 = 26.0;
+const REACH: f64 = 28.0;
 
-const RIM: f64 = 32.0;
+const RIM: f64 = 80.0;
 
 const LABEL: [f64; 2] = [112.0, 36.0];
 
@@ -27,9 +27,9 @@ const HALO: f64 = 26.0;
 
 const TARGET: f64 = 36.0;
 
-const SPACE: f64 = 22.0;
+const SPACE: f64 = 28.0;
 
-const NEAREST: f64 = 20.0;
+const NEAREST: f64 = 26.0;
 
 const ROUNDS: usize = 40;
 
@@ -270,11 +270,12 @@ fn seed(set: &[usize], count: usize, at: usize, size: usize) -> [f64; 2] {
         [x + u, y + v]
     });
     let length = sx.hypot(sy);
+    let hub = RADIUS * real(count.saturating_sub(set.len())) / real(count.max(1)) / 2.0;
     match (set.is_empty(), length > 1e-6, size > 1) {
         (true, ..) => [MIDDLE[0] + spread * SPACE, MIDDLE[1] + RADIUS + RIM],
-        (false, false, false) => MIDDLE,
+        (false, false, false) => [MIDDLE[0], MIDDLE[1] - hub],
         (false, false, true) => {
-            let ring = (SPACE * real(size) / TAU).max(RADIUS / 2.0 / real(count.max(1)));
+            let ring = (SPACE * real(size) / TAU).max(hub);
             let angle = TAU * real(at) / real(size) - FRAC_PI_2;
             [MIDDLE[0] + ring * angle.cos(), MIDDLE[1] + ring * angle.sin()]
         }
