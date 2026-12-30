@@ -39,15 +39,25 @@ const NOTCH: [f64; 2] = [3.0, 8.0];
 
 const CLEAR: f64 = 4.0;
 
-const TOOTH: f64 = 5.0;
+const BESIDE: [f64; 3] = [0.17, 6.0, 4.0];
 
-const SWAY: f64 = 1.5;
+const HALVES: i32 = 12;
+
+const LANES: [(&str, f64); 7] = [
+    ("middle", 0.0),
+    ("right-1", 1.0),
+    ("left-1", -1.0),
+    ("right-2", 2.0),
+    ("left-2", -2.0),
+    ("right-3", 3.0),
+    ("left-3", -3.0),
+];
 
 const BREAK: [f64; 2] = [0.4, 0.6];
 
 const LEGEND: &str = "Each school of the debate stands at a corner of the map, and the chip at \
-                      the map's top-left corner is the writer of the statements, who stands at \
-                      no corner. A statement lies \
+                      the map's top-left corner is the student, who wrote the statements and \
+                      stands at no corner. A statement lies \
                       toward the schools whose ground holds it, and nearer the centre the more \
                       of them there are: each ring inward is one more school, so the centre is \
                       the ground that every school stands on, the rim is ground that one school \
@@ -58,14 +68,17 @@ const LEGEND: &str = "Each school of the debate stands at a corner of the map, a
                       school's ground is what its key signs as held, with what follows from that \
                       by arguments that a machine proved valid. A tick on a statement points to \
                       each school whose ground holds it, dark while this view trusts that school, \
-                      and a school's name or the writer's chip trusts it or stops trusting it. A \
-                      filled disc is held by a trusted school or written by a trusted writer, a \
+                      and a school's name or the student's chip trusts it or stops trusting it. A \
+                      filled disc is held by a trusted school or written by a key that this view \
+                      trusts, a \
                       ring with a dot follows here by a valid argument, a \
                       dashed ring is not accepted here, a dotted ring with a bar is set aside, a \
                       dashed ring half tinted is contested, held by one trusted school and denied \
                       by another, and a diamond is in a contradiction. A zigzag joins positions \
                       that a machine proved cannot all be true: dotted while they are not all \
-                      accepted, and a solid red fault line where they are. The statement in \
+                      accepted, and a solid red fault line where they are. A zigzag runs straight \
+                      from one position to the other, and bends round the centre of the map \
+                      where neither position lies there. The statement in \
                       focus, or of the current action, draws each argument that concludes it, a \
                       line from each premise that breaks where the premise is not accepted here; \
                       a ring marks each premise and a double ring the conclusion, a notched \
@@ -436,31 +449,6 @@ fn trimmed(from: [f64; 2], to: [f64; 2], clear: f64) -> Option<[f64; 4]> {
     })
 }
 
-fn zigzag(ends: [f64; 4]) -> Vec<[f64; 4]> {
-    let [x1, y1, x2, y2] = ends;
-    let [dx, dy] = [x2 - x1, y2 - y1];
-    let length = dx.hypot(dy).max(1e-6);
-    let teeth = (1_usize..64)
-        .take_while(|teeth| real(*teeth) * TOOTH < length)
-        .count()
-        .max(2);
-    let [nx, ny] = [-dy / length, dx / length];
-    let point = |index: usize| {
-        let part = real(index) / real(teeth);
-        let sway = match (index == 0 || index == teeth, index.is_multiple_of(2)) {
-            (true, _) => 0.0,
-            (false, true) => -SWAY,
-            (false, false) => SWAY,
-        };
-        [x1 + dx * part + nx * sway, y1 + dy * part + ny * sway]
-    };
-    (0..teeth)
-        .map(|index| {
-            let ([a, b], [c, d]) = (point(index), point(index + 1));
-            [a, b, c, d]
-        })
-        .collect()
-}
 
 fn pieces(ends: [f64; 4], footing: Footing) -> Vec<[f64; 4]> {
     let [x1, y1, x2, y2] = ends;
@@ -1013,13 +1001,32 @@ pub const VIEW: Surface = Surface {
                 }))
         })
         .collect();
-    let faults: Vec<Item> = disputes
+    let hub = debate
+        .statements
         .iter()
         .copied()
-        .map(|not| {
+        .flat_map(|id| match sets.get(id) {
+            Some(set) => match placed.get(id) {
+                Some([x, y]) => vec![(set.len(), (x - MIDDLE[0]).hypot(y - MIDDLE[1]))],
+                None => Vec::new(),
+            },
+            None => Vec::new(),
+        })
+        .filter(|(size, _)| *size == count)
+        .map(|(_, far)| far)
+        .fold(0.0, f64::max)
+        + 16.0 / FIT;
+    let ways: Vec<(usize, Vec<[f64; 4]>)> = disputes
+        .iter()
+        .copied()
+        .enumerate()
+        .flat_map(|(owner, not)| {
             let ends: Vec<[f64; 2]> = premises(whole, not)
                 .into_iter()
-                .filter_map(|premise| placed.get(premise).copied())
+                .flat_map(|premise| match placed.get(premise) {
+                    Some(at) => vec![*at],
+                    None => Vec::new(),
+                })
                 .collect();
             let pairs: Vec<([f64; 2], [f64; 2])> = match ends.as_slice() {
                 [one, other] => vec![(*one, *other)],
@@ -1030,6 +1037,92 @@ pub const VIEW: Surface = Surface {
                     .collect(),
                 _ => Vec::new(),
             };
+            pairs
+                .into_iter()
+                .map(|(from, to)| {
+                    let [dx, dy] = [to[0] - from[0], to[1] - from[1]];
+                    let length = dx.hypot(dy).max(1e-6);
+                    let part = (((MIDDLE[0] - from[0]) * dx + (MIDDLE[1] - from[1]) * dy)
+                        / (length * length))
+                        .clamp(0.0, 1.0);
+                    let [ox, oy] = [
+                        from[0] + dx * part - MIDDLE[0],
+                        from[1] + dy * part - MIDDLE[1],
+                    ];
+                    let off = ox.hypot(oy);
+                    let outside =
+                        |[x, y]: [f64; 2]| (x - MIDDLE[0]).hypot(y - MIDDLE[1]) >= hub;
+                    let leg = |end: [f64; 2], bend: [f64; 2]| match trimmed(end, bend, CLEAR) {
+                        Some([x, y, ..]) => vec![[x, y, bend[0], bend[1]]],
+                        None => Vec::new(),
+                    };
+                    let bent = |[x, y]: [f64; 2]| {
+                        let bend = [MIDDLE[0] + x * hub, MIDDLE[1] + y * hub];
+                        leg(from, bend)
+                            .into_iter()
+                            .chain(
+                                leg(to, bend)
+                                    .into_iter()
+                                    .map(|[x, y, bx, by]| [bx, by, x, y]),
+                            )
+                            .collect::<Vec<[f64; 4]>>()
+                    };
+                    (
+                        owner,
+                        match (off < hub && outside(from) && outside(to), off > 1e-6) {
+                            (false, _) => match trimmed(from, to, CLEAR) {
+                                Some(ends) => vec![ends],
+                                None => Vec::new(),
+                            },
+                            (true, true) => bent([ox / off, oy / off]),
+                            (true, false) => bent([-dy / length, dx / length]),
+                        },
+                    )
+                })
+                .collect::<Vec<(usize, Vec<[f64; 4]>)>>()
+        })
+        .collect();
+    let lanes: Vec<(&str, f64)> =
+        ways.iter()
+            .fold(Vec::new(), |taken: Vec<(&str, f64)>, (_, way)| {
+                let free = LANES.iter().copied().find(|(_, lane)| {
+                    ways.iter().zip(&taken).all(|((_, earlier), (_, kept))| {
+                        way.iter().all(|[x1, y1, x2, y2]| {
+                            let length = (x2 - x1).hypot(y2 - y1).max(1e-6);
+                            let [ux, uy] = [(x2 - x1) / length, (y2 - y1) / length];
+                            let at = |x: f64, y: f64| {
+                                [
+                                    (x - x1) * ux + (y - y1) * uy,
+                                    (y - y1) * ux - (x - x1) * uy,
+                                ]
+                            };
+                            earlier.iter().all(|[x3, y3, x4, y4]| {
+                                let [ex, ey] = [x4 - x3, y4 - y3];
+                                let ([a, p], [b, q]) = (at(*x3, *y3), at(*x4, *y4));
+                                let [low, high] = [a.min(b).max(0.0), a.max(b).min(length)];
+                                ((ux * ey - uy * ex) / ex.hypot(ey).max(1e-6)).abs()
+                                    >= BESIDE[0]
+                                    || high - low <= BESIDE[1]
+                                    || (p + (q - p) * ((low + high) / 2.0 - a) / (b - a)).abs()
+                                        >= BESIDE[2]
+                                    || (kept * (ux * ex + uy * ey).signum() - lane).abs() > 0.5
+                            })
+                        })
+                    })
+                });
+                taken
+                    .into_iter()
+                    .chain([match free {
+                        Some(lane) => lane,
+                        None => LANES[0],
+                    }])
+                    .collect()
+            });
+    let faults: Vec<Item> = disputes
+        .iter()
+        .copied()
+        .enumerate()
+        .map(|(owner, not)| {
             let state = match (born(not), held(not), live(not)) {
                 (false, ..) => "unborn",
                 (true, true, true) => "live",
@@ -1037,7 +1130,7 @@ pub const VIEW: Surface = Surface {
                 (true, false, _) => "unproved",
             };
             item(
-                "svg",
+                "div",
                 &joined(["fault", state].into_iter().chain(near(not).then_some("near"))),
             )
             .key(not)
@@ -1051,16 +1144,46 @@ pub const VIEW: Surface = Surface {
                 worded(&read.states(not))
             ))
             .to(&(context.to)(&format!("focus {}", (context.label)(not))))
+            .place([0.0, 0.0, 0.0, 0.0])
             .with(
-                pairs
-                    .into_iter()
-                    .filter_map(|(from, to)| trimmed(from, to, CLEAR))
-                    .flat_map(zigzag)
+                ways.iter()
+                    .zip(&lanes)
+                    .filter(|((of, _), _)| *of == owner)
+                    .flat_map(|((_, way), (lane, _))| {
+                        way.iter().map(move |ends| (*ends, *lane))
+                    })
                     .enumerate()
-                    .map(|(index, ends)| {
-                        item("line", "crack")
-                            .key(&format!("crack {index}"))
-                            .place(ends)
+                    .map(|(index, ([x1, y1, x2, y2], lane))| {
+                        let turn = ((y2 - y1).atan2(x2 - x1) / TAU
+                            + 0.5_f64.powi(HALVES + 1))
+                        .rem_euclid(1.0);
+                        let (_, halves) = (1..=HALVES).fold(
+                            (turn, Vec::new()),
+                            |(rest, found): (f64, Vec<String>), half| {
+                                let part = 0.5_f64.powi(half);
+                                match rest >= part {
+                                    true => (
+                                        rest - part,
+                                        found
+                                            .into_iter()
+                                            .chain([format!("half-{half}")])
+                                            .collect(),
+                                    ),
+                                    false => (rest, found),
+                                }
+                            },
+                        );
+                        item(
+                            "span",
+                            &joined(
+                                std::iter::once("crack")
+                                    .chain(halves.iter().map(String::as_str))
+                                    .chain([lane]),
+                            ),
+                        )
+                        .key(&format!("crack {index}"))
+                        .place([x1, y1, (x2 - x1).hypot(y2 - y1), 0.0])
+                        .with([item("span", "teeth").key("teeth")])
                     }),
             )
         })
@@ -1233,8 +1356,9 @@ pub const VIEW: Surface = Surface {
                 many(wrote, "statement")
             )))
             .title(&format!(
-                "{}: it wrote {}, and each school holds or denies what it wrote. A writer \
-                 stands at no corner of the map. This view {}; press to {}.",
+                "{}: it wrote {}, and each school holds or denies what it wrote. A key that \
+                 wrote statements and is no school stands at no corner of the map. This view \
+                 {}; press to {}.",
                 upper(&name),
                 many(wrote, "statement"),
                 match on {
@@ -1366,7 +1490,6 @@ pub const VIEW: Surface = Surface {
         .with(
             spokes
                 .into_iter()
-                .chain(faults)
                 .chain(spanned),
         );
     let field = item("div", "field")
@@ -1374,6 +1497,7 @@ pub const VIEW: Surface = Surface {
         .place([0.0, 0.0, WIDE, HIGH])
         .with(
             std::iter::once(ground)
+                .chain(faults)
                 .chain(ticks)
                 .chain(decorations)
                 .chain(labels)
