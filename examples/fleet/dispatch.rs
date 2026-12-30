@@ -32,7 +32,9 @@ const WIDE: f64 = 560.0;
 
 const HIGH: f64 = 360.0;
 
-const MARGIN: f64 = 10.0;
+const BESIDE: f64 = 140.0;
+
+const BELOW: f64 = 64.0;
 
 const ROOM: f64 = 4.0;
 
@@ -938,12 +940,12 @@ impl<'a> Map<'a> {
         let (wide, high) = (self.chart.wide, self.chart.high);
         item("div", "field")
             .key("field")
-            .place([0.0, 0.0, wide + 2.0 * MARGIN, high + 2.0 * MARGIN])
+            .place([0.0, 0.0, wide + 2.0 * BESIDE, high + 2.0 * BELOW])
             .with([
                 self.frame(),
                 item("div", "map")
                     .key("map")
-                    .place([MARGIN, MARGIN, wide, high])
+                    .place([BESIDE, BELOW, wide, high])
                     .with(
                         std::iter::once(rings)
                             .chain(layers)
@@ -957,8 +959,8 @@ impl<'a> Map<'a> {
         let square = [
             0.0,
             0.0,
-            self.chart.wide + 2.0 * MARGIN,
-            self.chart.high + 2.0 * MARGIN,
+            self.chart.wide + 2.0 * BESIDE,
+            self.chart.high + 2.0 * BELOW,
         ];
         self.ordered
             .iter()
