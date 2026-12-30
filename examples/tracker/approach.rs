@@ -18,43 +18,23 @@ const READY: &str = concat!(
 
 const DERIVATION: &str = "(sort (topo (union (converse premise) conclusion)) *)";
 
-const WIDE: f64 = 560.0;
+const FIT: f64 = 1.9;
 
-const ROW: f64 = 24.0;
+const ACROSS: f64 = 700.0;
 
-const STRIP: f64 = 20.0;
+const ROW: f64 = 20.0;
+
+const STRIP: f64 = 18.0;
 
 const DOT: f64 = 10.0;
 
-const PITCH: f64 = 13.0;
+const WAITING: f64 = 150.0;
 
-const HEAD: f64 = 24.0;
+const READIED: f64 = 171.0;
 
-const GAP: f64 = 16.0;
-
-const WAITING: f64 = 146.0;
-
-const READIED: f64 = 156.0;
-
-const ACROSS: f64 = 180.0;
-
-const LINE: f64 = 344.0;
-
-const LANDED: f64 = 354.0;
-
-const BEYOND: f64 = 206.0;
-
-const NAMED: f64 = 250.0;
-
-const FIGURES: f64 = 254.0;
-
-const SPARK: f64 = 420.0;
+const LANDED: f64 = 432.0;
 
 const SPARKS: f64 = 140.0;
-
-const CHIP: f64 = 134.0;
-
-const CLASH: f64 = 150.0;
 
 const SAMPLES: usize = 36;
 
@@ -62,21 +42,22 @@ const RECENT: usize = 24;
 
 const SHOWN: usize = 6;
 
-const HOLD: usize = 6;
-
 const SHELF: usize = 4;
 
-const LEGEND: &str = "Each band is a goal, and each claim that the goal needs has one place, its \
-                      state, which moves as the log does. Left of the ready column, a dashed \
-                      square waits on other work, the farther left the more steps it is from \
-                      done. In the ready column, a strip with a solid edge can be worked now. Past \
-                      the line, a filled square has landed, newest first, and a half-filled one \
-                      follows from what it needs. At the top is what waits for a person: a diamond \
-                      to approve, a cross to revise, an amber dashed edge where machines disagree, \
-                      and a red edge where claims cannot all be true. The line through a band is \
-                      its goal's critical path, heavier where more open work lies under it, and \
-                      the bars beside a goal are its distance across the log, dark where it \
-                      changed.";
+const LEGEND: &str = "Each goal heads a band of the claims that it needs, and each claim has one \
+                      place, its state, which moves as the log does. At the left of a band, a \
+                      dashed square waits on other work, the farther left the more steps it is \
+                      from done. In the middle, a claim can be acted on now: a solid edge can be \
+                      worked, a diamond waits for a person to approve it, and a cross waits for a \
+                      person to revise it. At the right, a filled square has landed, newest \
+                      first, with the count of actions since it landed, and a half-filled one \
+                      follows from what it needs; an amber dashed edge is a claim on which \
+                      machines disagree, and a red edge under the sign ⊥ is a claim that cannot \
+                      be true together with the others there. A square without a name shows its \
+                      claim when the pointer rests on it. The line through a band is its goal's \
+                      critical path, heavier where more open work lies under it, and the bars \
+                      beside a goal are its distance across the log, dark where it changed. \
+                      Zooming in moves the claims apart under marks of one size.";
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Ask {
@@ -131,7 +112,8 @@ struct Spot<'a> {
     id: &'a String,
     place: Place,
     form: Form,
-    at: [f64; 4],
+    point: [f64; 2],
+    wide: f64,
     verb: &'static str,
     note: String,
 }
@@ -465,27 +447,16 @@ fn stopped(text: &str) -> String {
     }
 }
 
-fn fitted(wide: f64) -> usize {
-    (1..=64)
-        .take_while(|fit| real(*fit) * PITCH <= wide)
-        .count()
-        .max(1)
-}
-
 fn dotted<'a>(ids: &[(&'a String, Place)], [x, y, wide]: [f64; 3]) -> Vec<Spot<'a>> {
-    let per = fitted(wide);
+    let step = (wide / real(ids.len().max(1))).min(14.0);
     ids.iter()
         .enumerate()
         .map(|(index, (claim, kind))| Spot {
             id: claim,
             place: *kind,
             form: Form::Dot,
-            at: [
-                x + real(index % per) * PITCH,
-                y + real((index / per).min(1)) * 12.0,
-                DOT,
-                DOT,
-            ],
+            point: [x + real(index) * step, y],
+            wide: DOT,
             verb: "",
             note: String::new(),
         })
@@ -493,61 +464,64 @@ fn dotted<'a>(ids: &[(&'a String, Place)], [x, y, wide]: [f64; 3]) -> Vec<Spot<'
 }
 
 fn stacked<'a>(
-    ids: &[(&'a String, Place, String)],
+    strips: &[(&'a String, Place, &'static str, String)],
     [x, y, wide]: [f64; 3],
     rows: usize,
 ) -> Vec<Spot<'a>> {
-    let flights = if ids.len() <= rows {
-        ids.len()
+    let flights = if strips.len() <= rows {
+        strips.len()
     } else {
         rows.saturating_sub(1)
     };
-    ids.iter()
+    strips
+        .iter()
         .take(flights)
         .enumerate()
-        .map(|(index, (claim, kind, note))| Spot {
-            id: claim,
+        .map(|(index, (claim, kind, verb, note))| Spot {
+            id: *claim,
             place: *kind,
             form: Form::Flight,
-            at: [x, y + real(index) * ROW, wide, STRIP],
-            verb: "",
+            point: [x, y + real(index) * ROW],
+            wide,
+            verb: *verb,
             note: note.clone(),
         })
         .chain(dotted(
-            &ids.iter()
+            &strips
+                .iter()
                 .skip(flights)
-                .map(|(claim, kind, _)| (*claim, *kind))
+                .map(|(claim, kind, ..)| (*claim, *kind))
                 .collect::<Vec<(&String, Place)>>(),
-            [x, y + real(flights) * ROW + 1.0, wide],
+            [x, y + real(flights) * ROW, wide],
         ))
         .collect()
 }
 
 fn waiting<'a>(ids: &[(&'a String, usize)], y: f64, rows: usize, farthest: usize) -> Vec<Spot<'a>> {
     let step = ((WAITING - DOT) / real(farthest.saturating_sub(1).max(1))).min(30.0);
-    let per = fitted(real(rows) * ROW - 2.0);
+    let lane = |distance: usize| distance.clamp(1, farthest);
     ids.iter()
         .enumerate()
         .map(|(index, (claim, distance))| {
-            let stack = ids
-                .iter()
-                .take(index)
-                .filter(|(_, other)| other == distance)
-                .count();
+            let fellows = |upto: usize| {
+                ids.iter()
+                    .take(upto)
+                    .filter(|(_, other)| lane(*other) == lane(*distance))
+                    .count()
+            };
+            let (stack, files) = (fellows(index), fellows(ids.len()).div_ceil(rows).max(1));
             Spot {
                 id: claim,
                 place: Place::Blocked,
                 form: Form::Dot,
-                at: [
-                    (WAITING
-                        - DOT
-                        - real((*distance).clamp(1, farthest) - 1) * step
-                        - real(stack / per) * 12.0)
-                        .max(0.0),
-                    y + 2.0 + real(stack % per) * PITCH,
-                    DOT,
-                    DOT,
+                point: [
+                    WAITING
+                        - DOT / 2.0
+                        - real(lane(*distance) - 1) * step
+                        - real(stack / rows) * step / real(files),
+                    y + real(stack % rows) * ROW,
                 ],
+                wide: DOT,
                 verb: "",
                 note: String::new(),
             }
@@ -688,6 +662,14 @@ pub const VIEW: Surface = Surface {
         )
     };
     let bare_of = |id: &String| calls.get(id).map_or_else(|| name(id), |(call, _)| call.clone());
+    let tag = |id: &String| match calls.contains_key(id) || is_not(id) {
+        true => name(id),
+        false => (context.label)(id),
+    };
+    let short = |id: &String| match calls.get(id) {
+        Some((call, _)) => call.clone(),
+        None => tag(id),
+    };
     let names = |ids: &[&String]| ids.iter().map(|id| name(id)).collect::<Vec<String>>();
     let signed = |id: &String, wanted: &dyn Fn(Exit) -> bool| {
         read.view
@@ -812,7 +794,15 @@ pub const VIEW: Surface = Surface {
             .find(|(_, held)| held.contains(id))
             .map(|(goal, _)| *goal)
     };
-    let orphans = plan.statements.iter().any(|id| owner(id).is_none());
+    let seat = |not: &String| match plan.premises.get(not) {
+        Some(premises) => match premises.first() {
+            Some(first) => owner(first),
+            None => None,
+        },
+        None => None,
+    };
+    let orphans = plan.statements.iter().any(|id| owner(id).is_none())
+        || clashes.iter().any(|not| seat(not) == None);
     let bands: Vec<Option<&String>> = goals
         .iter()
         .copied()
@@ -838,21 +828,6 @@ pub const VIEW: Surface = Surface {
         .max()
         .unwrap_or(1)
         .max(1);
-    let doubted = context
-        .whole
-        .actions
-        .iter()
-        .filter(|action| praxis_log::exit(action.exit, || false, || true))
-        .map(claimed)
-        .collect::<BTreeSet<&String>>()
-        .len();
-    let held_rows = (calls
-        .values()
-        .filter(|(_, ask)| *ask == Ask::Approval)
-        .count()
-        + plan.nots.len()
-        + doubted)
-        .clamp(1, HOLD);
     let rows = |band: Option<&String>| {
         plan.statements
             .iter()
@@ -861,39 +836,55 @@ pub const VIEW: Surface = Surface {
             .div_ceil(4)
             .clamp(2, 6)
     };
-    let axis = HEAD + real(held_rows) * ROW + GAP / 2.0;
     let laid = bands.iter().fold(
         Vec::<(Option<&String>, f64, usize)>::new(),
         |laid, band| {
-            let top = laid.last().map_or(axis + HEAD, |(_, top, tall)| {
-                top + HEAD + real(*tall) * ROW + GAP
-            });
+            let top = match laid.last() {
+                Some((_, top, tall)) => top + (real(*tall) + 1.5) * ROW,
+                None => 1.5 * ROW,
+            };
             laid.into_iter()
                 .chain([(*band, top, rows(*band))])
                 .collect()
         },
     );
-    let shelf = laid.last().map_or(axis + HEAD, |(_, top, tall)| {
-        top + HEAD + real(*tall) * ROW + GAP
-    });
-    let high = shelf + HEAD + ROW;
+    let shelf = match laid.last() {
+        Some((_, top, tall)) => top + (real(*tall) + 1.5) * ROW,
+        None => 1.5 * ROW,
+    };
+    let down = shelf + 2.0 * ROW;
     let note = |id: &String, kind: Place| -> String {
         match kind {
-            Place::Landed => age(id).map_or_else(String::new, when),
+            Place::Landed => match age(id) {
+                Some(0 | 1) => "now".to_owned(),
+                Some(back) => format!("{} ago", back - 1),
+                None => String::new(),
+            },
             Place::Ready => match above(id).len() {
                 0 => String::new(),
                 waiting => format!("{waiting} wait on it"),
             },
-            Place::Approve => "everything it needs is done".to_owned(),
-            Place::Revise => format!("{} did not prove it", refusers(id)),
-            Place::Doubt => format!(
-                "{} proved it, {} did not",
-                machines(&signed(id, &|byte| praxis_log::exit(byte, || true, || false))),
-                machines(&signed(id, &|byte| praxis_log::exit(byte, || false, || true)))
-            ),
-            Place::Conflict | Place::Blocked | Place::Shelved => String::new(),
+            Place::Conflict
+            | Place::Doubt
+            | Place::Revise
+            | Place::Approve
+            | Place::Blocked
+            | Place::Shelved => String::new(),
         }
     };
+    let called = |id: &String, kind: Place| match kind {
+        Place::Approve => short(id),
+        Place::Conflict
+        | Place::Doubt
+        | Place::Revise
+        | Place::Ready
+        | Place::Blocked
+        | Place::Landed
+        | Place::Shelved => tag(id),
+    };
+    let pace = (420.0 / down).max(1.0) / FIT;
+    let east = |x: f64| x / FIT;
+    let south = |y: f64| y * pace;
     let clash_rows = clashes.iter().fold(
         Vec::<(&String, Vec<&String>)>::new(),
         |rows, not| {
@@ -951,74 +942,10 @@ pub const VIEW: Surface = Surface {
                 .map(|(id, kind)| vec![(*id, *kind, kind.verb())]),
         )
         .collect();
-    let shown = if asks.len() <= held_rows {
-        asks.len()
-    } else {
-        held_rows.saturating_sub(1)
-    };
-    let hold_spots: Vec<Spot> = asks
-        .iter()
-        .take(shown)
-        .enumerate()
-        .flat_map(|(row, line)| {
-            let y = HEAD + real(row) * ROW;
-            match line.as_slice() {
-                [] => Vec::new(),
-                [one] => {
-                    let (id, kind, said) = *one;
-                    vec![Spot {
-                        id,
-                        place: kind,
-                        form: Form::Flight,
-                        at: [0.0, y, WIDE, STRIP],
-                        verb: said,
-                        note: note(id, kind),
-                    }]
-                }
-                [first, rest @ ..] => {
-                    let (not, kind, said) = *first;
-                    let wide = (WIDE - CLASH - 6.0 - 4.0 * real(rest.len() - 1)) / real(rest.len());
-                    std::iter::once(Spot {
-                        id: not,
-                        place: kind,
-                        form: Form::Flight,
-                        at: [0.0, y, CLASH, STRIP],
-                        verb: said,
-                        note: String::new(),
-                    })
-                    .chain(rest.iter().enumerate().map(|(index, other)| {
-                        let (id, held, word) = *other;
-                        Spot {
-                            id,
-                            place: held,
-                            form: Form::Flight,
-                            at: [CLASH + 6.0 + real(index) * (wide + 4.0), y, wide, STRIP],
-                            verb: word,
-                            note: String::new(),
-                        }
-                    }))
-                    .collect()
-                }
-            }
-        })
-        .chain(dotted(
-            &asks
-                .iter()
-                .skip(shown)
-                .flatten()
-                .map(|(id, kind, _)| (*id, *kind))
-                .collect::<Vec<(&String, Place)>>(),
-            [
-                0.0,
-                HEAD + real(held_rows.saturating_sub(1)) * ROW + 1.0,
-                WIDE,
-            ],
-        ))
-        .collect();
     let band_spots: Vec<Spot> = laid
         .iter()
         .flat_map(|(band, top, tall)| {
-            let track = top + HEAD;
+            let track = top + 1.5 * ROW;
             let mine = |wanted: Place| {
                 plan.statements
                     .iter()
@@ -1026,25 +953,56 @@ pub const VIEW: Surface = Surface {
                     .filter(|id| owner(id) == *band && placed.get(*id) == Some(&wanted))
                     .collect::<Vec<&String>>()
             };
-            let landed: Vec<(&String, Place, String)> = mine(Place::Landed)
-                .into_iter()
-                .map(|id| ((age(id).unwrap_or(usize::MAX), Reverse(rank(id))), id))
-                .collect::<BTreeMap<(usize, Reverse<usize>), &String>>()
-                .into_values()
-                .map(|id| (id, Place::Landed, note(id, Place::Landed)))
+            let entered = |wanted: Place, verb: &'static str| {
+                mine(wanted)
+                    .into_iter()
+                    .map(|id| (id, wanted, verb, note(id, wanted)))
+                    .collect::<Vec<(&String, Place, &'static str, String)>>()
+            };
+            let landed: Vec<(&String, Place, &'static str, String)> = clashes
+                .iter()
+                .copied()
+                .filter(|not| seat(not) == *band)
+                .map(|not| (not, Place::Conflict, "⊥", String::new()))
+                .chain(mine(Place::Conflict).into_iter().map(|id| {
+                    (
+                        id,
+                        Place::Conflict,
+                        match clashed.contains(id) {
+                            true => "",
+                            false => Place::Conflict.verb(),
+                        },
+                        String::new(),
+                    )
+                }))
+                .chain(entered(Place::Doubt, Place::Doubt.verb()))
+                .chain(
+                    mine(Place::Landed)
+                        .into_iter()
+                        .map(|id| ((age(id).unwrap_or(usize::MAX), Reverse(rank(id))), id))
+                        .collect::<BTreeMap<(usize, Reverse<usize>), &String>>()
+                        .into_values()
+                        .map(|id| (id, Place::Landed, "", note(id, Place::Landed))),
+                )
                 .collect();
-            let readied: Vec<(&String, Place, String)> = mine(Place::Ready)
-                .into_iter()
-                .map(|id| (id, Place::Ready, note(id, Place::Ready)))
-                .collect();
+            let readied: Vec<(&String, Place, &'static str, String)> =
+                entered(Place::Revise, Place::Revise.verb())
+                    .into_iter()
+                    .chain(entered(Place::Approve, Place::Approve.verb()))
+                    .chain(entered(Place::Ready, ""))
+                    .collect();
             let blocked: Vec<(&String, usize)> = mine(Place::Blocked)
                 .into_iter()
                 .map(|id| (id, far(id)))
                 .collect();
-            stacked(&landed, [LANDED, track, BEYOND], *tall)
+            stacked(&landed, [LANDED, track, ACROSS - LANDED], *tall)
                 .into_iter()
-                .chain(stacked(&readied, [READIED, track, ACROSS], *tall))
-                .chain(waiting(&blocked, track, *tall, farthest))
+                .chain(stacked(
+                    &readied,
+                    [READIED, track, LANDED - READIED - 16.0],
+                    *tall,
+                ))
+                .chain(waiting(&blocked, track, *tall, farthest.min(12)))
                 .collect::<Vec<Spot>>()
         })
         .collect();
@@ -1054,6 +1012,7 @@ pub const VIEW: Surface = Surface {
         .copied()
         .filter(|id| placed.get(*id) == Some(&Place::Shelved))
         .collect();
+    let shelf_row = shelf + 1.5 * ROW;
     let shelf_spots: Vec<Spot> = if shelved.len() <= SHELF {
         shelved
             .iter()
@@ -1063,7 +1022,8 @@ pub const VIEW: Surface = Surface {
                 id,
                 place: Place::Shelved,
                 form: Form::Flight,
-                at: [real(index) * (CHIP + 8.0), shelf + HEAD, CHIP, STRIP],
+                point: [DOT / 2.0 + real(index) * ACROSS / real(SHELF), shelf_row],
+                wide: ACROSS / real(SHELF) - 16.0,
                 verb: "",
                 note: String::new(),
             })
@@ -1074,14 +1034,10 @@ pub const VIEW: Surface = Surface {
                 .iter()
                 .map(|id| (*id, Place::Shelved))
                 .collect::<Vec<(&String, Place)>>(),
-            [0.0, shelf + HEAD + 1.0, WIDE],
+            [DOT / 2.0, shelf_row, ACROSS - DOT],
         )
     };
-    let spots: Vec<Spot> = hold_spots
-        .into_iter()
-        .chain(band_spots)
-        .chain(shelf_spots)
-        .collect();
+    let spots: Vec<Spot> = band_spots.into_iter().chain(shelf_spots).collect();
     let focus = (context.id)(&context.state.focus);
     let focused: Option<&String> = plan.rank.get_key_value(&focus).map(|(id, _)| *id);
     let subject: Option<&String> = focused.map(|id| {
@@ -1394,6 +1350,14 @@ pub const VIEW: Surface = Surface {
             .collect::<Vec<&str>>()
             .join(" ")
     };
+    let pointed = |spot: &Spot| [east(spot.point[0]), south(spot.point[1])];
+    let boxed = |spot: &Spot| {
+        let [x, y] = pointed(spot);
+        match spot.form {
+            Form::Flight => [x - DOT / 2.0, y - STRIP / 2.0, spot.wide, STRIP],
+            Form::Dot => [x - DOT / 2.0, y - DOT / 2.0, DOT, DOT],
+        }
+    };
     let made: Vec<Item> = spots
         .iter()
         .map(|spot| {
@@ -1401,17 +1365,8 @@ pub const VIEW: Surface = Surface {
                 .key(spot.id)
                 .title(&title(spot.id))
                 .to(&to_focus(spot.id))
-                .place(spot.at);
-            let call = match spot.place {
-                Place::Approve => bare_of(spot.id),
-                Place::Conflict
-                | Place::Doubt
-                | Place::Revise
-                | Place::Ready
-                | Place::Blocked
-                | Place::Landed
-                | Place::Shelved => name(spot.id),
-            };
+                .place(boxed(spot));
+            let call = called(spot.id, spot.place);
             match spot.form {
                 Form::Dot => shown,
                 Form::Flight => shown.with(
@@ -1429,16 +1384,7 @@ pub const VIEW: Surface = Surface {
         .collect();
     let centres: BTreeMap<&String, [f64; 2]> = spots
         .iter()
-        .map(|spot| {
-            let [x, y, wide, tall] = spot.at;
-            (
-                spot.id,
-                match spot.form {
-                    Form::Dot => [x + wide / 2.0, y + tall / 2.0],
-                    Form::Flight => [x + 11.0, y + tall / 2.0],
-                },
-            )
-        })
+        .map(|spot| (spot.id, pointed(spot)))
         .collect();
     let path = |goal: &String| {
         std::iter::successors(plan.rank.get_key_value(goal).map(|(key, _)| *key), |id| {
@@ -1539,7 +1485,7 @@ pub const VIEW: Surface = Surface {
                 let bar = item(if changed { "button" } else { "span" }, &classes)
                     .key(&format!("bar {index}"))
                     .place([
-                        SPARK + real(index) * slot,
+                        real(index) * slot,
                         18.0 - tall,
                         (slot - 1.0).max(1.0),
                         tall,
@@ -1556,48 +1502,39 @@ pub const VIEW: Surface = Surface {
                 })
             })
             .chain([item("span", "cursor").key("cursor").place([
-                SPARK + SPARKS * real(count) / real(total.max(1)),
+                SPARKS * real(count) / real(total.max(1)),
                 0.0,
                 1.0,
-                STRIP,
+                ROW,
             ])])
             .collect::<Vec<Item>>()
     };
-    let hold = item("div", "frame hold")
-        .key("hold")
-        .place([0.0, 0.0, WIDE, HEAD + real(held_rows) * ROW])
-        .with(
-            std::iter::once(
-                item("span", "head")
-                    .text("Waits for a person")
-                    .place([0.0, 0.0, WIDE, STRIP]),
-            )
-            .chain(asks.is_empty().then(|| {
-                item("span", "empty")
-                    .text("Nothing waits for a person.")
-                    .place([0.0, HEAD, WIDE, STRIP])
-            })),
-        );
-    let ruler = item("div", "frame axis")
-        .key("axis")
-        .place([0.0, axis, WIDE, HEAD])
-        .with([
-            item("span", "head")
-                .text("waiting on work")
-                .place([0.0, 0.0, WAITING, STRIP]),
-            item("span", "head")
-                .text("ready now")
-                .place([READIED, 0.0, ACROSS, STRIP]),
-            item("span", "head")
-                .text("done, newest first")
-                .place([LANDED, 0.0, BEYOND, STRIP]),
-        ]);
-    let band_frames: Vec<Item> = laid
+    let texted = |class: &str, key: &str, text: &str, [x, y]: [f64; 2]| {
+        item("span", class)
+            .key(key)
+            .text(text)
+            .place([east(x), south(y) - ROW / 2.0, 0.0, ROW])
+    };
+    let heads = [
+        texted("head", "head waiting", "waiting on work", [0.0, ROW / 2.0]),
+        texted(
+            "head",
+            "head now",
+            "now: work, approve, revise",
+            [READIED - DOT / 2.0, ROW / 2.0],
+        ),
+        texted(
+            "head",
+            "head done",
+            "done, newest first",
+            [LANDED - DOT / 2.0, ROW / 2.0],
+        ),
+    ];
+    let headings: Vec<Item> = laid
         .iter()
-        .map(|(band, top, tall)| {
-            let deep = real(*tall) * ROW;
+        .map(|(band, top, _)| {
             let heading: Vec<Item> = match band {
-                Some(goal) => std::iter::once(
+                Some(goal) => vec![
                     item(
                         "button",
                         &std::iter::once("goal")
@@ -1606,76 +1543,52 @@ pub const VIEW: Surface = Surface {
                             .join(" "),
                     )
                     .key(goal)
-                    .text(&name(goal))
+                    .text(&tag(goal))
                     .title(&title(goal))
-                    .to(&to_focus(goal))
-                    .place([0.0, 0.0, NAMED, STRIP]),
-                )
-                .chain([item("span", "figures").text(&figures(goal)).place([
-                    FIGURES,
-                    0.0,
-                    SPARK - FIGURES - 8.0,
-                    STRIP,
-                ])])
-                .chain(sparks(goal))
-                .collect(),
+                    .to(&to_focus(goal)),
+                    item("span", "figures").key("figures").text(&figures(goal)),
+                    item("div", "spark")
+                        .key("spark")
+                        .place([0.0, 0.0, SPARKS, ROW])
+                        .with(sparks(goal)),
+                ],
                 None => vec![
-                    item("span", "head")
-                        .text("Needed by no goal")
-                        .place([0.0, 0.0, NAMED, STRIP]),
-                    item("span", "figures")
-                        .text(&format!(
-                            "{} open",
-                            plan.statements
-                                .iter()
-                                .filter(|id| owner(id).is_none() && open(id))
-                                .count()
-                        ))
-                        .place([FIGURES, 0.0, SPARK - FIGURES - 8.0, STRIP]),
+                    item("span", "lone").key("lone").text("Needed by no goal"),
+                    item("span", "figures").key("figures").text(&format!(
+                        "{} open",
+                        plan.statements
+                            .iter()
+                            .filter(|id| owner(id).is_none() && open(id))
+                            .count()
+                    )),
                 ],
             };
-            item("div", "frame band")
+            item("div", "heading")
                 .key(&format!("band {}", band.map_or("none", String::as_str)))
-                .place([0.0, *top, WIDE, HEAD + deep])
-                .with(heading.into_iter().chain([
-                    item("span", "lane")
-                        .key("lane")
-                        .place([READIED - 4.0, HEAD, ACROSS + 8.0, deep]),
-                    item("span", "line")
-                        .key("line")
-                        .place([LINE, HEAD, 2.0, deep]),
-                ]))
+                .place([0.0, south(top + ROW / 2.0) - ROW / 2.0, ACROSS, ROW])
+                .with(heading)
         })
         .collect();
-    let shelf_frame = item("div", "frame shelf")
-        .key("shelf")
-        .place([0.0, shelf, WIDE, HEAD + ROW])
-        .with(
-            std::iter::once(
-                item("span", "head")
-                    .text("Set aside in this view")
-                    .place([0.0, 0.0, WIDE, STRIP]),
-            )
-            .chain(shelved.is_empty().then(|| {
-                item("span", "empty")
-                    .text("Nothing is set aside.")
-                    .place([0.0, HEAD, WIDE, STRIP])
-            })),
-        );
     let field = item("div", "field")
         .key("field")
-        .place([0.0, 0.0, WIDE, high])
+        .place([0.0, 0.0, east(ACROSS), south(down)])
         .with(
-            [hold, ruler]
+            heads
                 .into_iter()
-                .chain(band_frames)
-                .chain([
-                    shelf_frame,
-                    item("svg", "lines")
-                        .key("lines")
-                        .place([0.0, 0.0, WIDE, high])
-                        .with(paths.into_values().chain(need_lines)),
-                ])
+                .chain(headings)
+                .chain([texted(
+                    "head",
+                    "shelf",
+                    "Set aside in this view",
+                    [0.0, shelf + ROW / 2.0],
+                )])
+                .chain(shelved.is_empty().then(|| {
+                    texted("empty", "shelf empty", "Nothing is set aside.", [0.0, shelf_row])
+                }))
+                .chain([item("svg", "lines")
+                    .key("lines")
+                    .place([0.0, 0.0, east(ACROSS), south(down)])
+                    .with(paths.into_values().chain(need_lines))])
                 .chain(made),
         );
     Ok(staged("approach", field, [
