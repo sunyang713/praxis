@@ -28,19 +28,21 @@ pub const VIEW: Surface = Surface {
 
 const NEEDED: [&str; 4] = ["east-1", "north-1", "at-2", "range-2"];
 
-const WIDE: f64 = 560.0;
+const WIDE: f64 = 360.0;
 
-const HIGH: f64 = 360.0;
+const HIGH: f64 = 220.0;
 
-const SIDE: f64 = 150.0;
+const SIDE: f64 = 50.0;
 
-const OVER: f64 = 90.0;
+const OVER: f64 = 20.0;
+
+const ROOM: (f64, f64) = (780.0, 500.0);
+
+const EDGE: f64 = 40.0;
 
 const GLYPH: f64 = 14.0;
 
 const DOT: f64 = 6.0;
-
-const SLOT: f64 = 12.0;
 
 const FRAME: f64 = 26.0;
 
@@ -64,9 +66,19 @@ const SCALE: f64 = 10.0;
 
 const SLOTS: [[f64; 2]; 4] = [[1.0, -1.0], [1.0, 1.0], [-1.0, -1.0], [-1.0, 1.0]];
 
+const ASIDE: f64 = FRAME / 2.0 + 4.0;
+
+const CLEAR: f64 = REACH + PIN / 2.0 + 1.0;
+
+const LEAD: f64 = 5.0;
+
+const SPARE: f64 = 2.0;
+
+const RECALL: (f64, f64) = (260.0, 72.0);
+
 const LEGEND: &str = "The map is drawn from the coordinates that the store states: each place is a \
                       cross of its two coordinates, and the first mark of the rules is the plan, solid \
-                      when it is feasible. A disc is where a vehicle was last reported, filled when \
+                      when it is feasible. A disc beside a place is a vehicle last reported there, filled when \
                       a trusted source proved the report, hollow and dashed while none has, and a \
                       dashed ghost with a half tint when two sources disagree; the small dots are \
                       its earlier reports. A ring is a vehicle's range from where it reported it, and \
@@ -220,6 +232,7 @@ struct Chart {
     high: f64,
     left: f64,
     top: f64,
+    open: f64,
 }
 
 impl Chart {
@@ -229,6 +242,16 @@ impl Chart {
             (self.top - north) * self.scale,
         ]
     }
+}
+
+struct Berth<'a> {
+    vehicle: &'a str,
+    report: &'a str,
+    rank: usize,
+    turn: usize,
+    point: [f64; 2],
+    wide: f64,
+    rows: Vec<Item>,
 }
 
 struct Map<'a> {
@@ -541,10 +564,12 @@ impl<'a> Map<'a> {
             (north - norths().fold(north, f64::min)).max(1.0),
         );
         let scale = ((WIDE - 2.0 * SIDE) / across).min((HIGH - 2.0 * OVER) / down);
+        let (wide, high) = (across * scale + 2.0 * SIDE, down * scale + 2.0 * OVER);
         let chart = Chart {
             scale,
-            wide: across * scale + 2.0 * SIDE,
-            high: down * scale + 2.0 * OVER,
+            wide,
+            high,
+            open: ((ROOM.0 - 2.0 * EDGE) / wide).min((ROOM.1 - 2.0 * EDGE) / high),
             left: east - across - SIDE / scale,
             top: north + OVER / scale,
         };
@@ -724,20 +749,6 @@ impl<'a> Map<'a> {
                     .collect()
             })
             .collect()
-    }
-
-    fn slot(&self, vehicle: &str) -> [f64; 2] {
-        let index = self
-            .vehicles
-            .iter()
-            .position(|other| *other == vehicle)
-            .unwrap_or(0);
-        let [across, down] = SLOTS
-            .get(index % SLOTS.len())
-            .copied()
-            .unwrap_or([1.0, -1.0]);
-        let ring = 1.0 + real(index / SLOTS.len());
-        [across * SLOT * ring, down * SLOT * ring]
     }
 
     fn site(&self, report: &str) -> Option<[f64; 2]> {
@@ -941,12 +952,16 @@ impl<'a> Map<'a> {
             ]))
     }
 
-    fn scale(&self) -> Item {
-        let km = if SCALE * self.chart.scale > self.chart.wide / 3.0 {
+    fn measure(&self) -> f64 {
+        if SCALE * self.chart.scale > self.chart.wide / 3.0 {
             SCALE / 2.0
         } else {
             SCALE
-        };
+        }
+    }
+
+    fn scale(&self) -> Item {
+        let km = self.measure();
         item("div", "scale")
             .key("scale")
             .place([0.0, self.chart.high, km * self.chart.scale, 0.0])
@@ -1015,17 +1030,21 @@ impl<'a> Map<'a> {
                 )
             })
             .collect();
-        let tokens: Vec<Item> = missing
+        let plain: Vec<&'a str> = missing
             .iter()
             .filter(|(_, drawn)| drawn.is_empty())
+            .map(|(id, _)| *id)
+            .collect();
+        let tokens: Vec<Item> = plain
+            .iter()
             .enumerate()
-            .map(|(row, (id, _))| {
+            .map(|(row, id)| {
                 let text = capitalised(&self.phrase(id));
                 self.shown("button", "token recalled", id)
                     .text(&text)
                     .place([
                         0.0,
-                        real(row) * (LINE + 4.0),
+                        0.0 - real(plain.len() - row) * (LINE + 4.0),
                         width(std::slice::from_ref(&text)),
                         LINE + 2.0,
                     ])
@@ -1330,6 +1349,25 @@ impl<'a> Map<'a> {
             .collect()
     }
 
+    fn orders(&self, site: &str) -> (Vec<(&'a str, String)>, f64) {
+        let orders: Vec<(&'a str, String)> = self
+            .of(Fact::Load, site)
+            .into_iter()
+            .chain(self.of(Fact::Closes, site))
+            .flat_map(|id| match self.fact(id) {
+                Some(said) => vec![(id, token(said))],
+                None => Vec::new(),
+            })
+            .collect();
+        let wide = width(
+            &orders
+                .iter()
+                .map(|(_, text)| text.clone())
+                .collect::<Vec<String>>(),
+        );
+        (orders, wide)
+    }
+
     fn sites(&self) -> Vec<Item> {
         self.places
             .iter()
@@ -1358,18 +1396,7 @@ impl<'a> Map<'a> {
                     }))
                     .collect();
                 let name = spoken(site);
-                let orders: Vec<(&'a str, String)> = self
-                    .of(Fact::Load, site)
-                    .into_iter()
-                    .chain(self.of(Fact::Closes, site))
-                    .filter_map(|id| Some((id, token(self.fact(id)?))))
-                    .collect();
-                let wide = width(
-                    &orders
-                        .iter()
-                        .map(|(_, text)| text.clone())
-                        .collect::<Vec<String>>(),
-                );
+                let (orders, wide) = self.orders(site);
                 Some(
                     [
                         item("div", &format!("site{hidden}"))
@@ -1380,7 +1407,7 @@ impl<'a> Map<'a> {
                             .key(&format!("named {site}"))
                             .text(&name)
                             .place([
-                                x + FRAME / 2.0 + 4.0,
+                                x + ASIDE,
                                 y - 8.0,
                                 width(std::slice::from_ref(&name)),
                                 16.0,
@@ -1390,7 +1417,7 @@ impl<'a> Map<'a> {
                     .chain((!orders.is_empty()).then(|| {
                         item("div", &format!("order{hidden}"))
                             .key(&format!("order {site}"))
-                            .place([x - FRAME / 2.0 - 4.0 - wide, y - 8.0, wide, 16.0])
+                            .place([x - ASIDE - wide, y - 8.0, wide, 16.0])
                             .with(
                                 orders
                                     .iter()
@@ -1535,135 +1562,271 @@ impl<'a> Map<'a> {
         ]
     }
 
-    fn card(
-        &self,
-        vehicle: &str,
-        lines: Vec<Vec<(&'static str, String, Option<&'a str>)>>,
-        chips: Vec<Item>,
-    ) -> Item {
-        let lines: Vec<Vec<(&'static str, String, Option<&'a str>)>> =
-            lines.into_iter().filter(|line| !line.is_empty()).collect();
-        let wide = lines
-            .iter()
-            .map(|line| {
-                width(
-                    &line
-                        .iter()
-                        .map(|(_, text, _)| text.clone())
-                        .collect::<Vec<String>>(),
-                )
-            })
-            .chain(
-                chips
-                    .iter()
-                    .map(|chip| width(std::slice::from_ref(&chip.text))),
-            )
-            .fold(0.0, f64::max);
-        let high = real(lines.len() + chips.len()) * LINE;
-        let [across, down] = self.slot(vehicle);
-        let (east, south) = (across > 0.0, down > 0.0);
-        let class = [
-            "card",
-            if east { "" } else { " west" },
-            if south { " south" } else { "" },
-        ]
-        .concat();
-        item("div", &class)
-            .key("card")
-            .place([
-                if east {
-                    across + GLYPH / 2.0 + 3.0
-                } else {
-                    across - (GLYPH / 2.0 + 3.0) - wide
-                },
-                if south {
-                    down + GLYPH / 2.0
-                } else {
-                    down - GLYPH / 2.0 - high
-                },
-                wide,
-                high,
-            ])
-            .with(
-                lines
-                    .into_iter()
-                    .map(|line| {
-                        item("div", "row").with(line.into_iter().map(|(class, text, id)| {
-                            match id {
-                                Some(id) => self.shown("button", class, id).text(&text),
-                                None => item("span", class).text(&text),
-                            }
-                        }))
-                    })
-                    .chain(chips.into_iter().map(|chip| item("div", "row").with([chip]))),
-            )
-    }
-
     fn vans(&self) -> Vec<Item> {
-        self.vehicles
+        let open = self.chart.open;
+        let (right, bottom) = (
+            self.chart.wide * open + EDGE,
+            self.chart.high * open + EDGE,
+        );
+        let fixed: Vec<[f64; 4]> = self
+            .places
             .iter()
             .copied()
-            .flat_map(|vehicle| {
-                let groups = self.groups(vehicle);
-                let (latest, history) = groups
-                    .split_last()
-                    .map_or((Vec::new(), Vec::new()), |(latest, history)| {
-                        (latest.clone(), history.concat())
-                    });
-                let split = latest.len() > 1;
-                let [across, down] = self.slot(vehicle);
-                let dots = history.iter().flat_map(|report| match self.site(report) {
-                    Some([x, y]) => vec![
-                        item("div", "past")
-                            .key(&format!("past {report}"))
-                            .place([x, y, 0.0, 0.0])
-                            .with([self.shown("button", "dot", report).place([
-                                across - DOT / 2.0,
-                                down - DOT / 2.0,
-                                DOT,
-                                DOT,
-                            ])]),
-                    ],
+            .flat_map(|site| match self.spots.get(site) {
+                Some([x, y]) => {
+                    let (_, wide) = self.orders(site);
+                    vec![
+                        [
+                            x * open - FRAME / 2.0,
+                            y * open - FRAME / 2.0,
+                            FRAME,
+                            FRAME,
+                        ],
+                        [
+                            x * open + ASIDE,
+                            y * open - 8.0,
+                            width(std::slice::from_ref(&spoken(site))),
+                            16.0,
+                        ],
+                        [x * open - ASIDE - wide, y * open - 8.0, wide, 16.0],
+                    ]
+                }
+                None => Vec::new(),
+            })
+            .chain([
+                [0.0, 0.0 - RECALL.1, RECALL.0, RECALL.1],
+                [
+                    0.0,
+                    self.chart.high * open - SPARE,
+                    self.measure() * self.chart.scale * open,
+                    LINE + 4.0,
+                ],
+            ])
+            .collect();
+        let dots = self
+            .vehicles
+            .iter()
+            .copied()
+            .enumerate()
+            .flat_map(|(turn, vehicle)| {
+                let far = 12.0 * (1.0 + real(turn / SLOTS.len()));
+                let history = match self.groups(vehicle).split_last() {
+                    Some((_, history)) => history.concat(),
                     None => Vec::new(),
-                });
-                let current = latest.iter().enumerate().flat_map(|(rank, report)| {
-                    match self.site(report) {
-                        Some([x, y]) => {
-                            let chips = if split {
+                };
+                SLOTS
+                    .iter()
+                    .skip(turn % SLOTS.len())
+                    .take(1)
+                    .flat_map(|[across, down]| {
+                        history
+                            .iter()
+                            .flat_map(|report| match self.site(report) {
+                                Some([x, y]) => vec![
+                                    item("div", "past")
+                                        .key(&format!("past {report}"))
+                                        .place([x, y, 0.0, 0.0])
+                                        .with([self.shown("button", "dot", report).place([
+                                            across * far - DOT / 2.0,
+                                            down * far - DOT / 2.0,
+                                            DOT,
+                                            DOT,
+                                        ])]),
+                                ],
+                                None => Vec::new(),
+                            })
+                            .collect::<Vec<Item>>()
+                    })
+                    .collect::<Vec<Item>>()
+            });
+        let placed = self
+            .vehicles
+            .iter()
+            .copied()
+            .enumerate()
+            .flat_map(|(turn, vehicle)| match self.groups(vehicle).split_last() {
+                Some((latest, _)) => latest
+                    .iter()
+                    .copied()
+                    .enumerate()
+                    .flat_map(|(rank, report)| match self.site(report) {
+                        Some(point) => {
+                            let chips = if latest.len() > 1 {
                                 self.chips(report)
                             } else {
                                 Vec::new()
                             };
-                            let glyph = self.shown("button", "glyph", report).place([
-                                across - GLYPH / 2.0,
-                                down - GLYPH / 2.0,
-                                GLYPH,
-                                GLYPH,
-                            ]);
-                            vec![match rank {
-                                0 => item("div", "van")
-                                    .key(&format!("van {vehicle}"))
-                                    .place([x, y, 0.0, 0.0])
-                                    .with([glyph, self.card(vehicle, self.entries(vehicle), chips)]),
-                                _ => item("div", "van ghost")
-                                    .key(&format!("ghost {report}"))
-                                    .place([x, y, 0.0, 0.0])
-                                    .with([
-                                        glyph,
-                                        self.card(
-                                            vehicle,
-                                            vec![vec![("callsign", called(vehicle), None)]],
-                                            chips,
-                                        ),
-                                    ]),
+                            let lines: Vec<(f64, Item)> = match rank {
+                                0 => self
+                                    .entries(vehicle)
+                                    .into_iter()
+                                    .filter(|line| !line.is_empty())
+                                    .map(|line| {
+                                        (
+                                            width(
+                                                &line
+                                                    .iter()
+                                                    .map(|(_, text, _)| text.clone())
+                                                    .collect::<Vec<String>>(),
+                                            ),
+                                            item("div", "row").with(line.into_iter().map(
+                                                |(class, text, id)| match id {
+                                                    Some(id) => {
+                                                        self.shown("button", class, id).text(&text)
+                                                    }
+                                                    None => item("span", class).text(&text),
+                                                },
+                                            )),
+                                        )
+                                    })
+                                    .collect(),
+                                _ => vec![(
+                                    width(std::slice::from_ref(&called(vehicle))),
+                                    item("div", "row")
+                                        .with([item("span", "callsign").text(&called(vehicle))]),
+                                )],
+                            }
+                            .into_iter()
+                            .chain(chips.into_iter().map(|chip| {
+                                (
+                                    width(std::slice::from_ref(&chip.text)),
+                                    item("div", "row").with([chip]),
+                                )
+                            }))
+                            .collect();
+                            vec![Berth {
+                                vehicle,
+                                report,
+                                rank,
+                                turn,
+                                point,
+                                wide: lines.iter().map(|(wide, _)| *wide).fold(0.0, f64::max)
+                                    + GLYPH
+                                    + LEAD,
+                                rows: lines.into_iter().map(|(_, row)| row).collect(),
                             }]
                         }
                         None => Vec::new(),
-                    }
-                });
-                dots.chain(current).collect::<Vec<Item>>()
+                    })
+                    .collect::<Vec<Berth<'a>>>(),
+                None => Vec::new(),
             })
-            .collect()
+            .fold(
+                Vec::new(),
+                |placed: Vec<(Berth<'a>, usize, [f64; 4])>, berth| {
+                    let high = real(berth.rows.len()) * LINE;
+                    let [x, y] = berth.point;
+                    let offered: Vec<(usize, [f64; 4])> = SLOTS
+                        .iter()
+                        .enumerate()
+                        .cycle()
+                        .skip(berth.turn % SLOTS.len())
+                        .take(SLOTS.len())
+                        .map(|(slot, [across, down])| {
+                            let taken: f64 = placed
+                                .iter()
+                                .filter(|(other, held, _)| {
+                                    other.point == berth.point && *held == slot
+                                })
+                                .map(|(_, _, [_, _, _, tall])| tall + 2.0 * LEAD)
+                                .sum();
+                            (
+                                slot,
+                                [
+                                    if *across > 0.0 {
+                                        ASIDE
+                                    } else {
+                                        0.0 - ASIDE - berth.wide
+                                    },
+                                    if *down > 0.0 {
+                                        CLEAR + taken
+                                    } else {
+                                        0.0 - CLEAR - taken - high
+                                    },
+                                    berth.wide,
+                                    high,
+                                ],
+                            )
+                        })
+                        .collect();
+                    let chosen = offered
+                        .iter()
+                        .copied()
+                        .filter(|(_, [left, top, _, _])| {
+                            let (west, north) = (x * open + left, y * open + top);
+                            west >= 0.0 - EDGE
+                                && north >= 0.0 - EDGE
+                                && west + berth.wide <= right
+                                && north + high <= bottom
+                                && fixed
+                                    .iter()
+                                    .copied()
+                                    .chain(placed.iter().map(
+                                        |(other, _, [from, under, across, down])| {
+                                            let [east, south] = other.point;
+                                            [
+                                                east * open + from,
+                                                south * open + under,
+                                                *across,
+                                                *down,
+                                            ]
+                                        },
+                                    ))
+                                    .all(|[from, under, across, down]| {
+                                        west >= from + across + SPARE
+                                            || from >= west + berth.wide + SPARE
+                                            || north >= under + down + SPARE
+                                            || under >= north + high + SPARE
+                                    })
+                        })
+                        .chain(offered.iter().copied())
+                        .next();
+                    match chosen {
+                        Some((slot, rect)) => {
+                            placed.into_iter().chain([(berth, slot, rect)]).collect()
+                        }
+                        None => placed,
+                    }
+                },
+            );
+        dots.chain(
+            placed
+                .into_iter()
+                .map(|(berth, _, [left, top, wide, high])| {
+                    let [x, y] = berth.point;
+                    match berth.rank {
+                        0 => item("div", "van").key(&format!("van {}", berth.vehicle)),
+                        _ => item("div", "van ghost").key(&format!("ghost {}", berth.report)),
+                    }
+                    .place([x, y, 0.0, 0.0])
+                    .with([
+                        self.shown("button", "glyph", berth.report).place([
+                            if left > 0.0 {
+                                left
+                            } else {
+                                left + wide - GLYPH
+                            },
+                            top,
+                            GLYPH,
+                            GLYPH,
+                        ]),
+                        item("div", if left > 0.0 { "card" } else { "card west" })
+                            .key("card")
+                            .place([
+                                if left > 0.0 {
+                                    left + GLYPH + LEAD
+                                } else {
+                                    left
+                                },
+                                top,
+                                wide - GLYPH - LEAD,
+                                high,
+                            ])
+                            .with(berth.rows),
+                    ])
+                }),
+        )
+        .collect()
     }
 
     fn legend(&self) -> Item {
