@@ -32,7 +32,7 @@ praxis init
 
 ## A private key
 
-`praxis key <name>` makes a pair of a key and its private key, writes the private key to the file `.praxis/keys/<name>` in the folder of the nearest store in or above the directory that the command runs in, and prints the key as 64 hexadecimal digits. A key is a public key of SLH-DSA-SHA2-128s, the signature scheme of FIPS 205.
+`praxis key [--store DIR] [--public] <name>` makes a pair of a key and its private key, writes the private key to the file `.praxis/keys/<name>` of the nearest store in or above the directory that the command runs in, or of the store in `DIR` with `--store`, and prints the key as 64 hexadecimal digits. A key is a public key of SLH-DSA-SHA2-128s, the signature scheme of FIPS 205.
 
 ```sh
 praxis key me
@@ -41,9 +41,9 @@ praxis key --public me
 
 The file contains the 64 bytes of the private key and has no passphrase, and only its owner can read it. A name is a lowercase letter, then lowercase letters, digits, and `-`. Under a name whose file exists, `praxis key` makes no key, changes nothing, and exits 1.
 
-`praxis key --public <name>` makes no key and prints the key of the private key of that name, which the private key contains.
+`praxis key --public <name>` makes no key and prints the key of the private key of that name, which the private key contains. With `--store DIR`, it reads the private key in the file `.praxis/keys/<name>` of the store in `DIR`.
 
-`praxis key` takes no `--store`. In a directory with no store in or above it, the command exits 1 with the line `no store in` and the directory: make a store there with `praxis init`. A folder under version control that includes `.praxis/keys/` publishes the private keys.
+In a directory with no store in or above it, the command exits 1 with a line that begins `no store in`, names the directory, and names `praxis init`: make a store first with `praxis init`. With `--store DIR`, where `DIR` has no store, the command exits 1 with a line that begins `no store in`, names `DIR`, and names `praxis init --store DIR`, and it looks in no directory above `DIR`. A folder under version control that includes `.praxis/keys/` publishes the private keys.
 
 ## Writing a claim
 
