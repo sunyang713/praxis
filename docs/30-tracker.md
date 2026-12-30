@@ -6,7 +6,7 @@ Both projects, with their people and their dates, are invented for the examples.
 
 ## The stores
 
-The log of each built store is the text that `praxis log` prints for it; `make site` writes that text into the site, and no file of the tree contains it. `make site` also copies into the site, as plain text, each file that writes the claims: <a href="../../sources/tracker/claims.txt">`examples/tracker/claims`</a> and <a href="../../sources/tracker-2/claims.txt">`examples/tracker-2/claims`</a>.
+The log of each built store is the text that `praxis log` prints for it; `make site` writes that text into the site, and no file of the tree contains it.
 
 - [tracker](../examples/tracker/claims): a team's project of three goals over time, with two people's judgements, four machines, a correction, and a NOT of four facts; <a href="../../logs/tracker.txt">the log of the built store</a>.
 - [tracker-2](../examples/tracker-2/claims): a second project in the same vocabulary, with a claim that two benchmarks are each assigned; <a href="../../logs/tracker-2.txt">the log of the built store</a>.

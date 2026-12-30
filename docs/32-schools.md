@@ -194,7 +194,7 @@ A student of philosophy writes every claim of the second text with the key `stud
 
 ## Building the stores
 
-One rule of the root `Makefile` runs each file `claims` and then runs `praxis verify` on the store, and no step asks a model. A line `praxis key NAME` of a file makes a key of the store's own in the store's folder, under `.praxis/keys/`, and a line `praxis sign --key NAME` then takes the key by its NAME. <a href="../../logs/schools.txt">The log of the schools</a> and <a href="../../logs/schools-2.txt">the log of the second text</a> are the texts that `praxis log` prints for the two built stores; `make site` writes them into the site, and no file of the tree contains them. `make site` also copies into the site, as plain text, each file that writes the claims: <a href="../../sources/schools/claims.txt">`examples/schools/claims`</a> and <a href="../../sources/schools-2/claims.txt">`examples/schools-2/claims`</a>.
+One rule of the root `Makefile` runs each file `claims` and then runs `praxis verify` on the store, and no step asks a model. A line `praxis key NAME` of a file makes a key of the store's own in the store's folder, under `.praxis/keys/`, and a line `praxis sign --key NAME` then takes the key by its NAME. <a href="../../logs/schools.txt">The log of the schools</a> and <a href="../../logs/schools-2.txt">the log of the second text</a> are the texts that `praxis log` prints for the two built stores; `make site` writes them into the site, and no file of the tree contains them.
 
 ## In the web interface
 
