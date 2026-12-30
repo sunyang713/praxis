@@ -1,10 +1,16 @@
-.craft .field { font-size: 11px; line-height: 12px; }
 .craft button, .craft button:hover { height: auto; min-height: 0; padding: 0; background: none; box-shadow: none; }
-.craft .field .part, .craft .station, .craft .gauge, .craft .labels, .craft .values, .craft .minutes, .craft .heading, .craft .unit { position: absolute; }
-.craft .station, .craft .labels { pointer-events: none; }
-.craft .station > .part, .craft .labels > .part { pointer-events: auto; }
+.craft.surface.own { grid-template-columns: minmax(0, min(40ch, 22vw)) minmax(0, 1fr); }
+.craft .plane { font-size: 11px; line-height: 12px; }
+.craft .plane > *, .craft .station > *, .craft .gauge > *, .craft .pin > * { position: absolute; }
+.craft .station, .craft .gauge, .craft .hold, .craft .pin { pointer-events: none; }
+.craft .hold > .part, .craft .pin > .part { pointer-events: auto; }
+.craft .hold { transform: scale(calc(1 / var(--zoom, 1))); }
+.craft .hold > .part { position: absolute; left: calc(50% - 50% * var(--zoom, 1)); top: calc(50% - 50% * var(--zoom, 1)); width: calc(100% * var(--zoom, 1)); height: calc(100% * var(--zoom, 1)); }
+.craft .hold > .charge { left: calc(50% - 50% * var(--zoom, 1) + 4px); top: calc(50% - 50% * var(--zoom, 1) + 4px); width: calc(100% * var(--zoom, 1) - 8px); height: calc(100% * var(--zoom, 1) - 8px); }
+.craft .hold > .limit { top: -1px; height: 5px; }
+.craft .pin { z-index: 2; transform: scale(calc(1 / var(--zoom, 1))); transform-origin: 0 0; }
 .craft .minutes { overflow: visible; pointer-events: none; }
-.craft .minute { stroke: var(--rule); stroke-width: 1; }
+.craft .minute { stroke: var(--rule); stroke-width: calc(1px / var(--zoom, 1)); }
 .craft .part { border: 1px dashed var(--faint); cursor: pointer; transition: border-color var(--enter) ease-out, border-width var(--enter) ease-out, color var(--enter) ease-out, opacity var(--enter) ease-out, visibility var(--enter); }
 .craft .part.accepted { border: 2px solid var(--ink); }
 .craft .part.derived { border-style: solid; border-color: var(--ink); border-width: 1px 1px 1px 4px; }
@@ -20,25 +26,31 @@
 .craft .case.part.accepted { border-width: 1px; }
 .craft .case.part.derived { border-width: 1px 1px 1px 4px; }
 .craft .limit.part.accepted, .craft .case.part.accepted, .craft .case.part.derived, .craft .bezel.part.accepted, .craft .bezel.part.derived { border-color: var(--muted); }
-.craft .chip { text-align: center; white-space: nowrap; overflow: hidden; background: var(--surface); }
-.craft .label, .craft .value { font-size: 10px; line-height: 11px; text-align: center; white-space: nowrap; background: var(--surface); }
-.craft .rule { text-align: center; }
-.craft .heading, .craft .unit { text-align: center; color: var(--muted); }
+.craft .chip, .craft .label, .craft .value, .craft .rule { text-align: center; white-space: nowrap; background-color: var(--paper); }
+.craft .chip { overflow: hidden; }
+.craft .motor { background-color: var(--surface); }
+.craft .heading, .craft .unit { line-height: 14px; text-align: center; white-space: nowrap; color: var(--muted); }
 .craft .heading { color: var(--ink); font-weight: 600; }
-.craft .field svg.part { border: 0 none; background: none; outline: none; box-shadow: none; overflow: visible; pointer-events: none; }
-.craft svg.part line { stroke: var(--faint); stroke-width: 1; stroke-dasharray: 3 3; stroke-linecap: round; pointer-events: visibleStroke; cursor: pointer; transition: stroke var(--enter) ease-out, stroke-width var(--enter) ease-out; }
-.craft svg.part.accepted line { stroke: var(--ink); stroke-width: 2; stroke-dasharray: none; }
-.craft svg.part.derived line { stroke: var(--ink); stroke-width: 2; stroke-dasharray: 8 3; }
-.craft svg.part.aside line { stroke: var(--faint); stroke-width: 1; stroke-dasharray: 1 3; }
-.craft svg.part.contested line { stroke: var(--mixed); stroke-width: 2; stroke-dasharray: 4 2; }
-.craft svg.part.contradiction line { stroke: var(--no); stroke-width: 2; stroke-dasharray: none; }
-.craft svg.frame.part line { stroke-width: 5; }
-.craft svg.arc.part line { stroke-width: 3; }
-.craft svg.fault.part line { stroke: var(--faint); stroke-width: 1; stroke-dasharray: 1 3; }
-.craft svg.fault.part.live line { stroke: var(--no); stroke-width: 2; stroke-dasharray: 6 3; }
-.craft svg.part.premise line { stroke-width: 4; }
-.craft svg.part.focus line { stroke-width: 6; }
-.craft svg.part.falls line { stroke-dasharray: 2 2; }
+.craft .plane svg.part { border: 0 none; background: none; outline: none; box-shadow: none; overflow: visible; pointer-events: none; }
+.craft svg.part line { stroke: var(--faint); stroke-width: calc(1px / var(--zoom, 1)); stroke-dasharray: calc(3px / var(--zoom, 1)); stroke-linecap: round; pointer-events: visibleStroke; cursor: pointer; transition: stroke var(--enter) ease-out, stroke-width var(--enter) ease-out; }
+.craft svg.part.accepted line { stroke: var(--ink); stroke-width: calc(2px / var(--zoom, 1)); stroke-dasharray: none; }
+.craft svg.part.derived line { stroke: var(--ink); stroke-width: calc(2px / var(--zoom, 1)); stroke-dasharray: calc(8px / var(--zoom, 1)) calc(3px / var(--zoom, 1)); }
+.craft svg.part.aside line { stroke: var(--faint); stroke-width: calc(1px / var(--zoom, 1)); stroke-dasharray: calc(1px / var(--zoom, 1)) calc(3px / var(--zoom, 1)); }
+.craft svg.part.contested line { stroke: var(--mixed); stroke-width: calc(2px / var(--zoom, 1)); stroke-dasharray: calc(4px / var(--zoom, 1)) calc(2px / var(--zoom, 1)); }
+.craft svg.part.contradiction line { stroke: var(--no); stroke-width: calc(2px / var(--zoom, 1)); stroke-dasharray: none; }
+.craft svg.frame.part line { stroke-width: calc(5px / var(--zoom, 1)); }
+.craft svg.arc.part line { stroke-width: calc(3px / var(--zoom, 1)); stroke-linecap: butt; stroke-dasharray: 1.4 0.8 1.4 9; }
+.craft svg.arc.part.accepted line { stroke-dasharray: none; }
+.craft svg.arc.part.derived line { stroke-dasharray: 3 9; }
+.craft svg.arc.part.aside line { stroke-dasharray: 0.7 1.4 0.7 9; }
+.craft svg.arc.part.contested line { stroke-dasharray: 2.4 9; }
+.craft svg.arc.part.contradiction line { stroke-dasharray: none; }
+.craft svg.arc.part line.lead { stroke-width: calc(1px / var(--zoom, 1)); stroke-linecap: round; stroke-dasharray: none; }
+.craft svg.fault.part line { stroke: var(--faint); stroke-width: calc(1px / var(--zoom, 1)); stroke-dasharray: calc(1px / var(--zoom, 1)) calc(3px / var(--zoom, 1)); }
+.craft svg.fault.part.live line { stroke: var(--no); stroke-width: calc(2px / var(--zoom, 1)); stroke-dasharray: calc(6px / var(--zoom, 1)) calc(3px / var(--zoom, 1)); }
+.craft svg.part.premise line { stroke-width: calc(4px / var(--zoom, 1)); }
+.craft svg.part.focus line { stroke-width: calc(6px / var(--zoom, 1)); }
+.craft svg.part.falls line { stroke-dasharray: calc(2px / var(--zoom, 1)); }
 .craft svg.part.unborn line { pointer-events: none; }
 .craft .part.premise { outline: 1px solid var(--muted); outline-offset: 2px; }
 .craft .part.subject { outline: 3px double var(--muted); outline-offset: 3px; }

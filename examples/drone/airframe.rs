@@ -1,5 +1,6 @@
 use praxis_log::View;
 use praxis_scene::{Applies, Item, Mark, Relations, Surface, glyph, item, real, staged};
+use std::cmp::Ordering;
 use std::collections::BTreeSet;
 use std::f64::consts::{FRAC_PI_2, TAU};
 
@@ -22,12 +23,7 @@ const SLOTS: [&str; 7] = [
     "payload",
 ];
 
-const CHIPS: [(&str, f64); 4] = [
-    ("frame", -84.0),
-    ("camera", -66.0),
-    ("controller", 46.0),
-    ("payload", 64.0),
-];
+const CHIPS: [&str; 4] = ["frame", "camera", "controller", "payload"];
 
 const KIT: [&str; 3] = ["declares", "uses", "reading"];
 
@@ -90,17 +86,19 @@ const GAUGES: [Gauge; 4] = [
 
 const TIME: [&str; 3] = ["flight-time", "minutes-wanted", "hover-power"];
 
-const WIDE: f64 = 720.0;
+const FIT: f64 = 1.9;
 
-const HIGH: f64 = 440.0;
+const WIDE: f64 = 700.0;
 
-const CENTRE: [f64; 2] = [198.0, 212.0];
+const HIGH: f64 = 420.0;
 
-const REACH: f64 = 138.0;
+const CENTRE: [f64; 2] = [172.0, 208.0];
 
-const BEZEL: f64 = 154.0;
+const REACH: f64 = 112.0;
 
-const RING: f64 = 6.0;
+const BEZEL: f64 = 136.0;
+
+const RING: f64 = 12.0;
 
 const LAP: f64 = 60.0;
 
@@ -114,31 +112,33 @@ const PUSH: f64 = 6.0;
 
 const CHIP: [f64; 2] = [70.0, 16.0];
 
-const SHIFT: f64 = 8.0;
+const LEAST: f64 = 10.0;
 
 const INSET: f64 = 4.0;
 
 const LEFT: f64 = 464.0;
 
-const COLUMN: f64 = 38.0;
+const COLUMN: f64 = 44.0;
 
-const GAP: f64 = 30.0;
+const PITCH: f64 = 68.0;
 
-const TOP: f64 = 74.0;
+const TOP: f64 = 40.0;
 
-const FLOOR: f64 = 350.0;
+const FLOOR: f64 = 322.0;
 
-const BARS: f64 = 24.0;
+const BARS: f64 = 36.0;
 
-const TOKEN: [f64; 2] = [68.0, 14.0];
+const TALL: f64 = 16.0;
 
-const NOTE: f64 = 84.0;
+const NOTE: f64 = 86.0;
 
-const SPAN: f64 = 56.0;
+const SPAN: f64 = 64.0;
 
-const LINE: f64 = 15.0;
+const LINE: f64 = 18.0;
 
 const RULE: f64 = 16.0;
+
+const ROW: usize = 4;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Shape {
@@ -360,13 +360,29 @@ fn polar(radius: f64, minutes: f64) -> [f64; 2] {
     [CENTRE[0] + radius * across, CENTRE[1] + radius * down]
 }
 
-fn beside(radius: f64, minutes: f64, wide: f64, side: f64) -> [f64; 4] {
-    let ([across, down], [x, y]) = (bearing(minutes), polar(radius, minutes));
+fn sized([x, y, wide, high]: [f64; 4]) -> [f64; 4] {
+    [x / FIT, y / FIT, wide / FIT, high / FIT]
+}
+
+fn hold(id: &str, place: [f64; 4], inner: Item) -> Item {
+    item("div", "hold")
+        .key(&format!("hold {id}"))
+        .place(sized(place))
+        .with([inner])
+}
+
+fn pin(key: &str, [x, y]: [f64; 2], inner: impl IntoIterator<Item = Item>) -> Item {
+    item("div", "pin")
+        .key(key)
+        .place(sized([x, y, 0.0, 0.0]))
+        .with(inner)
+}
+
+fn rim(centre: [f64; 2], radius: f64, turn: f64) -> [f64; 2] {
+    let angle = (centre[1] - CENTRE[1]).atan2(centre[0] - CENTRE[0]) + turn;
     [
-        x + (side * across - 1.0) * wide / 2.0,
-        y + (side * down - 1.0) * TOKEN[1] / 2.0,
-        wide,
-        TOKEN[1],
+        centre[0] + radius * angle.cos(),
+        centre[1] + radius * angle.sin(),
     ]
 }
 
@@ -516,12 +532,19 @@ fn bound(relations: &Relations, whole: &View, one: &str, other: &str) -> Vec<Str
     sorted(whole, both)
 }
 
-fn spots(items: &[Item], whole: &View, origin: [f64; 2]) -> Vec<(String, [f64; 2])> {
+fn spots(
+    items: &[Item],
+    whole: &View,
+    origin: [f64; 2],
+    room: [f64; 2],
+) -> Vec<(String, [f64; 2])> {
     items
         .iter()
         .flat_map(|held| {
-            let [x, y, wide, high] = held.place.unwrap_or_default();
-            let at = [origin[0] + x, origin[1] + y];
+            let (at, [wide, high]) = match held.place {
+                Some([x, y, wide, high]) => ([origin[0] + x, origin[1] + y], [wide, high]),
+                None => (origin, room),
+            };
             let own = match (whole.claims.contains_key(&held.key), held.tag) {
                 (false, _) => None,
                 (true, "svg") => held
@@ -531,9 +554,14 @@ fn spots(items: &[Item], whole: &View, origin: [f64; 2]) -> Vec<(String, [f64; 2
                     .map(|[_, _, x2, y2]| (held.key.clone(), [at[0] + x2, at[1] + y2])),
                 (true, _) => Some((held.key.clone(), [at[0] + wide / 2.0, at[1] + high / 2.0])),
             };
-            let inner = match held.tag {
-                "svg" => Vec::new(),
-                _ => spots(&held.children, whole, at),
+            let inner = match wide > 0.0 || high > 0.0 {
+                true => spots(&held.children, whole, at, [wide, high]),
+                false => held
+                    .children
+                    .iter()
+                    .filter(|child| whole.claims.contains_key(&child.key))
+                    .map(|child| (child.key.clone(), at))
+                    .collect(),
             };
             own.into_iter().chain(inner).collect::<Vec<(String, [f64; 2])>>()
         })
@@ -572,7 +600,8 @@ const LEGEND: &str = "The drone is drawn from above to scale from the parts that
                       a red line through the parts that cannot all be true. The claim in focus \
                       is ringed in blue, the claims that its step joins are ringed in black, and \
                       with an accepted claim in focus a notch marks each part that would stop \
-                      being accepted if it were set aside.";
+                      being accepted if it were set aside. Zooming in moves the parts apart \
+                      under marks and words of one size.";
 
 pub const VIEW: Surface = Surface {
     name: "airframe",
@@ -592,7 +621,7 @@ pub const VIEW: Surface = Surface {
     let relations = &context.end.view.relations;
     let plane = drone(relations, whole);
     let scale = plane.scale;
-    let whole_box = [0.0, 0.0, WIDE, HIGH];
+    let whole_box = sized([0.0, 0.0, WIDE, HIGH]);
     let focus = (context.id)(&context.state.focus);
     let current: Option<String> = read.view.actions.last().map(|action| action.claim.clone());
     let subject: Option<String> = match whole.claims.contains_key(&focus) {
@@ -682,11 +711,16 @@ pub const VIEW: Surface = Surface {
             .title(&titled(id))
             .to(&(context.to)(&format!("focus {}", (context.label)(id))))
     };
-    let bezels: Vec<Item> = bound(relations, whole, TIME[0], TIME[1])
+    let goals = bound(relations, whole, TIME[0], TIME[1]);
+    let bezels: Vec<Item> = goals
         .iter()
         .enumerate()
         .map(|(index, id)| {
-            shown("button", id, "bezel").place(disc(CENTRE, 2.0 * (BEZEL - real(index) * INSET)))
+            hold(
+                id,
+                disc(CENTRE, 2.0 * (BEZEL - real(index) * INSET)),
+                shown("button", id, "bezel"),
+            )
         })
         .collect();
     let minutes = item("svg", "minutes")
@@ -694,73 +728,14 @@ pub const VIEW: Surface = Surface {
         .place(whole_box)
         .with((0..12).map(|index| {
             let at = real(index) * LAP / 12.0;
-            let ([x1, y1], [x2, y2]) = (polar(BEZEL - RING, at), polar(BEZEL, at));
+            let ([x1, y1], [x2, y2]) = (polar(BEZEL - 8.0, at), polar(BEZEL, at));
             item("line", "minute")
                 .key(&format!("minute {index}"))
-                .place([x1, y1, x2, y2])
+                .place(sized([x1, y1, x2, y2]))
         }));
     let times = facts(relations, whole, TIME[0]);
     let wanted = facts(relations, whole, TIME[1]);
     let hovers = facts(relations, whole, TIME[2]);
-    let outer = |index: usize| BEZEL + RING + real(index) * RING;
-    let arcs: Vec<Item> = times
-        .iter()
-        .enumerate()
-        .map(|(index, held)| {
-            shown("svg", &held.id, "arc").place(whole_box).with(
-                arc(outer(index), held.value)
-                    .into_iter()
-                    .enumerate()
-                    .map(|(piece, ends)| {
-                        item("line", "sweep")
-                            .key(&format!("sweep {piece}"))
-                            .place(ends)
-                    }),
-            )
-        })
-        .collect();
-    let needles: Vec<Item> = wanted
-        .iter()
-        .map(|held| {
-            let ([x1, y1], [x2, y2]) = (
-                polar(BEZEL - 2.0 * RING, held.value),
-                polar(outer(times.len()), held.value),
-            );
-            shown("svg", &held.id, "needle")
-                .place(whole_box)
-                .with([item("line", "pointer")
-                    .key("pointer")
-                    .place([x1, y1, x2, y2])])
-        })
-        .collect();
-    let token = |held: &Fact, text: &str, place: [f64; 4]| -> Item {
-        shown("button", &held.id, "label").text(text).place(place)
-    };
-    let labels = item("div", "labels").key("labels").place(whole_box).with(
-        times
-            .iter()
-            .map(|held| {
-                token(
-                    held,
-                    &format!("{} min", held.text),
-                    beside(outer(times.len()) + 2.0 * RING, held.value, TOKEN[0], 1.0),
-                )
-            })
-            .chain(wanted.iter().map(|held| {
-                token(
-                    held,
-                    &format!("{} min asked", held.text),
-                    beside(BEZEL - 5.0 * RING, held.value, NOTE, -1.0),
-                )
-            }))
-            .chain(hovers.iter().enumerate().map(|(index, held)| {
-                token(
-                    held,
-                    &format!("{} W hover", held.text),
-                    [INSET, INSET + real(index) * LINE, NOTE, TOKEN[1]],
-                )
-            })),
-    );
     let frames: Vec<Item> = plane
         .mounts
         .iter()
@@ -771,7 +746,7 @@ pub const VIEW: Surface = Surface {
                     let [x, y] = station(mount, index, scale);
                     item("line", "arm")
                         .key(&format!("arm {index}"))
-                        .place([CENTRE[0], CENTRE[1], x, y])
+                        .place(sized([CENTRE[0], CENTRE[1], x, y]))
                 }))
         })
         .collect();
@@ -782,83 +757,113 @@ pub const VIEW: Surface = Surface {
         .flat_map(|(at, mount)| (0..mount.arms).map(move |index| (at, mount, index)))
         .map(|(at, mount, index)| {
             let centre = station(mount, index, scale);
-            let reach = mount.reach.iter().map(|held| {
-                shown("button", &held.id, "reach").place(disc(centre, held.value * MM * scale))
-            });
+            let reach = match &mount.reach {
+                Some(held) => vec![hold(
+                    &held.id,
+                    disc(centre, held.value * MM * scale),
+                    shown("button", &held.id, "reach"),
+                )],
+                None => Vec::new(),
+            };
             let rotors = plane.rotors.iter().map(|rotor| {
-                shown("button", &rotor.choice, "rotor")
-                    .place(disc(centre, rotor.diameter * MM * scale))
+                hold(
+                    &rotor.choice,
+                    disc(centre, rotor.diameter * MM * scale),
+                    shown("button", &rotor.choice, "rotor"),
+                )
             });
             let pushes = plane.pushes.iter().enumerate().map(|(ring, id)| {
                 shown("button", id, "push")
-                    .place(disc(centre, MOTOR + 2.0 * PUSH * (real(ring) + 1.0)))
+                    .place(disc([0.0, 0.0], MOTOR + 2.0 * PUSH * (real(ring) + 1.0)))
             });
-            let motors = slot(&plane.slots, "motors")
-                .iter()
-                .enumerate()
-                .map(|(offset, part)| {
-                    shown("button", &part.choice, "motor").place(disc(
-                        [
-                            centre[0] + real(offset) * INSET,
-                            centre[1] + real(offset) * INSET,
-                        ],
-                        MOTOR,
-                    ))
-                });
+            let motors = slot(&plane.slots, "motors");
+            let dots = motors.iter().enumerate().map(|(offset, part)| {
+                shown("button", &part.choice, "motor").place(disc(
+                    [
+                        (real(offset) - real(motors.len().saturating_sub(1)) / 2.0)
+                            * (MOTOR + 2.0),
+                        0.0,
+                    ],
+                    MOTOR,
+                ))
+            });
             item("div", "station")
                 .key(&format!("station {at} {index}"))
                 .place(whole_box)
-                .with(reach.chain(rotors).chain(pushes).chain(motors))
+                .with(
+                    reach
+                        .into_iter()
+                        .chain(rotors)
+                        .chain([pin("motors", centre, pushes.chain(dots))]),
+                )
         })
         .collect();
+    let broad = plane
+        .packs
+        .iter()
+        .map(|pack| pack.width * scale)
+        .fold(LEAST, f64::max);
     let packs: Vec<Item> = plane
         .packs
         .iter()
         .enumerate()
         .flat_map(|(index, pack)| {
-            let shift = (real(index) - real(plane.packs.len().saturating_sub(1)) / 2.0) * SHIFT;
-            let least = 2.0 * INSET + 2.0;
             let [wide, high] = [
-                (pack.width * scale).max(least),
-                (pack.length * scale).max(least),
+                (pack.width * scale).max(LEAST),
+                (pack.length * scale).max(LEAST),
             ];
-            let [x, y] = [
-                CENTRE[0] - wide / 2.0 + shift,
-                CENTRE[1] - high / 2.0 + shift,
+            let place = [
+                CENTRE[0]
+                    + (real(index) - real(plane.packs.len().saturating_sub(1)) / 2.0)
+                        * (broad + 6.0)
+                    - wide / 2.0,
+                CENTRE[1] - high / 2.0,
+                wide,
+                high,
             ];
-            std::iter::once(shown("button", &pack.choice, "pack").place([x, y, wide, high]))
-                .chain(pack.charge.iter().map(|held| {
-                    shown("button", &held.id, "charge").place([
-                        x + INSET,
-                        y + INSET,
-                        wide - 2.0 * INSET,
-                        high - 2.0 * INSET,
-                    ])
-                }))
-                .collect::<Vec<Item>>()
+            std::iter::once(hold(
+                &pack.choice,
+                place,
+                shown("button", &pack.choice, "pack"),
+            ))
+            .chain(match &pack.charge {
+                Some(held) => vec![hold(&held.id, place, shown("button", &held.id, "charge"))],
+                None => Vec::new(),
+            })
+            .collect::<Vec<Item>>()
         })
         .collect();
-    let chips: Vec<Item> = CHIPS
+    let chips: Vec<(Item, [f64; 4])> = CHIPS
         .iter()
-        .flat_map(|(name, lift)| {
+        .enumerate()
+        .flat_map(|(row, name)| {
             slot(&plane.slots, name)
                 .iter()
                 .enumerate()
                 .map(|(index, part)| {
-                    shown("button", &part.choice, "chip").text(name).place([
-                        CENTRE[0] - CHIP[0] / 2.0 + real(index) * (CHIP[0] + INSET),
-                        CENTRE[1] + lift - CHIP[1] / 2.0,
-                        CHIP[0],
-                        CHIP[1],
-                    ])
+                    let [x, y] = [
+                        416.0 - CHIP[0] / 2.0 - real(index) * (CHIP[0] + INSET),
+                        CHIP[1] / 2.0 + real(row) * (CHIP[1] + INSET - 1.0),
+                    ];
+                    (
+                        pin(&format!("pin {}", part.choice), [x, y], [shown(
+                            "button",
+                            &part.choice,
+                            "chip",
+                        )
+                        .text(name)
+                        .place([0.0 - CHIP[0] / 2.0, 0.0 - CHIP[1] / 2.0, CHIP[0], CHIP[1]])]),
+                        [x - CHIP[0] / 2.0, y - CHIP[1] / 2.0, CHIP[0], CHIP[1]],
+                    )
                 })
-                .collect::<Vec<Item>>()
+                .collect::<Vec<(Item, [f64; 4])>>()
         })
         .collect();
     let gauges: Vec<Item> = GAUGES
         .iter()
         .enumerate()
         .map(|(index, gauge)| {
+            let middle = LEFT + real(index) * PITCH;
             let figures = owned(relations, whole, gauge.figure, &plane.parts);
             let limits = owned(relations, whole, gauge.limit, &plane.parts);
             let factors = match gauge.factor.is_empty() {
@@ -871,35 +876,47 @@ pub const VIEW: Surface = Surface {
                 .map(|held| held.value)
                 .fold(0.0, f64::max);
             let per = if top > 0.0 { (FLOOR - TOP) / top } else { 0.0 };
-            let width = (BARS / real(figures.len().max(1)) - 2.0).max(2.0);
+            let bar = (BARS / real(figures.len().max(1)) - 2.0).max(2.0);
             let cases: Vec<Item> = bound(relations, whole, gauge.figure, gauge.limit)
                 .iter()
                 .enumerate()
                 .map(|(ring, id)| {
                     let out = real(ring) * 2.0;
-                    shown("button", id, "case").place([
-                        -out,
-                        TOP - 4.0 - out,
-                        COLUMN + 2.0 * out,
-                        FLOOR - TOP + 8.0 + 2.0 * out,
-                    ])
+                    hold(
+                        id,
+                        [
+                            middle - COLUMN / 2.0 - out,
+                            TOP - 4.0 - out,
+                            COLUMN + 2.0 * out,
+                            FLOOR - TOP + 8.0 + 2.0 * out,
+                        ],
+                        shown("button", id, "case"),
+                    )
                 })
                 .collect();
             let bars = figures.iter().enumerate().map(|(at, held)| {
-                shown("button", &held.id, "figure").place([
-                    2.0 + real(at) * (width + 2.0),
-                    FLOOR - held.value * per,
-                    width,
-                    held.value * per,
-                ])
+                hold(
+                    &held.id,
+                    [
+                        middle - BARS / 2.0 + 1.0 + real(at) * (bar + 2.0),
+                        FLOOR - held.value * per,
+                        bar,
+                        held.value * per,
+                    ],
+                    shown("button", &held.id, "figure"),
+                )
             });
             let ticks = limits.iter().map(|held| {
-                shown("button", &held.id, "limit").place([
-                    0.0,
-                    FLOOR - held.value * per - 1.5,
-                    COLUMN,
-                    3.0,
-                ])
+                hold(
+                    &held.id,
+                    [
+                        middle - COLUMN / 2.0,
+                        FLOOR - held.value * per,
+                        COLUMN,
+                        0.0,
+                    ],
+                    shown("button", &held.id, "limit"),
+                )
             });
             let values = figures
                 .iter()
@@ -910,31 +927,24 @@ pub const VIEW: Surface = Surface {
                 .map(|(at, (held, text))| {
                     shown("button", &held.id, "value")
                         .text(&text)
-                        .place([0.0, real(at) * LINE, SPAN, TOKEN[1]])
+                        .place([0.0 - SPAN / 2.0, 2.0 + real(at) * LINE, SPAN, TALL])
                 });
             item("div", "gauge")
                 .key(gauge.name)
-                .place([LEFT + real(index) * (COLUMN + GAP), 0.0, COLUMN, HIGH])
-                .with(
-                    cases
-                        .into_iter()
-                        .chain([
-                            item("span", "heading")
-                                .key("heading")
-                                .text(gauge.name)
-                                .place([(COLUMN - SPAN) / 2.0, TOP - 34.0, SPAN, 13.0]),
-                            item("span", "unit")
-                                .key("unit")
-                                .text(gauge.unit)
-                                .place([(COLUMN - SPAN) / 2.0, TOP - 21.0, SPAN, 13.0]),
-                        ])
-                        .chain(bars)
-                        .chain(ticks)
-                        .chain([item("div", "values")
-                            .key("values")
-                            .place([(COLUMN - SPAN) / 2.0, FLOOR + 8.0, SPAN, HIGH - FLOOR - 8.0])
-                            .with(values)]),
-                )
+                .place(whole_box)
+                .with(cases.into_iter().chain(bars).chain(ticks).chain([
+                    pin("heading", [middle, TOP - 8.0], [
+                        item("span", "heading")
+                            .key("heading")
+                            .text(gauge.name)
+                            .place([0.0 - SPAN / 2.0, -28.0, SPAN, 14.0]),
+                        item("span", "unit")
+                            .key("unit")
+                            .text(gauge.unit)
+                            .place([0.0 - SPAN / 2.0, -14.0, SPAN, 14.0]),
+                    ]),
+                    pin("values", [middle, FLOOR + 8.0], values),
+                ]))
         })
         .collect();
     let equations: BTreeSet<&String> = relations
@@ -953,7 +963,7 @@ pub const VIEW: Surface = Surface {
         .flatten()
         .map(|(id, _)| id)
         .collect();
-    let rules: Vec<Item> = whole
+    let rules: Vec<(Item, [f64; 4])> = whole
         .order
         .iter()
         .filter(|id| {
@@ -964,27 +974,248 @@ pub const VIEW: Surface = Surface {
         })
         .enumerate()
         .map(|(index, id)| {
-            shown("button", id, "rule").text("§").place([
-                INSET + real(index) * (RULE + INSET),
-                HIGH - RULE - INSET,
-                RULE,
-                RULE,
-            ])
+            let centre = [
+                RULE / 2.0 + real(index % ROW) * (RULE + INSET),
+                HIGH - RULE / 2.0 - real(index / ROW) * (RULE + INSET),
+            ];
+            (
+                pin(&format!("pin {id}"), centre, [shown("button", id, "rule")
+                    .text("§")
+                    .place(disc([0.0, 0.0], RULE))]),
+                disc(centre, RULE),
+            )
         })
+        .collect();
+    let notes: Vec<(Item, [f64; 4])> = hovers
+        .iter()
+        .enumerate()
+        .map(|(index, held)| {
+            let text = format!("{} W hover", held.text);
+            let top = real(index) * LINE;
+            (
+                pin(&format!("pin {}", held.id), [0.0, top + TALL / 2.0], [shown(
+                    "button",
+                    &held.id,
+                    "label",
+                )
+                .text(&text)
+                .place([0.0, 0.0 - TALL / 2.0, NOTE, TALL])]),
+                [0.0, top, NOTE, TALL],
+            )
+        })
+        .collect();
+    let fixed: Vec<[f64; 4]> = chips
+        .iter()
+        .chain(&rules)
+        .chain(&notes)
+        .map(|(_, taken)| *taken)
+        .collect();
+    let side = |value: f64| match wanted.first() {
+        Some(asked) => match value.partial_cmp(&asked.value) {
+            Some(lean) => lean,
+            None => Ordering::Equal,
+        },
+        None => Ordering::Equal,
+    };
+    let ring = |index: usize, value: f64| {
+        BEZEL
+            + RING
+                * real(
+                    1 + times
+                        .iter()
+                        .enumerate()
+                        .filter(|(other, held)| match held.value.partial_cmp(&value) {
+                            Some(Ordering::Greater) => true,
+                            Some(Ordering::Equal) => *other < index,
+                            Some(Ordering::Less) | None => false,
+                        })
+                        .count(),
+                )
+    };
+    let base = BEZEL + RING * real(times.len()) + 10.0;
+    let tags: Vec<(&Fact, String, Ordering, f64, f64)> = times
+        .iter()
+        .enumerate()
+        .map(|(index, held)| {
+            (
+                held,
+                format!("{} min", held.text),
+                side(held.value),
+                ring(index, held.value),
+                SPAN,
+            )
+        })
+        .chain(wanted.iter().map(|held| {
+            (
+                held,
+                format!("{} min asked", held.text),
+                Ordering::Equal,
+                BEZEL - 14.0,
+                NOTE,
+            )
+        }))
+        .collect();
+    let seated = tags.into_iter().fold(
+        Vec::new(),
+        |seated: Vec<(&Fact, String, f64, f64, [f64; 4])>, (held, text, lean, from, wide)| {
+            let free = |place: &[f64; 4]| {
+                fixed
+                    .iter()
+                    .chain(seated.iter().map(|(.., taken)| taken))
+                    .all(|[left, top, across, down]| {
+                        place[0] >= left + across
+                            || *left >= place[0] + place[2]
+                            || place[1] >= top + down
+                            || *top >= place[1] + place[3]
+                    })
+            };
+            let offered = |level: usize| {
+                let radius = base + real(level) * 18.0;
+                let ([across, down], [x, y]) = (bearing(held.value), polar(radius, held.value));
+                let [east, south] = match (lean, across.abs() >= down.abs()) {
+                    (Ordering::Equal, _) => [across, down],
+                    (Ordering::Less, true) => [across.signum(), -across.signum()],
+                    (Ordering::Greater, true) => [across.signum(), across.signum()],
+                    (Ordering::Less, false) => [down.signum(), down.signum()],
+                    (Ordering::Greater, false) => [-down.signum(), down.signum()],
+                };
+                (
+                    radius,
+                    [
+                        x + (east - 1.0) * wide / 2.0,
+                        y + (south - 1.0) * TALL / 2.0,
+                        wide,
+                        TALL,
+                    ],
+                )
+            };
+            let (radius, place) = match (0..8).map(&offered).find(|(_, place)| free(place)) {
+                Some(found) => found,
+                None => offered(0),
+            };
+            seated
+                .into_iter()
+                .chain([(held, text, from, radius, place)])
+                .collect()
+        },
+    );
+    let arcs: Vec<Item> = seated
+        .iter()
+        .take(times.len())
+        .map(|(held, _, from, radius, _)| {
+            let ([x1, y1], [x2, y2]) = (polar(BEZEL, 0.0), polar(*from, 0.0));
+            let ([x3, y3], [x4, y4]) = (polar(*from, held.value), polar(*radius, held.value));
+            shown("svg", &held.id, "arc").place(whole_box).with(
+                std::iter::once(
+                    item("line", "lead")
+                        .key("lead in")
+                        .place(sized([x1, y1, x2, y2])),
+                )
+                .chain(
+                    arc(*from, held.value)
+                        .into_iter()
+                        .enumerate()
+                        .map(|(piece, ends)| {
+                            item("line", "sweep")
+                                .key(&format!("sweep {piece}"))
+                                .place(sized(ends))
+                        }),
+                )
+                .chain([item("line", "lead")
+                    .key("lead out")
+                    .place(sized([x3, y3, x4, y4]))]),
+            )
+        })
+        .collect();
+    let needles: Vec<Item> = seated
+        .iter()
+        .skip(times.len())
+        .map(|(held, _, from, radius, _)| {
+            let ([x1, y1], [x2, y2]) = (polar(*from, held.value), polar(*radius, held.value));
+            shown("svg", &held.id, "needle")
+                .place(whole_box)
+                .with([item("line", "pointer")
+                    .key("pointer")
+                    .place(sized([x1, y1, x2, y2]))])
+        })
+        .collect();
+    let labels: Vec<Item> = seated
+        .iter()
+        .map(|(held, text, _, radius, [x, y, wide, high])| {
+            let [across, down] = polar(*radius, held.value);
+            pin(&format!("pin {}", held.id), [across, down], [shown(
+                "button",
+                &held.id,
+                "label",
+            )
+            .text(text)
+            .place([x - across, y - down, *wide, *high])])
+        })
+        .collect();
+    let marked: Vec<(String, [f64; 2])> = goals
+        .iter()
+        .enumerate()
+        .map(|(index, id)| (id.clone(), polar(BEZEL - real(index) * INSET, 52.5)))
+        .chain(GAUGES.iter().enumerate().flat_map(|(index, gauge)| {
+            bound(relations, whole, gauge.figure, gauge.limit)
+                .into_iter()
+                .enumerate()
+                .map(move |(ring, id)| {
+                    (
+                        id,
+                        [
+                            LEFT + real(index) * PITCH - COLUMN / 2.0 - real(ring) * 2.0,
+                            (TOP + FLOOR) / 2.0,
+                        ],
+                    )
+                })
+        }))
+        .chain(plane.mounts.iter().take(1).flat_map(|mount| {
+            let centre = station(mount, 0, scale);
+            match &mount.reach {
+                Some(held) => vec![(
+                    held.id.clone(),
+                    rim(centre, held.value * MM * scale / 2.0, FRAC_PI_2),
+                )],
+                None => Vec::new(),
+            }
+            .into_iter()
+            .chain(plane.rotors.iter().map(move |rotor| {
+                (
+                    rotor.choice.clone(),
+                    rim(centre, rotor.diameter * MM * scale / 2.0, 0.0),
+                )
+            }))
+        }))
+        .map(|(id, [x, y])| (id, [x / FIT, y / FIT]))
         .collect();
     let drawn: Vec<Item> = bezels
         .into_iter()
         .chain([minutes])
-        .chain(arcs)
-        .chain(needles)
         .chain(frames)
         .chain(stations)
         .chain(packs)
-        .chain(chips)
         .chain(gauges)
-        .chain(rules)
+        .chain(arcs)
+        .chain(needles)
+        .chain(
+            chips
+                .into_iter()
+                .chain(rules)
+                .chain(notes)
+                .map(|(mark, _)| mark),
+        )
+        .chain(labels)
         .collect();
-    let located = spots(&drawn, whole, [0.0, 0.0]);
+    let located: Vec<(String, [f64; 2])> = marked
+        .into_iter()
+        .chain(spots(
+            &drawn,
+            whole,
+            [0.0, 0.0],
+            [WIDE / FIT, HIGH / FIT],
+        ))
+        .collect();
     let spot = |id: &str| {
         located
             .iter()
@@ -1026,7 +1257,7 @@ pub const VIEW: Surface = Surface {
     let field = item("div", "field")
         .key("field")
         .place(whole_box)
-        .with(drawn.into_iter().chain(faults).chain([labels]));
+        .with(drawn.into_iter().chain(faults));
     let part_of: Option<String> = subject.as_ref().and_then(|id| {
         SLOTS
             .iter()
