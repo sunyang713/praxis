@@ -1,5 +1,5 @@
-use praxis_log::{Action, Exit, Term, View, provenance, query};
-use praxis_scene::{Applies, Item, Mark, Order, Surface, item, real, staged};
+use praxis_log::{Exit, View, provenance};
+use praxis_scene::{Applies, Item, Mark, Surface, item, real, staged};
 use std::cmp::Reverse;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -16,48 +16,29 @@ const READY: &str = concat!(
     "(union accepted (union aside (image (converse reject) (image reject *)))))"
 );
 
-const DERIVATION: &str = "(sort (topo (union (converse premise) conclusion)) *)";
-
 const FIT: f64 = 1.9;
 
 const ACROSS: f64 = 700.0;
 
-const ROW: f64 = 20.0;
+const ROW: f64 = 18.0;
 
-const STRIP: f64 = 18.0;
+const LINE: f64 = 14.0;
 
-const DOT: f64 = 10.0;
+const HEAD: f64 = 13.0;
 
-const WAITING: f64 = 150.0;
+const FOOT: f64 = 11.0;
 
-const READIED: f64 = 171.0;
+const WAITING: f64 = 6.0;
 
-const LANDED: f64 = 432.0;
+const PERSON: f64 = 209.0;
 
-const SPARKS: f64 = 140.0;
+const READIED: f64 = 381.0;
 
-const SAMPLES: usize = 36;
+const LANDED: f64 = 508.0;
 
 const RECENT: usize = 24;
 
 const SHOWN: usize = 6;
-
-const SHELF: usize = 4;
-
-const LEGEND: &str = "Each goal heads a band of the claims that it needs, and each claim has one \
-                      place, its state, which moves as the log does. At the left of a band, a \
-                      dashed square waits on other work, the farther left the more steps it is \
-                      from done. In the middle, a claim can be acted on now: a solid edge can be \
-                      worked, a diamond waits for a person to approve it, and a cross waits for a \
-                      person to revise it. At the right, a filled square has landed, newest \
-                      first, with the count of actions since it landed, and a half-filled one \
-                      follows from what it needs; an amber dashed edge is a claim on which \
-                      machines disagree, and a red edge under the sign ⊥ is a claim that cannot \
-                      be true together with the others there. A square without a name shows its \
-                      claim when the pointer rests on it. The line through a band is its goal's \
-                      critical path, heavier where more open work lies under it, and the bars \
-                      beside a goal are its distance across the log, dark where it changed. \
-                      Zooming in moves the claims apart under marks of one size.";
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Ask {
@@ -94,7 +75,7 @@ impl Place {
     fn verb(self) -> &'static str {
         match self {
             Self::Conflict => "resolve",
-            Self::Doubt => "decide on",
+            Self::Doubt => "decide",
             Self::Revise => "revise",
             Self::Approve => "approve",
             Self::Ready | Self::Blocked | Self::Landed | Self::Shelved => "",
@@ -102,20 +83,42 @@ impl Place {
     }
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Form {
-    Flight,
-    Dot,
+struct Twig<'a> {
+    id: &'a String,
+    x: f64,
+    line: usize,
 }
 
-struct Spot<'a> {
+#[derive(Clone)]
+struct Todo<'a> {
     id: &'a String,
-    place: Place,
-    form: Form,
-    point: [f64; 2],
-    wide: f64,
-    verb: &'static str,
-    note: String,
+    depth: usize,
+    stems: Vec<(f64, usize)>,
+}
+
+struct Wood<'a> {
+    twigs: Vec<Twig<'a>>,
+    stubs: Vec<Twig<'a>>,
+    joins: Vec<[f64; 4]>,
+    drawn: BTreeSet<&'a String>,
+    todo: Vec<Todo<'a>>,
+}
+
+struct Plea<'a> {
+    id: &'a String,
+    kind: Place,
+    premises: Vec<&'a String>,
+    y: f64,
+    tall: f64,
+}
+
+struct Band<'a> {
+    top: f64,
+    wood: Wood<'a>,
+    pleas: Vec<Plea<'a>>,
+    done: Vec<&'a String>,
+    lines: usize,
+    bottom: f64,
 }
 
 struct Plan<'a> {
@@ -228,65 +231,6 @@ fn plan(end: &View) -> Plan<'_> {
     }
 }
 
-fn distances<'a>(
-    plan: &Plan<'a>,
-    present: &BTreeSet<&String>,
-    accepted: &BTreeSet<String>,
-    aside: &BTreeSet<String>,
-) -> BTreeMap<&'a String, usize> {
-    let cap = plan.statements.len() + 1;
-    let start: BTreeMap<&'a String, usize> = plan
-        .statements
-        .iter()
-        .copied()
-        .filter(|id| present.contains(*id))
-        .map(|id| (id, usize::from(!accepted.contains(id))))
-        .collect();
-    let next = |known: &BTreeMap<&'a String, usize>| -> BTreeMap<&'a String, usize> {
-        known
-            .keys()
-            .copied()
-            .map(|id| {
-                let far = match (accepted.contains(id), aside.contains(id)) {
-                    (true, _) => 0,
-                    (false, true) => cap,
-                    (false, false) => plan
-                        .steps
-                        .get(id)
-                        .and_then(|steps| {
-                            steps
-                                .iter()
-                                .copied()
-                                .filter(|step| present.contains(*step) && !aside.contains(*step))
-                                .map(|step| {
-                                    let under = plan.premises.get(step).map_or(0, |premises| {
-                                        premises
-                                            .iter()
-                                            .map(|premise| {
-                                                known.get(*premise).copied().unwrap_or(cap)
-                                            })
-                                            .max()
-                                            .unwrap_or(0)
-                                    });
-                                    (usize::from(!accepted.contains(step)) + under).min(cap)
-                                })
-                                .min()
-                        })
-                        .unwrap_or(1),
-                };
-                (id, far)
-            })
-            .collect()
-    };
-    std::iter::successors(Some(start), |known| {
-        let later = next(known);
-        (later != *known).then_some(later)
-    })
-    .take(cap + 1)
-    .last()
-    .unwrap_or_default()
-}
-
 fn reach<'a>(
     plan: &Plan<'a>,
     from: &String,
@@ -362,41 +306,6 @@ fn rise<'a>(
     .unwrap_or_default()
 }
 
-fn claimed(action: &Action) -> &String {
-    &action.claim
-}
-
-fn sequence(whole: &View, order: Order) -> Result<Vec<&String>, String> {
-    let ranks: BTreeMap<String, usize> = match order {
-        Order::Log => BTreeMap::new(),
-        Order::Derivation => {
-            let term = DERIVATION.parse::<Term>().map_err(|e| e.to_string())?;
-            query(whole, &term)
-                .map_err(|e| e.to_string())?
-                .into_iter()
-                .enumerate()
-                .map(|(at, id)| (id, at))
-                .collect()
-        }
-    };
-    Ok(whole
-        .actions
-        .iter()
-        .enumerate()
-        .map(|(index, action)| {
-            (
-                (
-                    ranks.get(claimed(action)).copied().unwrap_or(usize::MAX),
-                    index,
-                ),
-                claimed(action),
-            )
-        })
-        .collect::<BTreeMap<(usize, usize), &String>>()
-        .into_values()
-        .collect())
-}
-
 fn listed(words: &[String]) -> String {
     match words {
         [] => String::new(),
@@ -447,86 +356,65 @@ fn stopped(text: &str) -> String {
     }
 }
 
-fn dotted<'a>(ids: &[(&'a String, Place)], [x, y, wide]: [f64; 3]) -> Vec<Spot<'a>> {
-    let step = (wide / real(ids.len().max(1))).min(14.0);
-    ids.iter()
-        .enumerate()
-        .map(|(index, (claim, kind))| Spot {
-            id: claim,
-            place: *kind,
-            form: Form::Dot,
-            point: [x + real(index) * step, y],
-            wide: DOT,
-            verb: "",
-            note: String::new(),
-        })
-        .collect()
-}
-
-fn stacked<'a>(
-    strips: &[(&'a String, Place, &'static str, String)],
-    [x, y, wide]: [f64; 3],
-    rows: usize,
-) -> Vec<Spot<'a>> {
-    let flights = if strips.len() <= rows {
-        strips.len()
-    } else {
-        rows.saturating_sub(1)
-    };
-    strips
+fn spread<'a>(
+    wood: Wood<'a>,
+    needs: &[&'a String],
+    (depth, x, line): (usize, f64, usize),
+    ends: &dyn Fn(&String, &BTreeSet<&'a String>) -> Vec<f64>,
+) -> Wood<'a> {
+    let Wood {
+        twigs,
+        stubs,
+        joins,
+        drawn,
+        todo,
+    } = wood;
+    let beside: Vec<(usize, &'a String, f64)> = needs
         .iter()
-        .take(flights)
+        .copied()
         .enumerate()
-        .map(|(index, (claim, kind, verb, note))| Spot {
-            id: *claim,
-            place: *kind,
-            form: Form::Flight,
-            point: [x, y + real(index) * ROW],
-            wide,
-            verb: *verb,
-            note: note.clone(),
+        .flat_map(|(at, need)| {
+            ends(need, &drawn)
+                .into_iter()
+                .map(move |end| (at, need, end))
         })
-        .chain(dotted(
-            &strips
-                .iter()
-                .skip(flights)
-                .map(|(claim, kind, ..)| (*claim, *kind))
-                .collect::<Vec<(&String, Place)>>(),
-            [x, y + real(flights) * ROW, wide],
-        ))
-        .collect()
-}
-
-fn waiting<'a>(ids: &[(&'a String, usize)], y: f64, rows: usize, farthest: usize) -> Vec<Spot<'a>> {
-    let step = ((WAITING - DOT) / real(farthest.saturating_sub(1).max(1))).min(30.0);
-    let lane = |distance: usize| distance.clamp(1, farthest);
-    ids.iter()
-        .enumerate()
-        .map(|(index, (claim, distance))| {
-            let fellows = |upto: usize| {
-                ids.iter()
-                    .take(upto)
-                    .filter(|(_, other)| lane(*other) == lane(*distance))
-                    .count()
-            };
-            let (stack, files) = (fellows(index), fellows(ids.len()).div_ceil(rows).max(1));
-            Spot {
-                id: claim,
-                place: Place::Blocked,
-                form: Form::Dot,
-                point: [
-                    WAITING
-                        - DOT / 2.0
-                        - real(lane(*distance) - 1) * step
-                        - real(stack / rows) * step / real(files),
-                    y + real(stack % rows) * ROW,
-                ],
-                wide: DOT,
-                verb: "",
-                note: String::new(),
-            }
-        })
-        .collect()
+        .take(1)
+        .collect();
+    Wood {
+        twigs: twigs
+            .into_iter()
+            .chain(beside.iter().map(|(_, need, end)| Twig {
+                id: *need,
+                x: *end,
+                line,
+            }))
+            .collect(),
+        stubs,
+        joins: joins
+            .into_iter()
+            .chain(
+                beside
+                    .iter()
+                    .map(|(_, _, end)| [x, real(line), *end, real(line)]),
+            )
+            .collect(),
+        todo: needs
+            .iter()
+            .copied()
+            .enumerate()
+            .filter(|(at, _)| !beside.iter().any(|(taken, ..)| taken == at))
+            .map(|(_, need)| Todo {
+                id: need,
+                depth: depth + 1,
+                stems: vec![(x, line)],
+            })
+            .chain(todo)
+            .collect(),
+        drawn: drawn
+            .into_iter()
+            .chain(beside.iter().map(|(_, need, _)| *need))
+            .collect(),
+    }
 }
 
 pub const VIEW: Surface = Surface {
@@ -545,11 +433,61 @@ pub const VIEW: Surface = Surface {
     let calls = calls(end);
     let cap = plan.statements.len() + 1;
     let count = read.view.actions.len();
-    let total = context.whole.actions.len();
     let (accepted, aside) = (&read.accepted, &read.view.aside);
     let ready: BTreeSet<String> = (context.query)(READY)?.into_iter().collect();
     let present: BTreeSet<&String> = read.view.claims.keys().collect();
-    let near = distances(&plan, &present, accepted, aside);
+    let near: BTreeMap<&String, usize> = (0..cap).fold(
+        plan.statements
+            .iter()
+            .copied()
+            .filter(|id| present.contains(*id))
+            .map(|id| (id, usize::from(!accepted.contains(id))))
+            .collect::<BTreeMap<&String, usize>>(),
+        |known, _| {
+            known
+                .keys()
+                .copied()
+                .map(|id| {
+                    (
+                        id,
+                        match (accepted.contains(id), aside.contains(id), plan.steps.get(id)) {
+                            (true, _, _) => 0,
+                            (false, true, _) => cap,
+                            (false, false, None) => 1,
+                            (false, false, Some(steps)) => {
+                                let fars: Vec<usize> = steps
+                                    .iter()
+                                    .copied()
+                                    .filter(|step| {
+                                        present.contains(*step) && !aside.contains(*step)
+                                    })
+                                    .map(|step| {
+                                        (usize::from(!accepted.contains(step))
+                                            + match plan.premises.get(step) {
+                                                Some(premises) => {
+                                                    premises.iter().fold(0, |most, premise| {
+                                                        most.max(match known.get(*premise) {
+                                                            Some(far) => *far,
+                                                            None => cap,
+                                                        })
+                                                    })
+                                                }
+                                                None => 0,
+                                            })
+                                        .min(cap)
+                                    })
+                                    .collect();
+                                match fars.iter().min() {
+                                    Some(least) => *least,
+                                    None => 1,
+                                }
+                            }
+                        },
+                    )
+                })
+                .collect()
+        },
+    );
     let rank = |id: &String| plan.rank.get(id).copied().unwrap_or(usize::MAX);
     let live = |claim: &String| read.view.claims.contains_key(claim) && !aside.contains(claim);
     let within = |set: &str, id: &String| {
@@ -624,12 +562,6 @@ pub const VIEW: Surface = Surface {
                     .filter(|premise| open(premise))
                     .collect::<Vec<&String>>()
             })
-    };
-    let under = |id: &String| {
-        reach(&plan, id, &live)
-            .into_iter()
-            .filter(|other| placed.contains_key(*other) && open(other))
-            .count()
     };
     let above = |id: &String| {
         ranked(
@@ -764,20 +696,6 @@ pub const VIEW: Surface = Surface {
             .position(|then| !then.contains(id))
             .map(|at| at + 1)
     };
-    let seen = sequence(context.whole, context.state.order)?;
-    let sampled = SAMPLES.min(total);
-    let samples: Vec<usize> = (1..=sampled)
-        .map(|step| (step * total).div_ceil(sampled))
-        .collect::<BTreeSet<usize>>()
-        .into_iter()
-        .collect();
-    let traced = samples
-        .iter()
-        .map(|at| {
-            let there: BTreeSet<&String> = seen.iter().take(*at).copied().collect();
-            accepted_at(*at).map(|then| (*at, distances(&plan, &there, &then, aside)))
-        })
-        .collect::<Result<Vec<(usize, BTreeMap<&String, usize>)>, String>>()?;
     let goals: Vec<&String> = plan
         .claims
         .iter()
@@ -809,82 +727,208 @@ pub const VIEW: Surface = Surface {
         .map(Some)
         .chain(orphans.then_some(None))
         .collect();
-    let everything: BTreeSet<&String> = plan.rank.keys().copied().collect();
-    let farthest = distances(&plan, &everything, &BTreeSet::new(), aside)
-        .values()
-        .copied()
-        .filter(|steps| *steps < cap)
-        .max()
-        .unwrap_or(1)
-        .max(2);
-    let tallest = goals
-        .iter()
-        .flat_map(|goal| {
-            traced
-                .iter()
-                .filter_map(|(_, distance)| distance.get(*goal).copied())
-        })
-        .filter(|steps| *steps < cap)
-        .max()
-        .unwrap_or(1)
-        .max(1);
-    let rows = |band: Option<&String>| {
-        plan.statements
-            .iter()
-            .filter(|id| owner(id) == band)
-            .count()
-            .div_ceil(4)
-            .clamp(2, 6)
-    };
-    let laid = bands.iter().fold(
-        Vec::<(Option<&String>, f64, usize)>::new(),
-        |laid, band| {
-            let top = match laid.last() {
-                Some((_, top, tall)) => top + (real(*tall) + 1.5) * ROW,
-                None => 1.5 * ROW,
-            };
-            laid.into_iter()
-                .chain([(*band, top, rows(*band))])
-                .collect()
+    let east = |x: f64| x / FIT;
+    let wanted = |id: &String| match placed.get(id) {
+        Some(Place::Blocked) => match chosen(id) {
+            Some(step) => match plan.premises.get(step) {
+                Some(premises) => premises
+                    .iter()
+                    .copied()
+                    .filter(|premise| {
+                        placed.contains_key(*premise) && !accepted.contains(*premise)
+                    })
+                    .collect::<Vec<&String>>(),
+                None => Vec::new(),
+            },
+            None => Vec::new(),
         },
-    );
-    let shelf = match laid.last() {
-        Some((_, top, tall)) => top + (real(*tall) + 1.5) * ROW,
-        None => 1.5 * ROW,
-    };
-    let down = shelf + 2.0 * ROW;
-    let note = |id: &String, kind: Place| -> String {
-        match kind {
-            Place::Landed => match age(id) {
-                Some(0 | 1) => "now".to_owned(),
-                Some(back) => format!("{} ago", back - 1),
-                None => String::new(),
-            },
-            Place::Ready => match above(id).len() {
-                0 => String::new(),
-                waiting => format!("{waiting} wait on it"),
-            },
-            Place::Conflict
-            | Place::Doubt
-            | Place::Revise
-            | Place::Approve
-            | Place::Blocked
-            | Place::Shelved => String::new(),
+        Some(Place::Ready | Place::Approve | Place::Revise) => {
+            match plan.rank.get_key_value(id) {
+                Some((key, _)) => vec![*key],
+                None => Vec::new(),
+            }
+        }
+        Some(Place::Conflict | Place::Doubt | Place::Landed | Place::Shelved) | None => {
+            Vec::new()
         }
     };
-    let called = |id: &String, kind: Place| match kind {
-        Place::Approve => short(id),
-        Place::Conflict
-        | Place::Doubt
-        | Place::Revise
-        | Place::Ready
-        | Place::Blocked
-        | Place::Landed
-        | Place::Shelved => tag(id),
-    };
-    let pace = (420.0 / down).max(1.0) / FIT;
-    let east = |x: f64| x / FIT;
-    let south = |y: f64| y * pace;
+    let woods: Vec<Wood> = bands
+        .iter()
+        .map(|band| {
+            let full = |id: &String, drawn: &BTreeSet<&String>| {
+                owner(id) == *band && !drawn.contains(id)
+            };
+            let ends = |id: &String, drawn: &BTreeSet<&String>| {
+                match (full(id, drawn), placed.get(id)) {
+                    (true, Some(Place::Ready)) => vec![READIED],
+                    (true, Some(Place::Approve | Place::Revise)) => vec![PERSON],
+                    (
+                        true,
+                        Some(
+                            Place::Blocked
+                            | Place::Conflict
+                            | Place::Doubt
+                            | Place::Landed
+                            | Place::Shelved,
+                        )
+                        | None,
+                    )
+                    | (false, _) => Vec::new(),
+                }
+            };
+            let seeded = Wood {
+                twigs: Vec::new(),
+                stubs: Vec::new(),
+                joins: Vec::new(),
+                drawn: BTreeSet::new(),
+                todo: plan
+                    .statements
+                    .iter()
+                    .copied()
+                    .filter(|id| {
+                        owner(id) == *band
+                            && Some(*id) != *band
+                            && matches!(
+                                placed.get(*id),
+                                Some(
+                                    Place::Blocked
+                                        | Place::Ready
+                                        | Place::Approve
+                                        | Place::Revise
+                                )
+                            )
+                    })
+                    .map(|id| Todo {
+                        id,
+                        depth: 1,
+                        stems: Vec::new(),
+                    })
+                    .collect(),
+            };
+            (0..plan.statements.len() + end.premise.len()).fold(
+                match band {
+                    Some(goal) => spread(seeded, &wanted(goal), (0, WAITING, 0), &ends),
+                    None => seeded,
+                },
+                |wood, _| {
+                    let Wood {
+                        twigs,
+                        stubs,
+                        joins,
+                        drawn,
+                        todo,
+                    } = wood;
+                    match todo.split_first() {
+                        Some((next, rest)) => {
+                            let line = twigs
+                                .iter()
+                                .chain(&stubs)
+                                .fold(1, |most, twig| most.max(twig.line + 1));
+                            let wait = WAITING + 12.0 * real(next.depth);
+                            let joined = |x: f64| {
+                                joins
+                                    .iter()
+                                    .copied()
+                                    .chain(next.stems.iter().flat_map(|(from, row)| {
+                                        [
+                                            [*from, real(*row), *from, real(line)],
+                                            [*from, real(line), x, real(line)],
+                                        ]
+                                    }))
+                                    .collect::<Vec<[f64; 4]>>()
+                            };
+                            let leaf = ends(next.id, &drawn);
+                            let opened = match (full(next.id, &drawn), placed.get(next.id)) {
+                                (true, Some(Place::Blocked)) => vec![wanted(next.id)],
+                                (
+                                    true,
+                                    Some(
+                                        Place::Ready
+                                        | Place::Approve
+                                        | Place::Revise
+                                        | Place::Conflict
+                                        | Place::Doubt
+                                        | Place::Landed
+                                        | Place::Shelved,
+                                    )
+                                    | None,
+                                )
+                                | (false, _) => Vec::new(),
+                            };
+                            let rest = rest.to_vec();
+                            match (
+                                next.stems.is_empty() && drawn.contains(next.id),
+                                leaf.as_slice(),
+                                opened.as_slice(),
+                            ) {
+                                (true, _, _) => Wood {
+                                    twigs,
+                                    stubs,
+                                    joins,
+                                    drawn,
+                                    todo: rest,
+                                },
+                                (false, [x, ..], _) => Wood {
+                                    joins: joined(*x),
+                                    twigs: twigs
+                                        .into_iter()
+                                        .chain([Twig {
+                                            id: next.id,
+                                            x: *x,
+                                            line,
+                                        }])
+                                        .collect(),
+                                    stubs,
+                                    drawn: drawn.into_iter().chain([next.id]).collect(),
+                                    todo: rest,
+                                },
+                                (false, [], [needs, ..]) => spread(
+                                    Wood {
+                                        joins: joined(wait),
+                                        twigs: twigs
+                                            .into_iter()
+                                            .chain([Twig {
+                                                id: next.id,
+                                                x: wait,
+                                                line,
+                                            }])
+                                            .collect(),
+                                        stubs,
+                                        drawn: drawn.into_iter().chain([next.id]).collect(),
+                                        todo: rest,
+                                    },
+                                    needs,
+                                    (next.depth, wait, line),
+                                    &ends,
+                                ),
+                                (false, [], []) => Wood {
+                                    joins: joined(wait),
+                                    twigs,
+                                    stubs: stubs
+                                        .into_iter()
+                                        .chain([Twig {
+                                            id: next.id,
+                                            x: wait,
+                                            line,
+                                        }])
+                                        .collect(),
+                                    drawn,
+                                    todo: rest,
+                                },
+                            }
+                        }
+                        None => Wood {
+                            twigs,
+                            stubs,
+                            joins,
+                            drawn,
+                            todo,
+                        },
+                    }
+                },
+            )
+        })
+        .collect();
     let clash_rows = clashes.iter().fold(
         Vec::<(&String, Vec<&String>)>::new(),
         |rows, not| {
@@ -942,102 +986,110 @@ pub const VIEW: Surface = Surface {
                 .map(|(id, kind)| vec![(*id, *kind, kind.verb())]),
         )
         .collect();
-    let band_spots: Vec<Spot> = laid
-        .iter()
-        .flat_map(|(band, top, tall)| {
-            let track = top + 1.5 * ROW;
-            let mine = |wanted: Place| {
-                plan.statements
+    let pending = |band: Option<&String>| {
+        clash_rows
+            .iter()
+            .filter(|(not, _)| seat(not) == band)
+            .map(|(not, premises)| (*not, Place::Conflict, premises.clone()))
+            .chain(
+                singles
                     .iter()
-                    .copied()
-                    .filter(|id| owner(id) == *band && placed.get(*id) == Some(&wanted))
-                    .collect::<Vec<&String>>()
+                    .filter(|(id, kind)| {
+                        owner(id) == band && matches!(kind, Place::Conflict | Place::Doubt)
+                    })
+                    .map(|(id, kind)| (*id, *kind, Vec::new())),
+            )
+            .collect::<Vec<(&String, Place, Vec<&String>)>>()
+    };
+    let laid = bands
+        .iter()
+        .zip(woods)
+        .fold(Vec::<Band>::new(), |laid, (goal, wood)| {
+            let top = match laid.last() {
+                Some(over) => over.bottom + 7.0,
+                None => 0.0,
             };
-            let entered = |wanted: Place, verb: &'static str| {
-                mine(wanted)
-                    .into_iter()
-                    .map(|id| (id, wanted, verb, note(id, wanted)))
-                    .collect::<Vec<(&String, Place, &'static str, String)>>()
-            };
-            let landed: Vec<(&String, Place, &'static str, String)> = clashes
+            let first = top
+                + HEAD
+                + ROW
+                    * real(wood.twigs.iter().chain(&wood.stubs).fold(
+                        match goal {
+                            Some(_) => 1,
+                            None => 0,
+                        },
+                        |most, twig| most.max(twig.line + 1),
+                    ));
+            let pleas = pending(*goal).into_iter().fold(
+                Vec::<Plea>::new(),
+                |pleas, (id, kind, premises)| {
+                    let y = match pleas.last() {
+                        Some(before) => before.y + ROW + before.tall,
+                        None => first,
+                    };
+                    let tall = match premises.is_empty() {
+                        true => 0.0,
+                        false => {
+                            4.0 + premises
+                                .iter()
+                                .map(|premise| match calls.contains_key(*premise) {
+                                    true => LINE,
+                                    false => 2.0 * LINE,
+                                })
+                                .sum::<f64>()
+                        }
+                    };
+                    pleas
+                        .into_iter()
+                        .chain([Plea {
+                            id,
+                            kind,
+                            premises,
+                            y,
+                            tall,
+                        }])
+                        .collect()
+                },
+            );
+            let done: Vec<&String> = plan
+                .statements
                 .iter()
                 .copied()
-                .filter(|not| seat(not) == *band)
-                .map(|not| (not, Place::Conflict, "⊥", String::new()))
-                .chain(mine(Place::Conflict).into_iter().map(|id| {
-                    (
-                        id,
-                        Place::Conflict,
-                        match clashed.contains(id) {
-                            true => "",
-                            false => Place::Conflict.verb(),
-                        },
-                        String::new(),
-                    )
-                }))
-                .chain(entered(Place::Doubt, Place::Doubt.verb()))
-                .chain(
-                    mine(Place::Landed)
-                        .into_iter()
-                        .map(|id| ((age(id).unwrap_or(usize::MAX), Reverse(rank(id))), id))
-                        .collect::<BTreeMap<(usize, Reverse<usize>), &String>>()
-                        .into_values()
-                        .map(|id| (id, Place::Landed, "", note(id, Place::Landed))),
-                )
+                .filter(|id| {
+                    owner(id) == *goal
+                        && Some(*id) != *goal
+                        && placed.get(*id) == Some(&Place::Landed)
+                })
                 .collect();
-            let readied: Vec<(&String, Place, &'static str, String)> =
-                entered(Place::Revise, Place::Revise.verb())
-                    .into_iter()
-                    .chain(entered(Place::Approve, Place::Approve.verb()))
-                    .chain(entered(Place::Ready, ""))
-                    .collect();
-            let blocked: Vec<(&String, usize)> = mine(Place::Blocked)
-                .into_iter()
-                .map(|id| (id, far(id)))
-                .collect();
-            stacked(&landed, [LANDED, track, ACROSS - LANDED], *tall)
-                .into_iter()
-                .chain(stacked(
-                    &readied,
-                    [READIED, track, LANDED - READIED - 16.0],
-                    *tall,
-                ))
-                .chain(waiting(&blocked, track, *tall, farthest.min(12)))
-                .collect::<Vec<Spot>>()
-        })
-        .collect();
+            let lines = (7 * done.len()).div_ceil(10);
+            let bottom = match pleas.last() {
+                Some(last) => last.y + last.tall + FOOT,
+                None => first - ROW + FOOT,
+            }
+            .max(top + HEAD + FOOT)
+            .max(top + 6.0 + LINE * real(lines));
+            laid.into_iter()
+                .chain([Band {
+                    top,
+                    wood,
+                    pleas,
+                    done,
+                    lines,
+                    bottom,
+                }])
+                .collect()
+        });
+    let down = match laid.last() {
+        Some(last) => last.bottom,
+        None => ROW,
+    };
+    let pace = (420.0 / down).clamp(1.0, 1.75) / FIT;
+    let south = |y: f64| y * pace;
     let shelved: Vec<&String> = plan
         .statements
         .iter()
         .copied()
         .filter(|id| placed.get(*id) == Some(&Place::Shelved))
         .collect();
-    let shelf_row = shelf + 1.5 * ROW;
-    let shelf_spots: Vec<Spot> = if shelved.len() <= SHELF {
-        shelved
-            .iter()
-            .copied()
-            .enumerate()
-            .map(|(index, id)| Spot {
-                id,
-                place: Place::Shelved,
-                form: Form::Flight,
-                point: [DOT / 2.0 + real(index) * ACROSS / real(SHELF), shelf_row],
-                wide: ACROSS / real(SHELF) - 16.0,
-                verb: "",
-                note: String::new(),
-            })
-            .collect()
-    } else {
-        dotted(
-            &shelved
-                .iter()
-                .map(|id| (*id, Place::Shelved))
-                .collect::<Vec<(&String, Place)>>(),
-            [DOT / 2.0, shelf_row, ACROSS - DOT],
-        )
-    };
-    let spots: Vec<Spot> = band_spots.into_iter().chain(shelf_spots).collect();
     let focus = (context.id)(&context.state.focus);
     let focused: Option<&String> = plan.rank.get_key_value(&focus).map(|(id, _)| *id);
     let subject: Option<&String> = focused.map(|id| {
@@ -1284,24 +1336,6 @@ pub const VIEW: Surface = Surface {
             listed(&names(&plan.premises.get(step).cloned().unwrap_or_default()))
         )
     } None => String::new() };
-    let readied: Vec<&String> = plan
-        .statements
-        .iter()
-        .copied()
-        .filter(|id| placed.get(*id) == Some(&Place::Ready))
-        .collect();
-    let asking: Vec<String> = asks
-        .iter()
-        .filter_map(|line| line.split_first())
-        .map(|(first, rest)| {
-            let (id, kind, _) = *first;
-            match (is_not(id), rest.len()) {
-                (true, 0) => "resolve a contradiction".to_owned(),
-                (true, many) => format!("resolve {many} claims that cannot all be true"),
-                (false, _) => format!("{} {}", kind.verb(), bare_of(id)),
-            }
-        })
-        .collect();
     let lately: Vec<String> = plan
         .statements
         .iter()
@@ -1312,121 +1346,296 @@ pub const VIEW: Surface = Surface {
         .into_iter()
         .map(|((back, _), id)| format!("{} ({})", name(id), when(back)))
         .collect();
-    let answers = [
-        match readied.as_slice() {
-            [] => "Nothing is ready now.".to_owned(),
-            some => format!("Ready now: {}.", few(&names(some))),
-        },
-        match asking.as_slice() {
-            [] => "Nothing waits for a person.".to_owned(),
-            some => format!("Waits for a person: {}.", some.join("; ")),
-        },
-        match lately.as_slice() {
-            [] => "Nothing landed lately.".to_owned(),
-            some => format!("Landed lately: {}.", few(some)),
-        },
-    ]
-    .join(" ");
-    let caption = subject.map_or_else(|| answers.clone(), |id| format!("{prefix}{}", told(id)));
+    let late = match lately.as_slice() {
+        [] => "Nothing landed lately.".to_owned(),
+        some => format!("Landed lately: {}.", few(some)),
+    };
     let to_focus = |id: &String| (context.to)(&format!("focus {}", (context.label)(id)));
-    let classed = |spot: &Spot| {
-        let form = match spot.form {
-            Form::Flight => "flight",
-            Form::Dot => "dot",
-        };
-        ["item", form, spot.place.word()]
-            .into_iter()
-            .chain(read.states(spot.id))
-            .chain(
-                [
-                    (subject == Some(spot.id)).then_some("focus"),
-                    between.contains(spot.id).then_some("between"),
-                    support.contains(spot.id).then_some("support"),
-                    (spot.place == Place::Approve).then_some("ready"),
-                ]
-                .into_iter()
-                .flatten(),
-            )
-            .collect::<Vec<&str>>()
-            .join(" ")
+    let glyph = |id: &String| match placed.get(id) {
+        Some(Place::Landed) => vec![("sign", "✓")],
+        Some(Place::Conflict) => vec![("sign", "⊥")],
+        Some(Place::Doubt) => vec![("sign", "±")],
+        Some(Place::Revise) => vec![("sign", "✗")],
+        Some(Place::Shelved) => vec![("sign", "⊖")],
+        Some(Place::Approve | Place::Ready | Place::Blocked) | None => Vec::new(),
     };
-    let pointed = |spot: &Spot| [east(spot.point[0]), south(spot.point[1])];
-    let boxed = |spot: &Spot| {
-        let [x, y] = pointed(spot);
-        match spot.form {
-            Form::Flight => [x - DOT / 2.0, y - STRIP / 2.0, spot.wide, STRIP],
-            Form::Dot => [x - DOT / 2.0, y - DOT / 2.0, DOT, DOT],
-        }
-    };
-    let made: Vec<Item> = spots
-        .iter()
-        .map(|spot| {
-            let shown = item("button", &classed(spot))
-                .key(spot.id)
-                .title(&title(spot.id))
-                .to(&to_focus(spot.id))
-                .place(boxed(spot));
-            let call = called(spot.id, spot.place);
-            match spot.form {
-                Form::Dot => shown,
-                Form::Flight => shown.with(
+    let shown = |tag: &'static str, base: &str, id: &String| {
+        item(
+            tag,
+            &std::iter::once(base)
+                .chain(match placed.get(id) {
+                    Some(kind) => vec![kind.word()],
+                    None => Vec::new(),
+                })
+                .chain(read.states(id))
+                .chain(
                     [
-                        Some(item("span", "block")),
-                        (!spot.verb.is_empty()).then(|| item("span", "verb").text(spot.verb)),
-                        Some(item("span", "call").text(&call)),
-                        (!spot.note.is_empty()).then(|| item("span", "note").text(&spot.note)),
+                        (subject == Some(id)).then_some("focus"),
+                        between.contains(id).then_some("between"),
+                        support.contains(id).then_some("support"),
                     ]
                     .into_iter()
                     .flatten(),
-                ),
+                )
+                .collect::<Vec<&str>>()
+                .join(" "),
+        )
+        .key(id)
+        .title(&title(id))
+        .to(&to_focus(id))
+    };
+    let spans = |leads: &[(&str, &str)], call: &str| {
+        leads
+            .iter()
+            .map(|(class, text)| item("span", class).text(text))
+            .chain([item("span", "call").text(call)])
+            .collect::<Vec<Item>>()
+    };
+    let entry = |id: &String| shown("button", "name", id).with(spans(&glyph(id), &name(id)));
+    let rowed = |row: Item, [x, y]: [f64; 2]| row.place([x - 5.0, y - ROW / 2.0, 0.0, ROW]);
+    let level = |top: f64, line: f64| south(top + HEAD + ROW * line);
+    let tally = |goal: &String| {
+        let under: Vec<&String> = reach(&plan, goal, &live)
+            .difference(&BTreeSet::from([goal]))
+            .copied()
+            .filter(|other| placed.contains_key(*other) && !aside.contains(*other))
+            .collect();
+        (
+            under
+                .iter()
+                .copied()
+                .filter(|other| accepted.contains(*other))
+                .count(),
+            under.len(),
+        )
+    };
+    let titles: Vec<Item> = bands
+        .iter()
+        .zip(&laid)
+        .map(|(goal, band)| {
+            rowed(
+                item("div", "band").key(&match goal {
+                    Some(goal) => format!("band {goal}"),
+                    None => "band none".to_owned(),
+                }),
+                [east(WAITING), level(band.top, 0.0)],
+            )
+            .with(match goal {
+                Some(goal) => {
+                    let (did, of) = tally(goal);
+                    vec![
+                        shown("button", "goal", goal).with(spans(
+                            &match placed.get(*goal) {
+                                Some(Place::Blocked | Place::Ready | Place::Approve) | None => {
+                                    vec![("mark", "")]
+                                }
+                                Some(
+                                    Place::Landed
+                                    | Place::Conflict
+                                    | Place::Doubt
+                                    | Place::Revise
+                                    | Place::Shelved,
+                                ) => glyph(goal),
+                            },
+                            &name(goal),
+                        )),
+                        item("span", "count")
+                            .key("count")
+                            .text(&match present.contains(*goal) {
+                                true => format!("{did} of {of} done"),
+                                false => "not in the log yet".to_owned(),
+                            }),
+                    ]
+                }
+                None => vec![item("span", "lone").key("lone").text("needed by no goal")],
+            })
+        })
+        .collect();
+    let bars: Vec<Item> = bands
+        .iter()
+        .zip(&laid)
+        .flat_map(|(goal, band)| {
+            let y = south(band.top);
+            match goal {
+                Some(goal) => {
+                    let (did, of) = tally(goal);
+                    let share = east(match accepted.contains(*goal) {
+                        true => ACROSS,
+                        false => ACROSS * real(did) / real(of.max(1)),
+                    });
+                    vec![
+                        item("line", "did")
+                            .key(&format!("did {goal}"))
+                            .place([0.0, y, share, y]),
+                        item("line", "left")
+                            .key(&format!("left {goal}"))
+                            .place([share, y, east(ACROSS), y]),
+                    ]
+                }
+                None => vec![
+                    item("line", "none")
+                        .key("none")
+                        .place([0.0, y, east(ACROSS), y]),
+                ],
             }
         })
         .collect();
-    let centres: BTreeMap<&String, [f64; 2]> = spots
+    let marks: Vec<Item> = laid
         .iter()
-        .map(|spot| (spot.id, pointed(spot)))
-        .collect();
-    let path = |goal: &String| {
-        std::iter::successors(plan.rank.get_key_value(goal).map(|(key, _)| *key), |id| {
-            (far(id) > 1 && far(id) < cap)
-                .then(|| chosen(id))
-                .flatten()
-                .and_then(|step| {
-                    plan.premises
-                        .get(step)?
-                        .iter()
-                        .copied()
-                        .filter(|premise| open(premise))
-                        .max_by_key(|premise| (far(premise), Reverse(rank(premise))))
-                })
-        })
-        .take(cap)
-        .collect::<Vec<&String>>()
-    };
-    let paths: BTreeMap<String, Item> = goals
-        .iter()
-        .copied()
-        .filter(|goal| open(goal))
-        .flat_map(|goal| {
-            let chain = path(goal);
-            let whole = under(goal).max(1);
-            chain
+        .enumerate()
+        .flat_map(|(at, band)| {
+            band.wood
+                .twigs
                 .iter()
-                .copied()
-                .zip(chain.iter().copied().skip(1))
-                .take_while(|(_, lower)| owner(lower) == Some(goal))
-                .filter_map(|(upper, lower)| {
-                    let ([x1, y1], [x2, y2]) = (centres.get(upper)?, centres.get(lower)?);
-                    let weight = (1 + (3 * under(upper) + whole / 2) / whole).min(4);
-                    let key = format!("path {upper} {lower}");
-                    Some((
-                        key.clone(),
-                        item("line", &format!("path w{weight}"))
-                            .key(&key)
-                            .place([*x1, *y1, *x2, *y2]),
-                    ))
+                .map(|twig| {
+                    let (id, point) = (
+                        twig.id,
+                        [east(twig.x), level(band.top, real(twig.line))],
+                    );
+                    match placed.get(id) {
+                        Some(Place::Ready) => rowed(shown("button", "row ready", id), point)
+                            .with(spans(&[("mark", "")], &name(id))),
+                        Some(Place::Approve) => rowed(shown("button", "row act", id), point)
+                            .with(spans(&[("verb", Place::Approve.verb())], &short(id))),
+                        Some(Place::Revise) => rowed(shown("button", "row act", id), point).with(
+                            spans(
+                                &[vec![("verb", Place::Revise.verb())], glyph(id)].concat(),
+                                &name(id),
+                            ),
+                        ),
+                        Some(
+                            Place::Blocked
+                            | Place::Conflict
+                            | Place::Doubt
+                            | Place::Landed
+                            | Place::Shelved,
+                        )
+                        | None => rowed(shown("button", "row wait", id), point)
+                            .with(spans(&[("mark", "")], &name(id))),
+                    }
                 })
-                .collect::<Vec<(String, Item)>>()
+                .chain(band.wood.stubs.iter().map(|stub| {
+                    rowed(
+                        item("div", "row stub").key(&format!("see {at} {}", stub.line)),
+                        [east(stub.x), level(band.top, real(stub.line))],
+                    )
+                    .with([shown("button", "see", stub.id)
+                        .text(&format!("see {}", name(stub.id)))])
+                }))
+                .collect::<Vec<Item>>()
+        })
+        .collect();
+    let joins: Vec<Item> = laid
+        .iter()
+        .enumerate()
+        .flat_map(|(at, band)| {
+            band.wood
+                .joins
+                .iter()
+                .enumerate()
+                .map(|(index, [x1, row1, x2, row2])| {
+                    item("line", "join")
+                        .key(&format!("join {at} {index}"))
+                        .place([
+                            east(*x1),
+                            level(band.top, *row1),
+                            east(*x2),
+                            level(band.top, *row2),
+                        ])
+                })
+                .collect::<Vec<Item>>()
+        })
+        .collect();
+    let acts: Vec<Item> = laid
+        .iter()
+        .flat_map(|band| {
+            band.pleas
+                .iter()
+                .flat_map(|plea| {
+                    let (id, point) = (plea.id, [east(PERSON), south(plea.y)]);
+                    std::iter::once(
+                        rowed(
+                            shown("button", &format!("row act {}", plea.kind.word()), id),
+                            point,
+                        )
+                        .with(match is_not(id) {
+                            true => spans(
+                                &[("verb", plea.kind.verb()), ("sign", "⊥")],
+                                "these cannot all be true",
+                            ),
+                            false => spans(
+                                &[vec![("verb", plea.kind.verb())], glyph(id)].concat(),
+                                &name(id),
+                            ),
+                        }),
+                    )
+                    .chain((!plea.premises.is_empty()).then(|| {
+                        item("div", "clash")
+                            .key(&format!("clash {id}"))
+                            .place([point[0], point[1], east(ACROSS - PERSON), plea.tall])
+                            .with([item("div", "flow")
+                                .key("flow")
+                                .with(plea.premises.iter().map(|premise| entry(premise)))])
+                    }))
+                    .collect::<Vec<Item>>()
+                })
+                .collect::<Vec<Item>>()
+        })
+        .collect();
+    let dones: Vec<Item> = bands
+        .iter()
+        .zip(&laid)
+        .filter(|(_, band)| !band.done.is_empty())
+        .map(|(goal, band)| {
+            item("div", "done")
+                .key(&match goal {
+                    Some(goal) => format!("done {goal}"),
+                    None => "done none".to_owned(),
+                })
+                .place([
+                    east(LANDED),
+                    south(band.top),
+                    east(ACROSS - LANDED),
+                    LINE * real(band.lines),
+                ])
+                .with([item("div", "flow")
+                    .key("flow")
+                    .with(band.done.iter().map(|id| entry(id)))])
+        })
+        .collect();
+    let shelf = item("div", "shelf")
+        .key("shelf")
+        .place([0.0, south(down), east(ACROSS), ROW])
+        .with([item("div", "flow").key("flow").with(
+            std::iter::once(item("span", "lone").key("lone").text(
+                match shelved.is_empty() {
+                    true => "set aside: nothing",
+                    false => "set aside:",
+                },
+            ))
+            .chain(shelved.iter().map(|id| entry(id))),
+        )]);
+    let centres: BTreeMap<&String, [f64; 2]> = bands
+        .iter()
+        .zip(&laid)
+        .flat_map(|(goal, band)| {
+            match goal {
+                Some(goal) => vec![(*goal, [east(WAITING), level(band.top, 0.0)])],
+                None => Vec::new(),
+            }
+            .into_iter()
+            .chain(band.wood.twigs.iter().map(|twig| {
+                (
+                    twig.id,
+                    [east(twig.x), level(band.top, real(twig.line))],
+                )
+            }))
+                .chain(
+                    band.pleas
+                        .iter()
+                        .map(|plea| (plea.id, [east(PERSON), south(plea.y)])),
+                )
+                .collect::<Vec<(&String, [f64; 2])>>()
         })
         .collect();
     let need_lines: Vec<Item> = subject
@@ -1443,157 +1652,130 @@ pub const VIEW: Surface = Surface {
                 })
                 .collect()
         });
-    let figures = |goal: &String| -> String {
-        match (present.contains(goal), placed.get(goal)) {
-            (false, _) => "not in the log yet".to_owned(),
-            (true, None) => String::new(),
-            (true, Some(Place::Landed | Place::Conflict | Place::Doubt)) => "done".to_owned(),
-            (true, Some(Place::Shelved)) => "set aside".to_owned(),
-            (true, Some(Place::Ready | Place::Approve | Place::Revise | Place::Blocked))
-                if far(goal) >= cap =>
-            {
-                "waits on set-aside work".to_owned()
-            }
-            (true, Some(Place::Ready | Place::Approve | Place::Revise | Place::Blocked)) => {
-                format!("{} · {} open", counted(far(goal), "step"), under(goal))
-            }
-        }
-    };
-    let sparks = |goal: &String| {
-        let values: Vec<(usize, Option<usize>)> = traced
-            .iter()
-            .map(|(at, distance)| (*at, distance.get(goal).copied()))
-            .collect();
-        let slot = SPARKS / real(values.len().max(1));
-        values
-            .iter()
-            .enumerate()
-            .filter_map(|(index, (at, value))| {
-                let value = (*value)?;
-                let changed = index
-                    .checked_sub(1)
-                    .and_then(|back| values.get(back))
-                    .and_then(|(_, before)| *before)
-                    .is_some_and(|before| before != value);
-                let tall = 2.0 + 14.0 * real(value.min(tallest)) / real(tallest);
-                let classes = ["bar", if *at <= count { "past" } else { "after" }]
-                    .into_iter()
-                    .chain(changed.then_some("tick"))
-                    .chain((value >= cap).then_some("stuck"))
-                    .collect::<Vec<&str>>()
-                    .join(" ");
-                let bar = item(if changed { "button" } else { "span" }, &classes)
-                    .key(&format!("bar {index}"))
-                    .place([
-                        real(index) * slot,
-                        18.0 - tall,
-                        (slot - 1.0).max(1.0),
-                        tall,
-                    ]);
-                Some(match changed {
-                    true => bar
-                        .title(&format!(
-                            "At action {at}, {} became {} from done.",
-                            name(goal),
-                            counted(value, "step")
-                        ))
-                        .to(&(context.to)(&format!("at {at}"))),
-                    false => bar,
-                })
-            })
-            .chain([item("span", "cursor").key("cursor").place([
-                SPARKS * real(count) / real(total.max(1)),
-                0.0,
-                1.0,
-                ROW,
-            ])])
-            .collect::<Vec<Item>>()
-    };
-    let texted = |class: &str, key: &str, text: &str, [x, y]: [f64; 2]| {
-        item("span", class)
-            .key(key)
-            .text(text)
-            .place([east(x), south(y) - ROW / 2.0, 0.0, ROW])
-    };
+    let standing = |sought: Place| placed.values().filter(|kind| **kind == sought).count();
     let heads = [
-        texted("head", "head waiting", "waiting on work", [0.0, ROW / 2.0]),
-        texted(
+        (
             "head",
-            "head now",
-            "now: work, approve, revise",
-            [READIED - DOT / 2.0, ROW / 2.0],
+            "waits",
+            0.0,
+            format!("waits on other work: {}", standing(Place::Blocked)),
         ),
-        texted(
+        (
+            "head person",
+            "person",
+            PERSON - 5.0,
+            format!("for a person: {}", asks.len()),
+        ),
+        (
             "head",
-            "head done",
-            "done, newest first",
-            [LANDED - DOT / 2.0, ROW / 2.0],
+            "ready",
+            READIED - 5.0,
+            format!("ready to work: {}", standing(Place::Ready)),
         ),
-    ];
-    let headings: Vec<Item> = laid
-        .iter()
-        .map(|(band, top, _)| {
-            let heading: Vec<Item> = match band {
-                Some(goal) => vec![
-                    item(
-                        "button",
-                        &std::iter::once("goal")
-                            .chain(read.states(goal))
-                            .collect::<Vec<&str>>()
-                            .join(" "),
-                    )
-                    .key(goal)
-                    .text(&tag(goal))
-                    .title(&title(goal))
-                    .to(&to_focus(goal)),
-                    item("span", "figures").key("figures").text(&figures(goal)),
-                    item("div", "spark")
-                        .key("spark")
-                        .place([0.0, 0.0, SPARKS, ROW])
-                        .with(sparks(goal)),
-                ],
-                None => vec![
-                    item("span", "lone").key("lone").text("Needed by no goal"),
-                    item("span", "figures").key("figures").text(&format!(
-                        "{} open",
-                        plan.statements
-                            .iter()
-                            .filter(|id| owner(id).is_none() && open(id))
-                            .count()
-                    )),
-                ],
-            };
-            item("div", "heading")
-                .key(&format!("band {}", band.map_or("none", String::as_str)))
-                .place([0.0, south(top + ROW / 2.0) - ROW / 2.0, ACROSS, ROW])
-                .with(heading)
-        })
-        .collect();
+        (
+            "head",
+            "done",
+            LANDED,
+            format!("done: {}", standing(Place::Landed)),
+        ),
+    ]
+    .map(|(class, key, x, text)| {
+        item("span", class)
+            .key(&format!("head {key}"))
+            .text(&text)
+            .place([east(x), 0.0, 0.0, ROW])
+    });
     let field = item("div", "field")
         .key("field")
         .place([0.0, 0.0, east(ACROSS), south(down)])
         .with(
             heads
                 .into_iter()
-                .chain(headings)
-                .chain([texted(
-                    "head",
-                    "shelf",
-                    "Set aside in this view",
-                    [0.0, shelf + ROW / 2.0],
-                )])
-                .chain(shelved.is_empty().then(|| {
-                    texted("empty", "shelf empty", "Nothing is set aside.", [0.0, shelf_row])
-                }))
                 .chain([item("svg", "lines")
                     .key("lines")
                     .place([0.0, 0.0, east(ACROSS), south(down)])
-                    .with(paths.into_values().chain(need_lines))])
-                .chain(made),
+                    .with(
+                        [PERSON - 9.0, READIED - 9.0, LANDED - 4.0]
+                            .into_iter()
+                            .map(|x| {
+                                item("line", "lane")
+                                    .key(&format!("lane {x}"))
+                                    .place([east(x), 0.0, east(x), south(down)])
+                            })
+                            .chain(bars)
+                            .chain(joins)
+                            .chain(need_lines),
+                    )])
+                .chain(titles)
+                .chain(marks)
+                .chain(acts)
+                .chain(dones)
+                .chain([shelf]),
         );
-    Ok(staged("approach", field, [
-        item("p", "caption").key("caption").text(&caption),
-        item("p", "legend").key("legend").text(LEGEND),
-    ]))
+    let proved = |id: &String| {
+        machines(&signed(id, &|byte| praxis_log::exit(byte, || true, || false)))
+    };
+    let prompts: Vec<Item> = asks
+        .iter()
+        .filter_map(|line| line.first())
+        .map(|(id, kind, _)| {
+            item("button", "plea")
+                .key(id)
+                .to(&to_focus(id))
+                .text(&capitalised(&match kind {
+                    Place::Approve => format!("approve {}: {}", bare_of(id), reading(id)),
+                    Place::Revise => {
+                        format!("revise {}: {} did not prove it.", name(id), refusers(id))
+                    }
+                    Place::Doubt => format!(
+                        "decide on {}: {} proved it, and {} did not.",
+                        name(id),
+                        proved(id),
+                        machines(&signed(id, &|byte| praxis_log::exit(
+                            byte,
+                            || false,
+                            || true
+                        )))
+                    ),
+                    Place::Conflict => match is_not(id) {
+                        true => format!(
+                            "resolve: {} proved that these cannot all be true.",
+                            proved(id)
+                        ),
+                        false => format!(
+                            "resolve {}: it cannot be true together with {}.",
+                            name(id),
+                            listed(&names(&against(id)))
+                        ),
+                    },
+                    Place::Ready | Place::Blocked | Place::Landed | Place::Shelved => name(id),
+                }))
+        })
+        .collect();
+    let notes: Vec<Item> = match subject {
+        Some(id) => vec![
+            item("p", "caption")
+                .key("caption")
+                .text(&format!("{prefix}{}", told(id))),
+        ],
+        None => std::iter::once(item("p", "lead").key("lead").text(
+            match prompts.is_empty() {
+                true => "Nothing waits for a person.",
+                false => "For a person:",
+            },
+        ))
+        .chain(prompts)
+        .chain([item("p", "late").key("late").text(&late)])
+        .collect(),
+    };
+    Ok(staged(
+        "approach",
+        field,
+        notes
+            .into_iter()
+            .chain([item("p", "hint")
+                .key("hint")
+                .text("Press a claim to read why it stands where it does.")]),
+    ))
     },
 };
