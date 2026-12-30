@@ -83,7 +83,7 @@ The store has one named view, `default`, which sets the six replaced readings of
 
 ## In the web interface
 
-Both wardrobes open on [the score](23-web-interface.md#the-score), a view of their own, and have [the hood](23-web-interface.md#the-hood) under it. The score draws only what Praxis answers: each mark is a claim of the store in the code of the claim's state at the position, and the view adds no warmth, tests no rule, and states no fact of its own.
+The page `score` is this example's own: its source is [`examples/wardrobe/score.rs`](../examples/wardrobe/score.rs) with its sheet `score.css`, beside the file `claims`, and no program of Praxis contains it. `praxis wui` opens each wardrobe on [the hood](23-web-interface.md#the-hood). In [the examples' application](23-web-interface.md#the-examples-application), with which `make site` writes the site, both wardrobes open on [the score](23-web-interface.md#the-score) and have the hood under it. The score draws only what Praxis answers: each mark is a claim of the store in the code of the claim's state at the position, and the view adds no warmth, tests no rule, and states no fact of its own.
 
 - **The lines.** Each garment is one horizontal line across the days of the week, in three bands, for the torso, the legs, and the feet, with the garment's name at its left. The line is from 1 to 5 px wide, in five steps, by the warmth from 0 to 4 that the garment's statement of warmth gives.
 - **The pieces.** A piece of a day's outfit is a mark on its garment's line in that day's column, drawn in the code of its claim's state. The garment has the row because the rules that couple the days are rules about one garment at two times, so two marks on one line with no laundry between them, or two marks side by side on a line of shoes, show as a shape.
@@ -105,4 +105,4 @@ The site has the same application, the store's log, and its view file, so the wa
 
 ## The tests
 
-No test reads the two wardrobes, and no test runs the script. `make site` builds both for the site by running each wardrobe's file `claims`, which runs the script `strategy.py`.
+No test reads the two wardrobes, and no test runs the script. `make site` builds both for the site by running each wardrobe's file `claims`, which runs the script `strategy.py`. The test `the_score_draws_a_week_of_garments_at_each_focus_and_position` of `machines-tests/tests/wui.rs` has the examples' application, the program `examples-wui`, draw the score of a store of one day and one garment.

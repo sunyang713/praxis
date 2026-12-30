@@ -202,16 +202,23 @@ fn the_score_draws_a_week_of_garments_at_each_focus_and_position() {
             "px-8",
         ],
         vec!["claim", "--key", "me", "--premise", "px-2", "--premise", "px-7"],
-        vec!["wui", "--scene", "view=score"],
-        vec!["wui", "--scene", "view=score&focus=px-8"],
-        vec!["wui", "--scene", "view=score&focus=px-10"],
-        vec!["wui", "--scene", "view=score&focus=px-11"],
-        vec!["wui", "--scene", "view=score&focus=px-9&at=4&order=log"],
     ]
     .iter()
     .for_each(|line| {
         let did = ran(&made, "praxis", line);
         assert!(did.status.success(), "praxis {line:?}: {did:?}");
+    });
+    [
+        "view=score",
+        "view=score&focus=px-8",
+        "view=score&focus=px-10",
+        "view=score&focus=px-11",
+        "view=score&focus=px-9&at=4&order=log",
+    ]
+    .iter()
+    .for_each(|address| {
+        let drew = ran(&made, "../pages/examples-wui", &["--scene", address]);
+        assert!(drew.status.success(), "examples-wui --scene {address}: {drew:?}");
     });
 }
 

@@ -266,7 +266,7 @@ impl Read {
 }
 
 impl Read {
-    pub(crate) fn upheld(&self) -> BTreeSet<String> {
+    pub fn upheld(&self) -> BTreeSet<String> {
         query(
             &self.view,
             &<Term as std::str::FromStr>::from_str(

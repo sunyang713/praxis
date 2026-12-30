@@ -1,19 +1,48 @@
-use crate::draw::{Item, item, real};
-use crate::state::State;
-use crate::world::Read;
 use praxis_log::{Name, Relation, Set, Term, View, query};
+use praxis_scene::{Applies, Item, Read, State, Surface, item, real, staged};
 use std::collections::{BTreeMap, BTreeSet};
 
-pub(crate) struct Score<'a> {
-    pub(crate) state: &'a State,
-    pub(crate) read: &'a Read,
-    pub(crate) end: &'a Read,
-    pub(crate) whole: &'a View,
-    pub(crate) to: &'a dyn Fn(&str) -> String,
-    pub(crate) id: &'a dyn Fn(&str) -> String,
-    pub(crate) label: &'a dyn Fn(&str) -> String,
-    pub(crate) reading: &'a dyn Fn(&str) -> String,
-    pub(crate) named: &'a dyn Fn(&str) -> String,
+pub const VIEW: Surface = Surface {
+    name: "score",
+    sheet: include_str!("score.css"),
+    applies: |relations| {
+        if ["date-1", "temp-1", "layer-1", "warmth-1"]
+            .iter()
+            .all(|name| match relations.get(*name) {
+                Some(pairs) => !pairs.is_empty(),
+                None => false,
+            })
+        {
+            Applies::Yes
+        } else {
+            Applies::No
+        }
+    },
+    draw: |context| {
+        Ok(Item::from(Score {
+            state: context.state,
+            read: context.read,
+            end: context.end,
+            whole: context.whole,
+            to: context.to,
+            id: context.id,
+            label: context.label,
+            reading: context.reading,
+            named: context.named,
+        }))
+    },
+};
+
+struct Score<'a> {
+    state: &'a State,
+    read: &'a Read,
+    end: &'a Read,
+    whole: &'a View,
+    to: &'a dyn Fn(&str) -> String,
+    id: &'a dyn Fn(&str) -> String,
+    label: &'a dyn Fn(&str) -> String,
+    reading: &'a dyn Fn(&str) -> String,
+    named: &'a dyn Fn(&str) -> String,
 }
 
 const SKIES: [(&str, &str); 3] = [("rain", "mm"), ("wind", "km/h"), ("sun", "h")];
@@ -907,7 +936,7 @@ impl From<Score<'_>> for Item {
                 )
             }
         };
-        crate::draw::staged(
+        staged(
             "score",
             item("div", "sheet")
                 .key("sheet")

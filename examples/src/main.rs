@@ -1,5 +1,3 @@
-use praxis_examples::deduction::{SHEET, applies, draw};
-use praxis_scene::Surface;
 
 fn main() -> std::process::ExitCode {
     praxis::wui::main(
@@ -16,12 +14,7 @@ fn main() -> std::process::ExitCode {
             }
         },
         |path, text| std::fs::write(path, text).unwrap(),
-        Vec::leak(vec![Surface {
-            name: "deduction",
-            sheet: SHEET,
-            applies,
-            draw: |context| Ok(draw(context)),
-        }]),
+        &[praxis_examples::deduction::VIEW, praxis_examples::score::VIEW],
         &[],
     )
 }

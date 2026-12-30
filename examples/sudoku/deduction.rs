@@ -1,8 +1,6 @@
 use praxis_log::{View, provenance};
-use praxis_scene::{Applies, Context, Item, Mark, Relations, item, real, staged};
+use praxis_scene::{Applies, Context, Item, Mark, Surface, item, real, staged};
 use std::collections::{BTreeMap, BTreeSet};
-
-pub const SHEET: &str = include_str!("deduction.css");
 
 const REACH: usize = 9;
 
@@ -106,18 +104,6 @@ fn placed<'a>(stated: &BTreeMap<String, &'a String>) -> Vec<(&'a String, [usize;
             }
         })
         .collect()
-}
-
-pub fn applies(relations: &Relations) -> Applies {
-    match relations.get("statement") {
-        Some(pairs) => match placed(&pairs.iter().map(|(id, text)| (text.clone(), id)).collect())
-            .as_slice()
-        {
-            [] => Applies::No,
-            _ => Applies::Yes,
-        },
-        None => Applies::No,
-    }
 }
 
 fn number(value: &str, side: usize) -> Option<usize> {
@@ -259,7 +245,19 @@ fn subject<'a>(context: &Context<'a>) -> Option<Subject<'a>> {
     Some(Subject { claim, step, role })
 }
 
-pub fn draw(context: &Context<'_>) -> Item {
+pub const VIEW: Surface = Surface {
+    name: "deduction",
+    sheet: include_str!("deduction.css"),
+    applies: |relations| match relations.get("statement") {
+        Some(pairs) => match placed(&pairs.iter().map(|(id, text)| (text.clone(), id)).collect())
+            .as_slice()
+        {
+            [] => Applies::No,
+            _ => Applies::Yes,
+        },
+        None => Applies::No,
+    },
+    draw: |context| {
     let (end, read) = (&context.end.view, context.read);
     let placed = placed(
         &end.claims
@@ -882,8 +880,9 @@ pub fn draw(context: &Context<'_>) -> Item {
                         .with(rays)]),
                 )]),
         );
-    staged("puzzle", field, [
+    Ok(staged("puzzle", field, [
         item("p", "caption").key("caption").text(&caption),
         item("p", "legend").key("legend").text(LEGEND),
-    ])
-}
+    ]))
+    },
+};
