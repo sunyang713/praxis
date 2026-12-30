@@ -1,17 +1,7 @@
-use crate::draw::{Item, item, real};
-use crate::state::Order;
-use crate::views::{Applies, Context, Relations, Surface};
-use crate::world::Mark;
 use praxis_log::{Action, Exit, Term, View, provenance, query};
+use praxis_scene::{Applies, Item, Mark, Order, Surface, item, real, staged};
 use std::cmp::Reverse;
 use std::collections::{BTreeMap, BTreeSet};
-
-pub const VIEW: Surface = Surface {
-    name: "approach",
-    sheet: include_str!("approach.css"),
-    applies,
-    draw,
-};
 
 const WORK: &str = "done-1";
 
@@ -154,14 +144,6 @@ struct Plan<'a> {
     premises: BTreeMap<&'a String, Vec<&'a String>>,
     users: BTreeMap<&'a String, Vec<&'a String>>,
     rank: BTreeMap<&'a String, usize>,
-}
-
-fn applies(relations: &Relations) -> Applies {
-    if relations.get(WORK).is_some_and(|pairs| !pairs.is_empty()) {
-        Applies::Yes
-    } else {
-        Applies::No
-    }
 }
 
 fn bare(value: &str) -> String {
@@ -573,7 +555,17 @@ fn waiting<'a>(ids: &[(&'a String, usize)], y: f64, rows: usize, farthest: usize
         .collect()
 }
 
-fn draw(context: &Context<'_>) -> Result<Item, String> {
+pub const VIEW: Surface = Surface {
+    name: "approach",
+    sheet: include_str!("approach.css"),
+    applies: |relations| {
+        if relations.get(WORK).is_some_and(|pairs| !pairs.is_empty()) {
+            Applies::Yes
+        } else {
+            Applies::No
+        }
+    },
+    draw: |context| {
     let (end, read) = (&context.end.view, context.read);
     let plan = plan(end);
     let calls = calls(end);
@@ -1686,8 +1678,9 @@ fn draw(context: &Context<'_>) -> Result<Item, String> {
                 ])
                 .chain(made),
         );
-    Ok(crate::draw::staged("approach", field, [
+    Ok(staged("approach", field, [
         item("p", "caption").key("caption").text(&caption),
         item("p", "legend").key("legend").text(LEGEND),
     ]))
-}
+    },
+};

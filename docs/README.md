@@ -61,7 +61,7 @@ Each demo is a read-only example store. The site's application opens a store on 
 
 - 28 [The Sudoku](28-sudoku.md): two puzzles that a Python script solves by two rules and by supposing a digit and refuting it, each step proved by a machine that computes, drawn as the board filling in with each cell opened on the cells that force it; <a href="../stores/?store=sudoku">the published puzzle</a> and <a href="../stores/?store=sudoku-2">the second</a>.
 
-- 30 [The tracker](30-tracker.md): a team's project of three goals over time, with two people's judgements, four machines, and a correction, drawn on the approach, a view of where the work stands and what to do next; <a href="../stores/?store=tracker">the published store</a> and <a href="../stores/?store=tracker-2">its second project</a>.
+- 30 [The tracker](30-tracker.md): a team's project of three goals over time, with two people's judgements, four machines, and a correction, drawn on the approach, the example's page of where the work stands and what to do next; <a href="../stores/?store=tracker">the published store</a> and <a href="../stores/?store=tracker-2">its second project</a>.
 
 - 31 [The Constitution](31-constitution.md): parts of the United States Constitution and the amendments that superseded them; <a href="../stores/?store=constitution">the published store</a>.
 
