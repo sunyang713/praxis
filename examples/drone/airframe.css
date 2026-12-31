@@ -26,8 +26,9 @@
 .craft .case.part.accepted { border-width: 1px; }
 .craft .case.part.derived { border-width: 1px 1px 1px 4px; }
 .craft .limit.part.accepted, .craft .case.part.accepted, .craft .case.part.derived, .craft .bezel.part.accepted, .craft .bezel.part.derived { border-color: var(--muted); }
-.craft .chip, .craft .label, .craft .value, .craft .rule { text-align: center; white-space: nowrap; background-color: var(--paper); }
-.craft .chip { overflow: hidden; }
+.craft .chip, .craft .label, .craft .value, .craft .rule, .craft .tray { text-align: center; white-space: nowrap; background-color: var(--paper); }
+.craft .chip, .craft .rule, .craft .tray { overflow: hidden; }
+.craft .tray { padding: 0 5px; border-radius: 8px; text-overflow: ellipsis; }
 .craft .motor { background-color: var(--surface); }
 .craft .heading, .craft .unit { line-height: 14px; text-align: center; white-space: nowrap; color: var(--muted); }
 .craft .heading { color: var(--ink); font-weight: 600; }
@@ -48,22 +49,45 @@
 .craft svg.arc.part line.lead { stroke-width: calc(1px / var(--zoom, 1)); stroke-linecap: round; stroke-dasharray: none; }
 .craft svg.fault.part line { stroke: var(--faint); stroke-width: calc(1px / var(--zoom, 1)); stroke-dasharray: calc(1px / var(--zoom, 1)) calc(3px / var(--zoom, 1)); }
 .craft svg.fault.part.live line { stroke: var(--no); stroke-width: calc(2px / var(--zoom, 1)); stroke-dasharray: calc(6px / var(--zoom, 1)) calc(3px / var(--zoom, 1)); }
-.craft svg.part.premise line { stroke-width: calc(4px / var(--zoom, 1)); }
+.craft svg.part.premise line, .craft svg.part.concluded line { stroke-width: calc(4px / var(--zoom, 1)); }
+.craft svg.part.now line { stroke-width: calc(5px / var(--zoom, 1)); }
 .craft svg.part.focus line { stroke-width: calc(6px / var(--zoom, 1)); }
+.craft svg.frame.part.premise line, .craft svg.frame.part.now line { stroke-width: calc(9px / var(--zoom, 1)); }
+.craft svg.fault.part.now line { stroke-width: calc(5px / var(--zoom, 1)); }
+.craft svg.fault.part.focus line { stroke-width: calc(6px / var(--zoom, 1)); }
+.craft svg.arc.part.premise line.sweep, .craft svg.arc.part.concluded line.sweep, .craft svg.arc.part.now line.sweep { stroke-width: calc(6px / var(--zoom, 1)); }
 .craft svg.part.falls line { stroke-dasharray: calc(2px / var(--zoom, 1)); }
 .craft svg.part.unborn line { pointer-events: none; }
-.craft .part.premise { outline: 1px solid var(--muted); outline-offset: 2px; }
-.craft .part.subject { outline: 3px double var(--muted); outline-offset: 3px; }
-.craft .part.focus { outline: 1px solid var(--focus); outline-offset: 4px; }
+.craft .part.premise { outline: 2px solid var(--ink); outline-offset: 2px; }
+.craft .part.concluded { outline: 4px double var(--ink); outline-offset: 2px; }
+.craft .part.now { outline: 3px solid var(--ink); outline-offset: 4px; }
+.craft .part.focus { outline: 2px solid var(--focus); outline-offset: 4px; }
 .craft .part:focus-visible { outline: 2px solid var(--focus); outline-offset: 4px; }
-.craft .part.now { box-shadow: 0 3px 0 0 var(--ink); }
 .craft .part.falls::after { content: ""; position: absolute; right: -3px; top: -3px; width: 0; height: 0; border-style: solid; border-width: 0 8px 8px 0; border-color: transparent var(--ink) transparent transparent; pointer-events: none; }
-.craft .card, .craft .premises, .craft .acts { display: flex; flex-wrap: wrap; gap: 4px; width: 100%; max-width: 64ch; }
-.craft .card .part, .craft .premises .part, .craft .acts .part, .craft .act { min-height: var(--u); padding: 0 4px; text-align: left; white-space: normal; }
+.craft.surface.own > .notes { overflow-y: auto; font-size: clamp(13px, calc(9.76px + .324vw), 18px); line-height: 1.4; }
+.craft .step, .craft .lead, .craft .hint { color: var(--muted); font-size: .85em; line-height: 1.45; }
+.craft .who { font-weight: 600; }
+.craft .account { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; width: 100%; }
+.craft button.sentence { display: grid; grid-template-columns: 2ch minmax(0, 1fr); gap: 0 .5ch; align-items: start; text-align: left; white-space: normal; overflow-wrap: anywhere; font-size: 1em; line-height: 1.4; cursor: pointer; }
+.craft button.sentence:hover .words { text-decoration: underline 1px var(--ink); }
+.craft button.sentence:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.craft .sentence .glyph { text-align: center; }
+.craft .sentence.open, .craft .sentence.unborn { color: var(--muted); }
+.craft .sentence.contradiction .glyph { color: var(--no); }
+.craft .sentence.focus { outline: 1px solid var(--focus); outline-offset: 1px; }
+.craft .means { padding-left: 1ch; border-left: 2px solid var(--ink); }
+.craft .means.contradiction { border-left-color: var(--no); }
+.craft .rests { color: var(--muted); }
+.craft .card, .craft .acts { display: flex; flex-wrap: wrap; gap: 4px; width: 100%; }
+.craft .card .part, .craft .acts .part, .craft .act { min-height: var(--u); padding: 0 4px; text-align: left; white-space: normal; }
 .craft .card .name { align-self: center; font-weight: 600; }
-.craft .title { max-width: 64ch; font-weight: 600; }
-.craft .verdict { max-width: 64ch; }
-.craft .legend { max-width: 64ch; color: var(--muted); }
+.craft .legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 2ch; width: 100%; padding-top: calc(var(--u) / 2); border-top: 1px solid var(--rule); color: var(--muted); font-size: .85em; line-height: 1.4; }
+.craft .entry { display: flex; align-items: center; gap: 1.5ch; white-space: nowrap; }
+.craft .sample { flex: none; position: relative; box-sizing: border-box; width: 14px; height: 14px; margin: 4px; color: var(--ink); cursor: default; pointer-events: none; }
+.craft .sample.rule { width: auto; height: auto; padding: 0 4px; font-size: 11px; line-height: 12px; }
+.craft .sample.tray { width: 24px; }
+.craft .sample.stroke { width: 22px; height: 0; }
+.craft .sample.stroke.fault { border-top: 2px dashed var(--no); }
 .craft .act { border: 1px solid var(--ink); }
 .craft .act:hover { outline: 1px solid var(--faint); outline-offset: 2px; }
 .craft .act:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
