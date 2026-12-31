@@ -416,21 +416,18 @@ pub const VIEW: Surface = Surface {
             Ok(staged(
                 "dispatch",
                 map.field(),
-                [
-                    map.clock(),
-                    map.legend(),
-                    item("p", "step").key("step").text(&format!(
-                        "Step {} of {}",
-                        read.view.actions.len(),
-                        context.whole.actions.len()
-                    )),
-                ]
-                .into_iter()
+                std::iter::once(item("p", "step").key("step").text(&format!(
+                    "Step {} of {}",
+                    read.view.actions.len(),
+                    context.whole.actions.len()
+                )))
                 .chain(who)
                 .chain([item("div", "account").key("account").with(account)])
                 .chain(means)
                 .chain(would)
                 .chain([
+                    map.clock(),
+                    map.legend(),
                     marks,
                     item("p", "hint")
                         .key("hint")
@@ -447,10 +444,6 @@ const NEEDED: [&str; 4] = ["east-1", "north-1", "at-2", "range-2"];
 const WIDE: f64 = 360.0;
 
 const HIGH: f64 = 220.0;
-
-const SIDE: f64 = 50.0;
-
-const OVER: f64 = 20.0;
 
 const ROOM: (f64, f64) = (780.0, 500.0);
 
@@ -490,7 +483,7 @@ const LEAD: f64 = 5.0;
 
 const SPARE: f64 = 2.0;
 
-const RECALL: (f64, f64) = (260.0, 72.0);
+const FOOT: f64 = LINE + 4.0;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Fact {
@@ -633,6 +626,7 @@ struct Chart {
     left: f64,
     top: f64,
     open: f64,
+    head: f64,
 }
 
 impl Chart {
@@ -648,7 +642,6 @@ struct Berth<'a> {
     vehicle: &'a str,
     report: &'a str,
     rank: usize,
-    turn: usize,
     point: [f64; 2],
     wide: f64,
     rows: Vec<Item>,
@@ -668,6 +661,8 @@ struct Map<'a> {
     fall: BTreeSet<String>,
     focus: String,
     now: Option<&'a str>,
+    sited: Vec<(&'a str, [f64; 2])>,
+    berths: BTreeMap<(i64, &'a str), [f64; 4]>,
 }
 
 fn capitalised(text: &str) -> String {
@@ -856,6 +851,26 @@ fn firsts<'a>(symbols: impl Iterator<Item = &'a str>) -> Vec<&'a str> {
     })
 }
 
+fn joined([west, north, east, south]: [f64; 4], [left, top, wide, high]: [f64; 4]) -> [f64; 4] {
+    [
+        west.min(left),
+        north.min(top),
+        east.max(left + wide),
+        south.max(top + high),
+    ]
+}
+
+fn scaled(
+    [west, north, east, south]: [f64; 4],
+    rate: f64,
+    [across, down]: [f64; 2],
+    head: f64,
+) -> f64 {
+    ((ROOM.0 - 2.0 * EDGE - (east - west - across * rate)) / across)
+        .min((ROOM.1 - 2.0 * EDGE - head - FOOT - (south - north - down * rate)) / down)
+        .max(1.0)
+}
+
 fn word(used: &BTreeSet<&str>, vehicles: &[&str]) -> &'static str {
     RULES
         .iter()
@@ -963,19 +978,9 @@ impl<'a> Map<'a> {
             (east - easts().fold(east, f64::min)).max(1.0),
             (north - norths().fold(north, f64::min)).max(1.0),
         );
-        let scale = ((WIDE - 2.0 * SIDE) / across).min((HIGH - 2.0 * OVER) / down);
-        let (wide, high) = (across * scale + 2.0 * SIDE, down * scale + 2.0 * OVER);
-        let chart = Chart {
-            scale,
-            wide,
-            high,
-            open: ((ROOM.0 - 2.0 * EDGE) / wide).min((ROOM.1 - 2.0 * EDGE) / high),
-            left: east - across - SIDE / scale,
-            top: north + OVER / scale,
-        };
-        let spots: BTreeMap<&'a str, [f64; 2]> = located
+        let sited: Vec<(&'a str, [f64; 2])> = located
             .iter()
-            .map(|(site, km)| (*site, chart.point(*km)))
+            .map(|(site, [x, y])| (*site, [x - (east - across), north - y]))
             .collect();
         let uses = end.relations.get("uses");
         let declared: BTreeSet<&str> = end
@@ -1000,7 +1005,7 @@ impl<'a> Map<'a> {
                 let used: BTreeSet<&str> = uses
                     .into_iter()
                     .flatten()
-                    .filter(|(of, _)| of == id)
+                    .filter(|(of, _)| [id].contains(&of.as_str()))
                     .map(|(_, symbol)| symbol.as_str())
                     .collect();
                 (id, word(&used, &vehicles))
@@ -1015,8 +1020,9 @@ impl<'a> Map<'a> {
                 .last()
                 .and_then(|action| pick(&action.claim));
         let focus = (context.id)(&context.state.focus);
-        let subject = pick(&focus).or(acted).map(|id| {
-            match end
+        let subject = match [pick(&focus), acted].into_iter().flatten().next() {
+            None => None,
+            Some(id) => Some(match end
                 .claims
                 .get(id)
                 .map(|entry| (entry.premises.is_empty(), entry.conclusion.as_deref()))
@@ -1034,7 +1040,7 @@ impl<'a> Map<'a> {
                         provenance(&read.view, &read.accepted, id)
                             .rests
                             .into_iter()
-                            .filter(|(from, _)| from == id)
+                            .filter(|(from, _)| [id].contains(&from.as_str()))
                             .map(|(_, to)| to)
                             .collect();
                     Subject {
@@ -1042,7 +1048,7 @@ impl<'a> Map<'a> {
                         step: end
                             .conclusion
                             .iter()
-                            .filter(|(_, concluded)| concluded == id)
+                            .filter(|(_, concluded)| [id].contains(&concluded.as_str()))
                             .map(|(step, _)| step.as_str())
                             .filter(|step| read.view.claims.contains_key(*step))
                             .min_by_key(|step| {
@@ -1053,8 +1059,8 @@ impl<'a> Map<'a> {
                             }),
                     }
                 }
-            }
-        });
+            }),
+        };
         let premises: BTreeSet<&'a str> = subject
             .and_then(|subject| subject.step)
             .and_then(|step| end.claims.get(step))
@@ -1077,21 +1083,401 @@ impl<'a> Map<'a> {
         } else {
             BTreeSet::new()
         };
-        Ok(Self {
+        let draft = Self {
             context,
             facts,
             ordered,
             vehicles,
             places,
-            spots,
-            chart,
+            spots: sited.iter().copied().collect(),
+            chart: Chart {
+                scale: 1.0,
+                wide: 0.0,
+                high: 0.0,
+                left: 0.0,
+                top: 0.0,
+                open: 1.0,
+                head: 0.0,
+            },
             rules,
             subject,
             premises,
             fall,
             focus,
             now,
+            sited,
+            berths: BTreeMap::new(),
+        };
+        let span = [across, down];
+        let (plan, nots, reaches) = (draft.plan(), draft.nots(), draft.steps(Fact::Reaches));
+        let head = real(
+            draft
+                .ordered
+                .iter()
+                .copied()
+                .map(|step| {
+                    draft
+                        .premises_of(step)
+                        .into_iter()
+                        .filter(|id| match draft.fact(id) {
+                            Some(said) => match said.fact {
+                                Fact::Aboard | Fact::State => {
+                                    [said.time()].into_iter().flatten().any(|mine| {
+                                        draft
+                                            .of(said.fact, said.arg(0))
+                                            .into_iter()
+                                            .flat_map(|other| draft.time(other))
+                                            .any(|theirs| theirs > mine)
+                                    })
+                                }
+                                Fact::Assigned => said.truth() == Truth::Fails,
+                                Fact::Feasible => !plan.contains(id),
+                                Fact::East
+                                | Fact::North
+                                | Fact::At
+                                | Fact::Range
+                                | Fact::Capacity
+                                | Fact::Due
+                                | Fact::Load
+                                | Fact::Closes
+                                | Fact::Reaches
+                                | Fact::Covered => false,
+                            },
+                            None => {
+                                !draft.rules.contains_key(id)
+                                    && !reaches.contains(id)
+                                    && !nots.contains(id)
+                            }
+                        })
+                        .count()
+                })
+                .fold(0, usize::max),
+        ) * FOOT;
+        let rate = std::iter::successors(
+            Some(((ROOM.0 - 2.0 * EDGE) / across).min((ROOM.1 - 2.0 * EDGE) / down)),
+            |rate| Some(scaled(draft.laid(*rate, span, head).0, *rate, span, head)),
+        )
+        .skip(3)
+        .take(2)
+        .fold(f64::MAX, f64::min);
+        let ([left, top, right, bottom], berths) = draft.laid(rate, span, head);
+        let (wide, high) = ((right - left) / rate, (bottom - top + head + FOOT) / rate);
+        let scale = (WIDE / wide).min(HIGH / high);
+        let chart = Chart {
+            scale,
+            wide: wide * scale,
+            high: high * scale,
+            left: east - across + left / rate,
+            top: north + (head - top) / rate,
+            open: rate / scale,
+            head,
+        };
+        let spots: BTreeMap<&'a str, [f64; 2]> = located
+            .iter()
+            .map(|(site, km)| (*site, chart.point(*km)))
+            .collect();
+        Ok(Self {
+            spots,
+            chart,
+            berths,
+            ..draft
         })
+    }
+
+    fn timed(&self) -> Vec<&'a str> {
+        self.ordered
+            .iter()
+            .copied()
+            .filter(|id| {
+                [self.fact(id)].into_iter().flatten().any(|said| {
+                    matches!(
+                        said.fact,
+                        Fact::At | Fact::Range | Fact::Aboard | Fact::State
+                    )
+                })
+            })
+            .collect()
+    }
+
+    fn plan(&self) -> Vec<&'a str> {
+        self.ordered
+            .iter()
+            .copied()
+            .filter(|id| {
+                [self.fact(id)]
+                    .into_iter()
+                    .flatten()
+                    .any(|said| said.fact == Fact::Feasible)
+            })
+            .take(1)
+            .collect()
+    }
+
+    fn nots(&self) -> Vec<&'a str> {
+        self.ordered
+            .iter()
+            .copied()
+            .filter(|id| {
+                !self.premises_of(id).is_empty()
+                    && [self.conclusion_of(id)].into_iter().flatten().count() == 0
+            })
+            .collect()
+    }
+
+    fn laid(
+        &self,
+        rate: f64,
+        span: [f64; 2],
+        head: f64,
+    ) -> ([f64; 4], BTreeMap<(i64, &'a str), [f64; 4]>) {
+        let [across, down] = span;
+        let rings: Vec<&'a str> = self
+            .nots()
+            .into_iter()
+            .flat_map(|not| {
+                self.premises_of(not)
+                    .into_iter()
+                    .flat_map(|premise| self.where_of(premise))
+                    .take(1)
+            })
+            .collect();
+        let far = CLEAR
+            .max(12.0 * (1.0 + real(self.vehicles.len().saturating_sub(1) / SLOTS.len())) + DOT);
+        let spot = |site: &str| -> Vec<[f64; 2]> {
+            self.sited
+                .iter()
+                .filter(|(name, _)| [site].contains(name))
+                .map(|(_, [x, y])| [x * rate, y * rate])
+                .collect()
+        };
+        let size = |vehicle: &str, report: &str, rank: usize, many: usize| -> [f64; 2] {
+            let widest = |fact: Fact| -> Vec<String> {
+                let ids = self.of(fact, vehicle);
+                ids.iter()
+                    .map(|id| self.time(id))
+                    .collect::<BTreeSet<Option<i64>>>()
+                    .into_iter()
+                    .map(|time| {
+                        ids.iter()
+                            .filter(|id| self.time(id) == time)
+                            .flat_map(|id| self.fact(id))
+                            .map(token)
+                            .collect::<Vec<String>>()
+                    })
+                    .fold(Vec::new(), |best, texts| {
+                        if width(&texts) > width(&best) {
+                            texts
+                        } else {
+                            best
+                        }
+                    })
+            };
+            let aboard = widest(Fact::Aboard);
+            let lines: Vec<f64> = match rank {
+                0 => [
+                    std::iter::once(called(vehicle))
+                        .chain(widest(Fact::State))
+                        .collect::<Vec<String>>(),
+                    aboard
+                        .iter()
+                        .cloned()
+                        .chain(aboard.iter().take(1).map(|_| "/".to_owned()))
+                        .chain(widest(Fact::Capacity))
+                        .collect(),
+                    widest(Fact::Range)
+                        .into_iter()
+                        .chain(widest(Fact::Due))
+                        .collect(),
+                ]
+                .into_iter()
+                .filter(|line| !line.is_empty())
+                .map(|line| width(&line))
+                .collect(),
+                _ => vec![width(&[called(vehicle)])],
+            }
+            .into_iter()
+            .chain(
+                firsts(
+                    self.context
+                        .whole
+                        .actions
+                        .iter()
+                        .filter(|action| many > 1 && [report].contains(&action.claim.as_str()))
+                        .map(|action| action.key.as_str()),
+                )
+                .into_iter()
+                .map(|key| width(&[format!("✓ {}", (self.context.named)(key))])),
+            )
+            .collect();
+            [
+                lines.iter().copied().fold(0.0, f64::max) + GLYPH + LEAD,
+                real(lines.len()) * LINE,
+            ]
+        };
+        let fixed: Vec<[f64; 4]> = self
+            .sited
+            .iter()
+            .flat_map(|(site, [x, y])| {
+                let (x, y) = (x * rate, y * rate);
+                let (_, wide) = self.orders(site);
+                [
+                    [x - FRAME / 2.0, y - FRAME / 2.0, FRAME, FRAME],
+                    [x + ASIDE, y - 8.0, width(&[spoken(site)]), 16.0],
+                    [x - ASIDE - wide, y - 8.0, wide, 16.0],
+                ]
+            })
+            .collect();
+        let start = self
+            .sited
+            .iter()
+            .map(|(site, [x, y])| {
+                let reach = far.max(
+                    RING + STEP * real(rings.iter().filter(|at| [*site].contains(*at)).count())
+                        + 1.0,
+                );
+                [
+                    x * rate - reach,
+                    y * rate - reach,
+                    2.0 * reach,
+                    2.0 * reach,
+                ]
+            })
+            .chain(fixed.iter().copied())
+            .fold([0.0, 0.0, across * rate, down * rate], joined);
+        self.timed()
+            .into_iter()
+            .flat_map(|id| self.time(id))
+            .collect::<BTreeSet<i64>>()
+            .into_iter()
+            .fold((start, BTreeMap::new()), |(bounds, berths), time| {
+                let (bounds, placed) = self
+                    .vehicles
+                    .iter()
+                    .copied()
+                    .enumerate()
+                    .flat_map(|(turn, vehicle)| {
+                        let reports: Vec<&'a str> = self
+                            .of(Fact::At, vehicle)
+                            .into_iter()
+                            .filter(|id| {
+                                [self.time(id)]
+                                    .into_iter()
+                                    .flatten()
+                                    .any(|at| at <= time)
+                            })
+                            .collect();
+                        let last = reports.iter().flat_map(|id| self.time(id)).max();
+                        let group: Vec<&'a str> = reports
+                            .into_iter()
+                            .filter(|id| self.time(id) == last)
+                            .collect();
+                        let many = group.len();
+                        group
+                            .into_iter()
+                            .enumerate()
+                            .flat_map(|(rank, report)| {
+                                [self.fact(report)]
+                                    .into_iter()
+                                    .flatten()
+                                    .flat_map(|said| spot(said.value))
+                                    .map(|point| {
+                                        (turn, report, point, size(vehicle, report, rank, many))
+                                    })
+                                    .collect::<Vec<(usize, &'a str, [f64; 2], [f64; 2])>>()
+                            })
+                            .collect::<Vec<(usize, &'a str, [f64; 2], [f64; 2])>>()
+                    })
+                    .fold(
+                        (bounds, Vec::new()),
+                        |(bounds, placed): ([f64; 4], Vec<(&'a str, [f64; 2], usize, [f64; 4])>),
+                         (turn, report, [x, y], [wide, high])| {
+                            let offered: Vec<(usize, [f64; 4])> = SLOTS
+                                .iter()
+                                .enumerate()
+                                .cycle()
+                                .skip(turn % SLOTS.len())
+                                .take(SLOTS.len())
+                                .map(|(slot, [east, south])| {
+                                    let taken: f64 = placed
+                                        .iter()
+                                        .filter(|(_, point, held, _)| {
+                                            *point == [x, y] && *held == slot
+                                        })
+                                        .map(|(_, _, _, [_, _, _, tall])| tall + 2.0 * LEAD)
+                                        .sum();
+                                    (
+                                        slot,
+                                        [
+                                            x + if *east > 0.0 {
+                                                ASIDE
+                                            } else {
+                                                0.0 - ASIDE - wide
+                                            },
+                                            y + if *south > 0.0 {
+                                                CLEAR + taken
+                                            } else {
+                                                0.0 - CLEAR - taken - high
+                                            },
+                                            wide,
+                                            high,
+                                        ],
+                                    )
+                                })
+                                .collect();
+                            let free: Vec<(usize, [f64; 4])> = offered
+                                .iter()
+                                .copied()
+                                .filter(|(_, [left, top, _, _])| {
+                                    fixed
+                                        .iter()
+                                        .chain(placed.iter().map(|(_, _, _, rect)| rect))
+                                        .all(|[from, under, wider, taller]| {
+                                            *left >= from + wider + SPARE
+                                                || *from >= left + wide + SPARE
+                                                || *top >= under + taller + SPARE
+                                                || *under >= top + high + SPARE
+                                        })
+                                })
+                                .collect();
+                            let best: Vec<(usize, [f64; 4])> =
+                                if free.is_empty() { offered } else { free }
+                                    .into_iter()
+                                    .fold(Vec::new(), |best, (slot, rect)| {
+                                        if best.iter().all(|(_, held)| {
+                                            scaled(joined(bounds, rect), rate, span, head)
+                                                > scaled(joined(bounds, *held), rate, span, head)
+                                        }) {
+                                            vec![(slot, rect)]
+                                        } else {
+                                            best
+                                        }
+                                    });
+                            best.into_iter().fold(
+                                (bounds, placed),
+                                |(bounds, placed), (slot, rect)| {
+                                    (
+                                        joined(bounds, rect),
+                                        placed
+                                            .into_iter()
+                                            .chain([(report, [x, y], slot, rect)])
+                                            .collect(),
+                                    )
+                                },
+                            )
+                        },
+                    );
+                (
+                    bounds,
+                    berths
+                        .into_iter()
+                        .chain(placed.into_iter().map(
+                            |(report, [x, y], _, [left, top, wide, high])| {
+                                ((time, report), [left - x, top - y, wide, high])
+                            },
+                        ))
+                        .collect(),
+                )
+            })
     }
 
     fn logged(&self, id: &str) -> Option<&'a Claim> {
@@ -1273,19 +1659,7 @@ impl<'a> Map<'a> {
     }
 
     fn clock(&self) -> Item {
-        let timed: Vec<&'a str> = self
-            .ordered
-            .iter()
-            .copied()
-            .filter(|id| {
-                self.fact(id).is_some_and(|said| {
-                    matches!(
-                        said.fact,
-                        Fact::At | Fact::Range | Fact::Aboard | Fact::State
-                    )
-                })
-            })
-            .collect();
+        let timed: Vec<&'a str> = self.timed();
         let times: BTreeSet<i64> = timed.iter().filter_map(|id| self.time(id)).collect();
         let reached = timed
             .iter()
@@ -1352,19 +1726,20 @@ impl<'a> Map<'a> {
             ]))
     }
 
-    fn measure(&self) -> f64 {
-        if SCALE * self.chart.scale > self.chart.wide / 3.0 {
+    fn scale(&self) -> Item {
+        let km = if SCALE * self.chart.scale > self.chart.wide / 3.0 {
             SCALE / 2.0
         } else {
             SCALE
-        }
-    }
-
-    fn scale(&self) -> Item {
-        let km = self.measure();
+        };
         item("div", "scale")
             .key("scale")
-            .place([0.0, self.chart.high, km * self.chart.scale, 0.0])
+            .place([
+                0.0,
+                self.chart.high - FOOT / self.chart.open,
+                km * self.chart.scale,
+                0.0,
+            ])
             .with([item("span", "measure").text(&format!("{km} km"))])
     }
 
@@ -1418,7 +1793,12 @@ impl<'a> Map<'a> {
             .ordered
             .iter()
             .copied()
-            .filter(|id| self.premises.contains(id) && !shown.contains(*id))
+            .filter(|id| {
+                self.premises.contains(id)
+                    && !shown.contains(*id)
+                    && !self.rules.contains_key(id)
+                    && !self.plan().contains(id)
+            })
             .map(|id| {
                 (
                     id,
@@ -1444,7 +1824,7 @@ impl<'a> Map<'a> {
                     .text(&text)
                     .place([
                         0.0,
-                        0.0 - real(plain.len() - row) * (LINE + 4.0),
+                        self.chart.head - real(plain.len() - row) * FOOT,
                         width(std::slice::from_ref(&text)),
                         LINE + 2.0,
                     ])
@@ -1963,45 +2343,11 @@ impl<'a> Map<'a> {
     }
 
     fn vans(&self) -> Vec<Item> {
-        let open = self.chart.open;
-        let (right, bottom) = (
-            self.chart.wide * open + EDGE,
-            self.chart.high * open + EDGE,
-        );
-        let fixed: Vec<[f64; 4]> = self
-            .places
-            .iter()
-            .copied()
-            .flat_map(|site| match self.spots.get(site) {
-                Some([x, y]) => {
-                    let (_, wide) = self.orders(site);
-                    vec![
-                        [
-                            x * open - FRAME / 2.0,
-                            y * open - FRAME / 2.0,
-                            FRAME,
-                            FRAME,
-                        ],
-                        [
-                            x * open + ASIDE,
-                            y * open - 8.0,
-                            width(std::slice::from_ref(&spoken(site))),
-                            16.0,
-                        ],
-                        [x * open - ASIDE - wide, y * open - 8.0, wide, 16.0],
-                    ]
-                }
-                None => Vec::new(),
-            })
-            .chain([
-                [0.0, 0.0 - RECALL.1, RECALL.0, RECALL.1],
-                [
-                    0.0,
-                    self.chart.high * open - SPARE,
-                    self.measure() * self.chart.scale * open,
-                    LINE + 4.0,
-                ],
-            ])
+        let seen: BTreeSet<i64> = self
+            .timed()
+            .into_iter()
+            .filter(|id| self.context.read.view.claims.contains_key(*id))
+            .flat_map(|id| self.time(id))
             .collect();
         let dots = self
             .vehicles
@@ -2043,8 +2389,7 @@ impl<'a> Map<'a> {
             .vehicles
             .iter()
             .copied()
-            .enumerate()
-            .flat_map(|(turn, vehicle)| match self.groups(vehicle).split_last() {
+            .flat_map(|vehicle| match self.groups(vehicle).split_last() {
                 Some((latest, _)) => latest
                     .iter()
                     .copied()
@@ -2098,7 +2443,6 @@ impl<'a> Map<'a> {
                                 vehicle,
                                 report,
                                 rank,
-                                turn,
                                 point,
                                 wide: lines.iter().map(|(wide, _)| *wide).fold(0.0, f64::max)
                                     + GLYPH
@@ -2111,88 +2455,43 @@ impl<'a> Map<'a> {
                     .collect::<Vec<Berth<'a>>>(),
                 None => Vec::new(),
             })
-            .fold(
-                Vec::new(),
-                |placed: Vec<(Berth<'a>, usize, [f64; 4])>, berth| {
-                    let high = real(berth.rows.len()) * LINE;
-                    let [x, y] = berth.point;
-                    let offered: Vec<(usize, [f64; 4])> = SLOTS
-                        .iter()
-                        .enumerate()
-                        .cycle()
-                        .skip(berth.turn % SLOTS.len())
-                        .take(SLOTS.len())
-                        .map(|(slot, [across, down])| {
-                            let taken: f64 = placed
-                                .iter()
-                                .filter(|(other, held, _)| {
-                                    other.point == berth.point && *held == slot
-                                })
-                                .map(|(_, _, [_, _, _, tall])| tall + 2.0 * LEAD)
-                                .sum();
-                            (
-                                slot,
-                                [
-                                    if *across > 0.0 {
-                                        ASIDE
-                                    } else {
-                                        0.0 - ASIDE - berth.wide
-                                    },
-                                    if *down > 0.0 {
-                                        CLEAR + taken
-                                    } else {
-                                        0.0 - CLEAR - taken - high
-                                    },
-                                    berth.wide,
-                                    high,
-                                ],
-                            )
-                        })
-                        .collect();
-                    let chosen = offered
-                        .iter()
-                        .copied()
-                        .filter(|(_, [left, top, _, _])| {
-                            let (west, north) = (x * open + left, y * open + top);
-                            west >= 0.0 - EDGE
-                                && north >= 0.0 - EDGE
-                                && west + berth.wide <= right
-                                && north + high <= bottom
-                                && fixed
-                                    .iter()
-                                    .copied()
-                                    .chain(placed.iter().map(
-                                        |(other, _, [from, under, across, down])| {
-                                            let [east, south] = other.point;
-                                            [
-                                                east * open + from,
-                                                south * open + under,
-                                                *across,
-                                                *down,
-                                            ]
-                                        },
-                                    ))
-                                    .all(|[from, under, across, down]| {
-                                        west >= from + across + SPARE
-                                            || from >= west + berth.wide + SPARE
-                                            || north >= under + down + SPARE
-                                            || under >= north + high + SPARE
-                                    })
-                        })
-                        .chain(offered.iter().copied())
-                        .next();
-                    match chosen {
-                        Some((slot, rect)) => {
-                            placed.into_iter().chain([(berth, slot, rect)]).collect()
-                        }
-                        None => placed,
-                    }
-                },
-            );
+            .map(|berth| {
+                let (wide, high) = (berth.wide, real(berth.rows.len()) * LINE);
+                let planned: Vec<[f64; 4]> = self
+                    .berths
+                    .iter()
+                    .filter(|((time, report), _)| {
+                        seen.contains(time) && [berth.report].contains(report)
+                    })
+                    .map(|(_, rect)| *rect)
+                    .rev()
+                    .take(1)
+                    .collect();
+                let [from, under, across, down] = match planned.as_slice() {
+                    [rect] => *rect,
+                    _ => [ASIDE, 0.0 - CLEAR - high, wide, high],
+                };
+                (
+                    berth,
+                    [
+                        if from > 0.0 {
+                            from
+                        } else {
+                            from + across - wide
+                        },
+                        if under > 0.0 {
+                            under
+                        } else {
+                            under + down - high
+                        },
+                        wide,
+                        high,
+                    ],
+                )
+            });
         dots.chain(
             placed
-                .into_iter()
-                .map(|(berth, _, [left, top, wide, high])| {
+                .map(|(berth, [left, top, wide, high])| {
                     let [x, y] = berth.point;
                     match berth.rank {
                         0 => item("div", "van").key(&format!("van {}", berth.vehicle)),
@@ -2230,27 +2529,32 @@ impl<'a> Map<'a> {
     }
 
     fn legend(&self) -> Item {
+        let sized = |base: &str, text: &str| -> String {
+            format!(
+                "{base} w{}",
+                ((width(&[text.to_owned()]) - 6.0) / LETTER)
+                    .round()
+                    .min(25.0)
+            )
+        };
         item("div", "rules").key("rules").with(
-            self.ordered
-                .iter()
+            self.plan()
+                .into_iter()
                 .flat_map(|id| match self.fact(id) {
                     Some(said) => {
-                        if said.fact == Fact::Feasible {
-                            vec![self.shown("button", "plan", id).text(match said.truth() {
-                                Truth::Holds => "feasible",
-                                Truth::Fails => "not feasible",
-                            })]
-                        } else {
-                            Vec::new()
-                        }
+                        let text = match said.truth() {
+                            Truth::Holds => "feasible",
+                            Truth::Fails => "not feasible",
+                        };
+                        vec![self.shown("button", &sized("plan", text), id).text(text)]
                     }
                     None => Vec::new(),
                 })
-                .take(1)
-                .chain(self.ordered.iter().filter_map(|id| {
-                    self.rules
-                        .get(id)
-                        .map(|word| self.shown("button", "rule", id).text(word))
+                .chain(self.ordered.iter().flat_map(|id| match self.rules.get(id) {
+                    Some(word) => {
+                        vec![self.shown("button", &sized("rule", word), id).text(word)]
+                    }
+                    None => Vec::new(),
                 })),
         )
     }

@@ -5,7 +5,7 @@
 .dispatch .clock .time { font-size: 1.45em; line-height: 1.2; color: var(--ink); }
 .dispatch .clock .past { color: var(--muted); }
 .dispatch .clock .current { color: var(--ink); text-decoration: underline 2px var(--ink); }
-.dispatch .plan { position: relative; padding: 0 .75ch; line-height: 1.4; border: 1px solid var(--muted); transition: border-color var(--enter) ease-out; }
+.dispatch .plan { position: relative; padding: 0 .5ch; line-height: 1.4; border: 1px solid var(--muted); transition: border-color var(--enter) ease-out; }
 .dispatch .plan.derived { border-left-width: 4px; }
 .dispatch .plan.open { border: 1px dashed var(--faint); }
 .dispatch .plan.aside { border: 1px dotted var(--faint); }
@@ -125,8 +125,15 @@
 .dispatch .handle.focus { outline: 1px solid var(--focus); outline-offset: 3px; }
 .dispatch .handle.now { border-width: 3px; }
 .dispatch .fall::after { content: ""; position: absolute; right: -4px; bottom: -4px; border-style: solid; border-width: 0 0 8px 8px; border-color: transparent transparent var(--ink) transparent; pointer-events: none; }
-.dispatch .rules { display: flex; flex-wrap: wrap; gap: 4px 1ch; }
-.dispatch .rule { position: relative; padding: 0 .75ch; line-height: 1.4; border: 1px solid var(--ink); transition: border-color var(--enter) ease-out, color var(--enter) ease-out; }
+.dispatch .rules { display: grid; grid-template-columns: repeat(auto-fill, 1ch); grid-auto-flow: row dense; gap: 6px 0; width: 100%; font-family: var(--mono); font-size: .85em; }
+.dispatch .rules > * { justify-self: start; white-space: nowrap; }
+.dispatch .rules > .w2, .dispatch .rules > .w3, .dispatch .rules > .w4, .dispatch .rules > .w5 { grid-column: span 6; }
+.dispatch .rules > .w6 { grid-column: span 7; } .dispatch .rules > .w7 { grid-column: span 8; } .dispatch .rules > .w8 { grid-column: span 9; } .dispatch .rules > .w9 { grid-column: span 10; }
+.dispatch .rules > .w10 { grid-column: span 11; } .dispatch .rules > .w11 { grid-column: span 12; } .dispatch .rules > .w12 { grid-column: span 13; } .dispatch .rules > .w13 { grid-column: span 14; }
+.dispatch .rules > .w14 { grid-column: span 15; } .dispatch .rules > .w15 { grid-column: span 16; } .dispatch .rules > .w16 { grid-column: span 17; } .dispatch .rules > .w17 { grid-column: span 18; }
+.dispatch .rules > .w18 { grid-column: span 19; } .dispatch .rules > .w19 { grid-column: span 20; } .dispatch .rules > .w20 { grid-column: span 21; } .dispatch .rules > .w21 { grid-column: span 22; }
+.dispatch .rules > .w22 { grid-column: span 23; } .dispatch .rules > .w23 { grid-column: span 24; } .dispatch .rules > .w24 { grid-column: span 25; } .dispatch .rules > .w25 { grid-column: span 26; }
+.dispatch .rule { position: relative; padding: 0 .5ch; line-height: 1.4; border: 1px solid var(--ink); transition: border-color var(--enter) ease-out, color var(--enter) ease-out; }
 .dispatch .rule.open { border-style: dashed; border-color: var(--faint); color: var(--muted); }
 .dispatch .rule.aside { border-style: dotted; border-color: var(--faint); color: var(--muted); text-decoration: line-through 1px var(--muted); }
 .dispatch .rule.contested { border: 2px dashed var(--mixed); background-image: linear-gradient(90deg, var(--tint) 50%, transparent 50%); }

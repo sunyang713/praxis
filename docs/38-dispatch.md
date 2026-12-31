@@ -112,14 +112,15 @@ The page `dispatch` is this example's own: its source is [`examples/fleet/dispat
 
 ### The account of a step
 
-The notes at the left of the map have three parts, from the top: the clock, the row of the rules, and the account of the step. The subject of the step is the claim in focus, or with no claim in focus the claim of the action at the position. The account has six parts, and the first five change with the position.
+The notes at the left of the map have four parts, from the top: the account of the step, the clock, the row of the rules, and the legend. The account is first, so a window of 1000 by 700 points shows as much of a step as the column holds before the reader scrolls. The subject of the step is the claim in focus, or with no claim in focus the claim of the action at the position. The account has five parts, which change with the position.
 
 1. The position, as "Step 131 of 208".
 2. The kind of the subject and the key of the action, as "A step that the fleet's planner wrote, proved by the z3 solver:". The kind of a statement is the relation of the kit under which the page found it: a coordinate of a place, a report of a position, of range, of a load aboard, or of a vehicle's state, a vehicle's capacity, a time of maintenance, a delivery's load, a delivery's window, an assignment, a reach, a cover of a delivery, or the plan. A statement that asserts no ground equation is "A rule", a claim with premises and a conclusion is "A step", and a claim with premises and no conclusion is "A NOT". The key has the name that the view's file gives it. The first action on a claim reads "written by". A later `sign` of exit 0 reads "proved by" for a key of a `machine` line of the view's file and "signed by" for another key, and a `sign` of exit 1 reads "not proved by". With a claim in focus, the line names the kind of that claim and the key that wrote it.
 3. The sentences of the step, each whole, and each a button that puts its claim in focus. Before each sentence is the glyph of its claim's state at the position: ✓ for accepted, ○ for not accepted, ⊥ for a premise of a contradiction, ⊖ for set aside, ± for contested, and · for a claim that the log does not hold at the position. A step is its premises under "From" and its conclusion under "it follows that". A NOT is its premises under "These cannot all be true:". A statement is its one sentence, and where a claim in the log at the position concludes it, the premises of that claim follow under "which a step concludes from". The sentence of the subject, or of the conclusion of a step, is bold. Each claim of these sentences has a 2 px ring where the map draws it, and the map rings no other claim.
 4. One line that says what the view answers about the subject at the position.
 5. With an accepted claim in focus, one line that states how many other claims would stop being accepted if the claim were set aside. Each of them has a notched corner on the map.
-6. The legend: eight marks, each drawn as the map draws it, with one to four words, and one line that says that a press on a mark or a sentence gives its reasons.
+
+Under the account, the clock gives the time of the latest report at the position, and the row of the rules has the plan's mark and a word for each rule. A rule or the plan among the sentences of the step has its ring on its word in that row, and the map draws no label for it. The legend is last: eight marks, each drawn as the map draws it, with one to four words, and one line that says that a press on a mark or a sentence gives its reasons.
 
 The line of the fourth part is the line of the first row of this table that holds, with the names, the counts, and the sentences of the store in the places of the examples.
 
@@ -156,7 +157,7 @@ The page opens in the order of derivation, which puts each premise before the cl
 - At the `sign` of the vans' telemetry on px-81, the line reads "Not accepted: the vans' telemetry ran on the report and did not prove it, and no key that this view trusts signed it." At the `sign` of the drivers' radio log on px-81, the report is contested, and the line names the two sources.
 - At the `sign` of the z3 solver on px-91, the notes list its eight sentences under "These cannot all be true:", each with the glyph ⊥, and the line reads "A conflict: the z3 solver proved that the 8 sentences of this NOT cannot all be true, and the view accepts every one of them. The dispatch as this view reads it is in a contradiction." The same action in the named view `telemetry` reads "Refuted", with the sentence of px-81.
 
-No browser has drawn the account, the rings of a step, or the legend yet.
+A browser drew an earlier page in a window of 1000 by 700 points, at steps 168 and 184 of the order of derivation, where the clock stands at 07:30. On that page the account lay under the clock and five rows of the rules, the block of the report of Wren at the bakery was cut by the stage's left edge, and a label of the step's rule lay over that block. No browser has drawn the account above the clock, the block north-east of the bakery, the rings of a step, or the legend yet.
 
 ## The second fleet
 
