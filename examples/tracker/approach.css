@@ -6,9 +6,9 @@
 .approach .plea:hover { text-decoration: underline 1px var(--ink); }
 .approach .late, .approach .hint { color: var(--muted); }
 .approach .plane > * { position: absolute; }
-.approach .head { transform: scale(calc(1 / var(--zoom, 1))) translateY(-24px); transform-origin: 0 0; color: var(--muted); font-size: 11px; line-height: 18px; white-space: nowrap; pointer-events: none; }
+.approach .head { transform: scale(calc(var(--text, 1) / var(--zoom, 1))) translateY(-24px); transform-origin: 0 0; color: var(--muted); font-size: 11px; line-height: 18px; white-space: nowrap; pointer-events: none; }
 .approach .head.person { color: var(--ink); font-weight: 600; }
-.approach .band, .approach .row { z-index: 2; display: flex; align-items: center; gap: 6px; width: max-content !important; transform: scale(calc(1 / var(--zoom, 1))); transform-origin: 5px 9px; background: var(--paper); font-size: 12px; line-height: 18px; white-space: nowrap; transition: left var(--enter) ease-out, top var(--enter) ease-out, opacity var(--enter) ease-out; }
+.approach .band, .approach .row { z-index: 2; display: flex; align-items: center; gap: 6px; width: max-content !important; transform: scale(calc(var(--text, 1) / var(--zoom, 1))); transform-origin: 5px 9px; background: linear-gradient(var(--paper), var(--paper)) center / 100% calc(18px / var(--text, 1)) no-repeat; font-size: 12px; line-height: 18px; white-space: nowrap; transition: left var(--enter) ease-out, top var(--enter) ease-out, opacity var(--enter) ease-out; }
 .approach .band { gap: 8px; }
 .approach .goal { display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; }
 .approach .goal.unborn { color: var(--muted); font-weight: 400; }
@@ -24,9 +24,9 @@
 .approach .doubt .verb { border: 2px dashed var(--mixed); background-image: linear-gradient(90deg, var(--tint) 50%, transparent 50%); }
 .approach .see { color: var(--muted); text-decoration: underline 1px dotted var(--faint); }
 .approach .row:hover .call, .approach .goal:hover .call, .approach .name:hover .call, .approach .see:hover { text-decoration: underline 1px var(--ink); }
-.approach .done, .approach .clash, .approach .shelf { z-index: 2; transform: scale(calc(1 / var(--zoom, 1))); transform-origin: 0 0; }
-.approach .shelf { transform: scale(calc(1 / var(--zoom, 1))) translateY(8px); }
-.approach .flow { display: flex; flex-wrap: wrap; align-content: start; gap: 0 10px; width: calc(100% * var(--zoom, 1)); color: var(--muted); font-size: 11px; line-height: 14px; }
+.approach .done, .approach .clash, .approach .shelf { z-index: 2; transform: scale(calc(var(--text, 1) / var(--zoom, 1))); transform-origin: 0 0; }
+.approach .shelf { transform: scale(calc(var(--text, 1) / var(--zoom, 1))) translateY(8px); }
+.approach .flow { display: flex; flex-wrap: wrap; align-content: start; gap: 0 10px; width: calc(100% * var(--zoom, 1) / var(--text, 1)); color: var(--muted); font-size: 11px; line-height: 14px; }
 .approach .done > .flow { margin-top: 6px; }
 .approach .clash > .flow { flex-direction: column; flex-wrap: nowrap; margin: 11px 0 0 -5px; padding-left: 6px; border-left: 2px solid var(--no); background: var(--paper); color: var(--ink); }
 .approach .name { display: flex; gap: 4px; white-space: nowrap; }

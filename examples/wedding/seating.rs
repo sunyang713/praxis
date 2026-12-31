@@ -1174,9 +1174,10 @@ pub const VIEW: Surface = Surface {
         let nobody = (settled.is_empty()
             && !persons.iter().any(|key| read.view.keys.contains(*key)))
         .then(|| {
-            item("p", "nobody")
+            item("div", "nobody")
                 .key("nobody")
-                .text(
+                .place([CENTRE[0], CENTRE[1], 0.0, 0.0])
+                .with([item("p", "empty").key("empty").text(
                     &match persons
                         .iter()
                         .copied()
@@ -1192,8 +1193,7 @@ pub const VIEW: Surface = Surface {
                             listed(some, "or")
                         ),
                     },
-                )
-                .place([0.0, 0.0, 0.0, LINE])
+                )])
         });
         let field = item("div", "field")
             .key("field")
