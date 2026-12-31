@@ -15,7 +15,242 @@ pub const VIEW: Surface = Surface {
             Applies::No
         }
     },
-    draw: |context| match Map::new(context) {
+    draw: |context| match Map::new(context, &{
+        let end = &context.end.view;
+        let stated: BTreeMap<String, &String> = end
+            .claims
+            .iter()
+            .map(|(id, entry)| (String::from_utf8_lossy(&entry.statement).into_owned(), id))
+            .collect();
+        let named: Vec<(&String, &String)> = context
+            .parts
+            .iter()
+            .flat_map(|(word, part)| match end.claims.get_key_value(&(context.id)(part)) {
+                Some((id, _)) => vec![(word, id)],
+                None => Vec::new(),
+            })
+            .collect();
+        let plan: Vec<&String> = match context.parts.get("feasible") {
+            Some(part) => match end.claims.get_key_value(&(context.id)(part)) {
+                Some((id, _)) => vec![id],
+                None => Vec::new(),
+            },
+            None => Vec::new(),
+        };
+        let district = match context.parts.get("district") {
+            Some(name) => name.as_str(),
+            None => "",
+        };
+        let kms = || (0..=99_u32).map(|km| km.to_string());
+        let kgs = || (0..=200_u32).map(|ten| (ten * 10).to_string());
+        let clocks = || (0..288_u32).map(|slot| (slot * 5).to_string());
+        let carries =
+            |van: &str, kg: &str| format!("The van {van} carries at most {} kg.", amount(kg));
+        let lies = |place: &str, km: &str, side: &str| {
+            format!(
+                "On the map of the {district} district, the {place} is {km} km {side} of the \
+                 south-west corner."
+            )
+        };
+        let found = |text: String, fact: Fact, value: &str, args: &[&str]| match stated.get(&text) {
+            Some(id) => vec![(
+                id.to_string(),
+                fact,
+                value.to_owned(),
+                args.iter()
+                    .map(|arg| (*arg).to_owned())
+                    .collect::<Vec<String>>(),
+            )],
+            None => Vec::new(),
+        };
+        let vans: Vec<&String> = named
+            .iter()
+            .filter(|(word, id)| {
+                kgs().any(|kg| stated.get(&carries(word.as_str(), &kg)) == Some(id))
+            })
+            .map(|(word, _)| *word)
+            .collect();
+        let places: Vec<&String> = named
+            .iter()
+            .filter(|(word, id)| {
+                kms().any(|km| stated.get(&lies(word.as_str(), &km, "east")) == Some(id))
+            })
+            .map(|(word, _)| *word)
+            .collect();
+        let owned: Vec<(String, Fact, String, Vec<String>)> = vans
+            .iter()
+            .flat_map(|van| {
+                kgs()
+                    .flat_map(|kg| {
+                        found(
+                            carries(van.as_str(), &kg),
+                            Fact::Capacity,
+                            &kg,
+                            &[van.as_str()],
+                        )
+                    })
+                    .chain(clocks().flat_map(|at| {
+                        found(
+                            format!(
+                                "The next maintenance of the van {van} falls due at {}.",
+                                hhmm(&at)
+                            ),
+                            Fact::Due,
+                            &at,
+                            &[van.as_str()],
+                        )
+                    }))
+                    .collect::<Vec<_>>()
+            })
+            .collect();
+        let sited: Vec<(String, Fact, String, Vec<String>)> = places
+            .iter()
+            .flat_map(|place| {
+                kms()
+                    .flat_map(|km| {
+                        found(
+                            lies(place.as_str(), &km, "east"),
+                            Fact::East,
+                            &km,
+                            &[place.as_str()],
+                        )
+                        .into_iter()
+                        .chain(found(
+                            lies(place.as_str(), &km, "north"),
+                            Fact::North,
+                            &km,
+                            &[place.as_str()],
+                        ))
+                    })
+                    .chain(kgs().flat_map(|kg| {
+                        found(
+                            format!("The delivery to the {place} weighs {} kg.", amount(&kg)),
+                            Fact::Load,
+                            &kg,
+                            &[place.as_str()],
+                        )
+                    }))
+                    .chain(clocks().flat_map(|at| {
+                        found(
+                            format!("The {place} takes its delivery until {}.", hhmm(&at)),
+                            Fact::Closes,
+                            &at,
+                            &[place.as_str()],
+                        )
+                    }))
+                    .chain(found(
+                        format!("The delivery to the {place} is covered."),
+                        Fact::Covered,
+                        "true",
+                        &[place.as_str()],
+                    ))
+                    .collect::<Vec<_>>()
+            })
+            .collect();
+        let reports: Vec<(String, Fact, String, Vec<String>)> = clocks()
+            .flat_map(|at| {
+                vans.iter()
+                    .flat_map(|van| {
+                        places
+                            .iter()
+                            .flat_map(|place| {
+                                found(
+                                    format!("At {}, the van {van} is at the {place}.", hhmm(&at)),
+                                    Fact::At,
+                                    place.as_str(),
+                                    &[van.as_str(), at.as_str()],
+                                )
+                            })
+                            .collect::<Vec<_>>()
+                    })
+                    .collect::<Vec<_>>()
+            })
+            .collect();
+        let times: BTreeSet<&String> = reports
+            .iter()
+            .flat_map(|(_, _, _, args)| args.get(1))
+            .collect();
+        let timed: Vec<(String, Fact, String, Vec<String>)> = times
+            .iter()
+            .flat_map(|at| {
+                vans.iter()
+                    .flat_map(|van| {
+                        kms()
+                            .flat_map(|km| {
+                                found(
+                                    format!(
+                                        "At {}, the van {van} has {km} km of range left.",
+                                        hhmm(at.as_str())
+                                    ),
+                                    Fact::Range,
+                                    &km,
+                                    &[van.as_str(), at.as_str()],
+                                )
+                            })
+                            .chain(kgs().flat_map(|kg| {
+                                found(
+                                    format!(
+                                        "At {}, the van {van} has {} kg aboard.",
+                                        hhmm(at.as_str()),
+                                        amount(&kg)
+                                    ),
+                                    Fact::Aboard,
+                                    &kg,
+                                    &[van.as_str(), at.as_str()],
+                                )
+                            }))
+                            .chain(places.iter().flat_map(|place| {
+                                found(
+                                    format!(
+                                        "At {}, the dispatcher sends the van {van} with the \
+                                         delivery to the {place}.",
+                                        hhmm(at.as_str())
+                                    ),
+                                    Fact::Assigned,
+                                    "true",
+                                    &[van.as_str(), place.as_str(), at.as_str()],
+                                )
+                                .into_iter()
+                                .chain(found(
+                                    format!(
+                                        "At {}, the van {van} can reach the {place}.",
+                                        hhmm(at.as_str())
+                                    ),
+                                    Fact::Reaches,
+                                    "true",
+                                    &[van.as_str(), place.as_str(), at.as_str()],
+                                ))
+                            }))
+                            .collect::<Vec<_>>()
+                    })
+                    .collect::<Vec<_>>()
+            })
+            .collect();
+        let rules: Vec<(String, String)> = named
+            .iter()
+            .filter(|(word, id)| {
+                !vans.contains(word) && !places.contains(word) && !plan.contains(id)
+            })
+            .map(|(word, id)| (id.to_string(), spoken(word.as_str())))
+            .collect();
+        Sentences {
+            facts: owned
+                .into_iter()
+                .chain(sited)
+                .chain(timed)
+                .chain(reports)
+                .chain(plan.iter().map(|id| {
+                    (
+                        id.to_string(),
+                        Fact::Feasible,
+                        "true".to_owned(),
+                        Vec::new(),
+                    )
+                }))
+                .collect(),
+            rules,
+        }
+    }) {
         Ok(map) => {
             let read = context.read;
             let claims = &context.end.view.claims;
@@ -150,6 +385,39 @@ pub const VIEW: Surface = Surface {
                 .into_iter()
                 .collect();
             let upheld = read.upheld();
+            let doubts = |id: &str| -> Vec<String> {
+                let rests: BTreeSet<String> = provenance(&read.view, &read.accepted, id)
+                    .rests
+                    .into_iter()
+                    .map(|(_, on)| on)
+                    .collect();
+                map.ordered
+                    .iter()
+                    .copied()
+                    .filter(|other| {
+                        rests.contains(*other) && read.states(other).contains(&"contradiction")
+                    })
+                    .map(|other| format!("“{}”", (context.reading)(other)))
+                    .collect()
+            };
+            let shaken = |id: &str| -> String {
+                let doubted = doubts(id);
+                match doubted.as_slice() {
+                    [] => String::new(),
+                    [_] => format!(
+                        " It rests on {}, which is in a conflict in this view: a proved NOT \
+                         says that its sentences cannot all be true, and the view accepts every \
+                         one of them.",
+                        listed(&doubted)
+                    ),
+                    _ => format!(
+                        " It rests on {}, each of which is in a conflict in this view: a proved \
+                         NOT says that its sentences cannot all be true, and the view accepts \
+                         every one of them.",
+                        listed(&doubted)
+                    ),
+                }
+            };
             let settled = |id: &str| -> String {
                 let [_, the] = kind(id);
                 match (read.accepted.contains(id), provers(id).as_slice()) {
@@ -209,14 +477,15 @@ pub const VIEW: Surface = Surface {
                     ),
                     (true, []) => format!(
                         "Derived: {} proved a step that concludes {the}, and the view accepts \
-                         every premise of that step, so the dispatch counts {the}.",
+                         every premise of that step, so the dispatch counts {the}.{}",
                         listed(
                             &basis
                                 .iter()
                                 .copied()
                                 .flat_map(|step| provers(step))
                                 .collect::<Vec<String>>()
-                        )
+                        ),
+                        shaken(id)
                     ),
                 }
             };
@@ -233,8 +502,9 @@ pub const VIEW: Surface = Surface {
                 ) {
                     (true, 0, true, _) => format!(
                         "It holds here: {} proved the step, and the view accepts the {total} \
-                         of the step, so the dispatch counts the conclusion.",
-                        listed(&provers(id))
+                         of the step, so the dispatch counts the conclusion.{}",
+                        listed(&provers(id)),
+                        shaken(id)
                     ),
                     (true, 0, false, _) => format!(
                         "Proved by {}, and the view accepts the {total} of the step. The view \
@@ -347,7 +617,13 @@ pub const VIEW: Surface = Surface {
                 let has = |state: &str| -> bool { states.contains(&state) };
                 item(
                     "p",
-                    if has("contradiction") || upheld.contains(id) {
+                    if has("contradiction")
+                        || match map.conclusion_of(id) {
+                            Some(_) => false,
+                            None => upheld.contains(id),
+                        }
+                        || !doubts(id).is_empty()
+                    {
                         "means contradiction"
                     } else {
                         "means"
@@ -654,7 +930,7 @@ struct Map<'a> {
     places: Vec<&'a str>,
     spots: BTreeMap<&'a str, [f64; 2]>,
     chart: Chart,
-    rules: BTreeMap<&'a str, &'static str>,
+    rules: BTreeMap<&'a str, &'a str>,
     subject: Option<Subject<'a>>,
     premises: BTreeSet<&'a str>,
     fall: BTreeSet<String>,
@@ -923,11 +1199,28 @@ fn facts(relations: &Relations) -> BTreeMap<&str, Said<'_>> {
         .collect()
 }
 
+struct Sentences {
+    facts: Vec<(String, Fact, String, Vec<String>)>,
+    rules: Vec<(String, String)>,
+}
+
 impl<'a> Map<'a> {
-    fn new(context: &'a Context<'a>) -> Result<Self, String> {
+    fn new(context: &'a Context<'a>, sentences: &'a Sentences) -> Result<Self, String> {
         let end = &context.end.view;
         let read = context.read;
-        let facts = facts(&end.relations);
+        let facts: BTreeMap<&'a str, Said<'a>> = facts(&end.relations)
+            .into_iter()
+            .chain(sentences.facts.iter().map(|(id, fact, value, args)| {
+                (
+                    id.as_str(),
+                    Said {
+                        fact: *fact,
+                        value: value.as_str(),
+                        args: args.iter().map(String::as_str).collect(),
+                    },
+                )
+            }))
+            .collect();
         let ordered: Vec<&'a str> = end
             .order
             .iter()
@@ -989,7 +1282,7 @@ impl<'a> Map<'a> {
             .flatten()
             .map(|(id, _)| id.as_str())
             .collect();
-        let rules: BTreeMap<&'a str, &'static str> = ordered
+        let rules: BTreeMap<&'a str, &'a str> = ordered
             .iter()
             .copied()
             .filter(|id| {
@@ -1000,7 +1293,7 @@ impl<'a> Map<'a> {
                         .get(*id)
                         .is_some_and(|entry| entry.premises.is_empty())
             })
-            .map(|id| {
+            .map(|id| -> (&'a str, &'a str) {
                 let used: BTreeSet<&str> = uses
                     .into_iter()
                     .flatten()
@@ -1009,6 +1302,12 @@ impl<'a> Map<'a> {
                     .collect();
                 (id, word(&used, &vehicles))
             })
+            .chain(
+                sentences
+                    .rules
+                    .iter()
+                    .map(|(id, word)| (id.as_str(), word.as_str())),
+            )
             .collect();
         let pick = |id: &str| -> Option<&'a str> {
             end.claims.get_key_value(id).map(|(key, _)| key.as_str())
@@ -1118,6 +1417,7 @@ impl<'a> Map<'a> {
                     draft
                         .premises_of(step)
                         .into_iter()
+                        .chain(draft.conclusion_of(step))
                         .filter(|id| match draft.fact(id) {
                             Some(said) => match said.fact {
                                 Fact::Aboard | Fact::State => {
@@ -1788,12 +2088,21 @@ impl<'a> Map<'a> {
     }
 
     fn recalled(&self, shown: &BTreeSet<String>) -> (Vec<Item>, Vec<Item>) {
+        let wanted: BTreeSet<&'a str> = self
+            .premises
+            .iter()
+            .copied()
+            .chain(match self.subject {
+                Some(subject) => vec![subject.claim],
+                None => Vec::new(),
+            })
+            .collect();
         let missing: Vec<(&'a str, Vec<Item>)> = self
             .ordered
             .iter()
             .copied()
             .filter(|id| {
-                self.premises.contains(id)
+                wanted.contains(id)
                     && !shown.contains(*id)
                     && !self.rules.contains_key(id)
                     && !self.plan().contains(id)

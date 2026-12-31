@@ -1,0 +1,331 @@
+#!/usr/bin/env python3
+import re
+import sys
+
+SAID = (
+    "The rules of dispatch, which read the premises and the conclusion of one claim, "
+    "each by its whole text, and prove the claim when it has one of sixteen forms. "
+    "They ask no model and no solver, and they read nothing else of the store.\n"
+    "Six forms are one operation of arithmetic on the figures of the premises: how "
+    "far east or west one place is of another, from the kilometres east of each; how "
+    "far north or south, from the kilometres north of each; a whole number of "
+    "kilometres whose square is more than the square of a straight distance; the "
+    "load of a van with a delivery, from the load aboard and the load of the "
+    "delivery; the minutes of a drive, from a distance and the speed; and the time "
+    "of an arrival, from the time at which a van is sent and the minutes of its "
+    "drive.\n"
+    "Seven forms are one use of one rule that is among the premises: the square of "
+    "a straight distance, that a van can reach a place, that it has room for a "
+    "delivery or has none, that it arrives in time, that it is free of maintenance, "
+    "that a delivery is covered, and that the plan is feasible.\n"
+    "Three forms are NOTs: two reports of one van at one time at two places; the "
+    "rule that a van is sent only with room, a van sent with a delivery, and the "
+    "sentence that it has no room for it; and the rule of one van for a delivery "
+    "with two vans sent with one delivery. They prove no statement without premises "
+    "and no claim with a sentence of another form.\n"
+)
+
+PYTHAGORAS = (
+    "On the map of the Fenmore district, the square of the straight distance in km "
+    "between two places is the sum of two squares: of the km that one place is east "
+    "or west of the other, and of the km that it is north or south of the other."
+)
+REACH = (
+    "A van can reach a place when the straight distance from where the van is to the "
+    "place is less than the range that the van has left."
+)
+SPACE = (
+    "A van has room for a delivery exactly when the load aboard the van and the load "
+    "of the delivery are together at most what the van carries."
+)
+WINDOW = (
+    "A van arrives at a place in time when it arrives before the time until which "
+    "the place takes its delivery."
+)
+UPKEEP = (
+    "A van is free of maintenance for a delivery when its next maintenance falls due "
+    "no earlier than the time until which the place of the delivery takes it."
+)
+COVER = (
+    "A delivery is covered when the dispatcher sends a van with it, and the van can "
+    "reach its place, has room for it, arrives in time, and is free of maintenance "
+    "for it."
+)
+LIMIT = (
+    "The dispatcher sends a van with a delivery only when the van has room for the "
+    "delivery."
+)
+SINGLE = "The dispatcher sends no two vans with one delivery."
+PLAN = "The dispatch plan of 6 April 2027 in the Fenmore district is feasible"
+
+VAN = r"the van ([A-Z][a-z]+)"
+PLACE = r"the ([a-z]+)"
+TIME = r"((?:[01][0-9]|2[0-3]):[0-5][0-9])"
+COUNT = r"(0|[1-9][0-9]{0,2}(?:,[0-9]{3})*)"
+MAP = "On the map of the Fenmore district, "
+JOB = rf"the delivery to {PLACE}"
+FORMS = {
+    "east": rf"{MAP}{PLACE} is {COUNT} km east of the south-west corner\.",
+    "north": rf"{MAP}{PLACE} is {COUNT} km north of the south-west corner\.",
+    "across": rf"The ([a-z]+) is {COUNT} km (east|west) of {PLACE}\.",
+    "along": rf"The ([a-z]+) is {COUNT} km (north|south) of {PLACE}\.",
+    "square": (
+        rf"The square of the straight distance in km from {PLACE} to {PLACE} "
+        rf"is {COUNT}\."
+    ),
+    "within": (
+        rf"The straight distance from {PLACE} to {PLACE} is less than {COUNT} km\."
+    ),
+    "at": rf"At {TIME}, {VAN} is at {PLACE}\.",
+    "range": rf"At {TIME}, {VAN} has {COUNT} km of range left\.",
+    "aboard": rf"At {TIME}, {VAN} has {COUNT} kg aboard\.",
+    "carries": rf"The van ([A-Z][a-z]+) carries at most {COUNT} kg\.",
+    "due": rf"The next maintenance of {VAN} falls due at {TIME}\.",
+    "weighs": rf"The delivery to {PLACE} weighs {COUNT} kg\.",
+    "until": rf"The ([a-z]+) takes its delivery until {TIME}\.",
+    "sent": rf"At {TIME}, the dispatcher sends {VAN} with {JOB}\.",
+    "speed": rf"A van drives {COUNT} km an hour in a straight line\.",
+    "laden": rf"At {TIME}, {VAN} with {JOB} would have {COUNT} kg aboard\.",
+    "drive": (
+        rf"At {COUNT} km an hour, a van drives from {PLACE} to {PLACE} "
+        rf"in less than {COUNT} minutes\."
+    ),
+    "arrives": rf"Sent at {TIME}, {VAN} arrives at {PLACE} before {TIME}\.",
+    "reaches": rf"At {TIME}, {VAN} can reach {PLACE}\.",
+    "room": rf"At {TIME}, {VAN} has room for {JOB}\.",
+    "full": rf"At {TIME}, {VAN} has no room for {JOB}\.",
+    "timely": rf"Sent at {TIME}, {VAN} arrives at {PLACE} in time\.",
+    "free": rf"The van ([A-Z][a-z]+) is free of maintenance for {JOB}\.",
+    "covered": rf"The delivery to {PLACE} is covered\.",
+    "feasible": rf"{PLAN}\.",
+    "plan": (
+        rf"{PLAN} when the deliveries to ((?:the [a-z]+, )+and the [a-z]+) "
+        r"are each covered\."
+    ),
+    "pythagoras": re.escape(PYTHAGORAS),
+    "reach": re.escape(REACH),
+    "space": re.escape(SPACE),
+    "window": re.escape(WINDOW),
+    "upkeep": re.escape(UPKEEP),
+    "cover": re.escape(COVER),
+    "limit": re.escape(LIMIT),
+    "single": re.escape(SINGLE),
+}
+
+
+def number(text):
+    return int(text.replace(",", ""))
+
+
+def minutes(text):
+    hours, _, rest = text.partition(":")
+    return 60 * int(hours) + int(rest)
+
+
+def one(of, kind):
+    (words,) = of[kind]
+    return words
+
+
+def apart(axis, ahead, behind):
+    def proof(of, concluded):
+        ((place, span, side, base),) = concluded
+        km = {name: number(count) for name, count in of[axis]}
+        return (
+            place != base
+            and set(km) == {place, base}
+            and km[place] - km[base] == {ahead: 1, behind: -1}[side] * number(span)
+        )
+
+    return proof
+
+
+def squared(of, concluded):
+    place, wide, _, base = one(of, "across")
+    other, high, _, origin = one(of, "along")
+    ((start, end, square),) = concluded
+    return (
+        (place, base) == (other, origin)
+        and {start, end} == {place, base}
+        and number(square) == number(wide) ** 2 + number(high) ** 2
+    )
+
+
+def bounded(of, concluded):
+    start, end, square = one(of, "square")
+    ((first, last, limit),) = concluded
+    return {start, end} == {first, last} and number(square) < number(limit) ** 2
+
+
+def reached(of, concluded):
+    time, van, base = one(of, "at")
+    start, end, limit = one(of, "within")
+    then, named, left = one(of, "range")
+    return (
+        (then, named, start) == (time, van, base)
+        and concluded == [(time, van, end)]
+        and number(limit) <= number(left)
+    )
+
+
+def loaded(of, concluded):
+    time, van, held = one(of, "aboard")
+    place, weight = one(of, "weighs")
+    ((then, named, target, total),) = concluded
+    return (then, named, target) == (time, van, place) and number(
+        total
+    ) == number(held) + number(weight)
+
+
+def fitted(fits):
+    def proof(of, concluded):
+        time, van, place, total = one(of, "laden")
+        owner, most = one(of, "carries")
+        return (
+            owner == van
+            and concluded == [(time, van, place)]
+            and (number(total) <= number(most)) == fits
+        )
+
+    return proof
+
+
+def driven(of, concluded):
+    (rate,) = one(of, "speed")
+    start, end, limit = one(of, "within")
+    ((pace, first, last, span),) = concluded
+    return (pace, first, last) == (rate, start, end) and number(span) * number(
+        rate
+    ) == 60 * number(limit)
+
+
+def arrived(of, concluded):
+    time, van, place = one(of, "sent")
+    then, named, base = one(of, "at")
+    _, start, end, span = one(of, "drive")
+    ((left, moved, target, by),) = concluded
+    return (
+        (then, named) == (time, van)
+        and (start, end) == (base, place)
+        and (left, moved, target) == (time, van, place)
+        and minutes(by) == minutes(time) + number(span)
+    )
+
+
+def timely(of, concluded):
+    time, van, place, by = one(of, "arrives")
+    taker, closes = one(of, "until")
+    return (
+        taker == place
+        and concluded == [(time, van, place)]
+        and minutes(by) <= minutes(closes)
+    )
+
+
+def free(of, concluded):
+    van, falls = one(of, "due")
+    place, closes = one(of, "until")
+    return concluded == [(van, place)] and minutes(falls) >= minutes(closes)
+
+
+def covered(of, concluded):
+    time, van, place = one(of, "sent")
+    return (
+        of["reaches"] == [(time, van, place)]
+        and of["room"] == [(time, van, place)]
+        and of["timely"] == [(time, van, place)]
+        and of["free"] == [(van, place)]
+        and concluded == [(place,)]
+    )
+
+
+def feasible(of, concluded):
+    rules = of["plan"]
+    places = [place for (place,) in of["covered"]]
+    return (
+        len(rules) == 1
+        and len(places) + 1 == sum(map(len, of.values()))
+        and sorted(places) == sorted(re.findall(r"the ([a-z]+)", rules[0][0]))
+    )
+
+
+def split(of, concluded):
+    (time, van, here), (then, named, there) = of["at"]
+    return (time, van) == (then, named) and here != there
+
+
+def overfull(of, concluded):
+    return of["full"] == of["sent"]
+
+
+def doubled(of, concluded):
+    (_, van, place), (_, other, target) = of["sent"]
+    return van != other and place == target
+
+
+PROOFS = {
+    (("east", "east"), ("across",)): apart("east", "east", "west"),
+    (("north", "north"), ("along",)): apart("north", "north", "south"),
+    (("across", "along", "pythagoras"), ("square",)): squared,
+    (("square",), ("within",)): bounded,
+    (("at", "range", "reach", "within"), ("reaches",)): reached,
+    (("aboard", "weighs"), ("laden",)): loaded,
+    (("carries", "laden", "space"), ("room",)): fitted(True),
+    (("carries", "laden", "space"), ("full",)): fitted(False),
+    (("speed", "within"), ("drive",)): driven,
+    (("at", "drive", "sent"), ("arrives",)): arrived,
+    (("arrives", "until", "window"), ("timely",)): timely,
+    (("due", "until", "upkeep"), ("free",)): free,
+    (("cover", "free", "reaches", "room", "sent", "timely"), ("covered",)): covered,
+    (("at", "at"), ()): split,
+    (("full", "limit", "sent"), ()): overfull,
+    (("sent", "sent", "single"), ()): doubled,
+}
+
+
+def records(context):
+    if not context:
+        return []
+    head, _, rest = context.partition(b"\n")
+    word, _, length = head.partition(b" ")
+    size = int(length)
+    return [(word.decode(), rest[:size].decode()), *records(rest[size:])]
+
+
+def read(text):
+    return [
+        (kind, found.groups())
+        for kind, form in FORMS.items()
+        for found in [re.fullmatch(form, text)]
+        if found is not None
+    ]
+
+
+def main(context):
+    sys.stderr.write(SAID)
+    given = [(word, read(text)) for word, text in records(context)]
+    if not all(
+        word in ("premise", "conclusion") and len(forms) == 1 for word, forms in given
+    ):
+        return 1
+    premises = [form for word, (form,) in given if word == "premise"]
+    concluded = [form for word, (form,) in given if word == "conclusion"]
+    shape = (
+        tuple(sorted(kind for kind, _ in premises)),
+        tuple(kind for kind, _ in concluded),
+    )
+    proof = feasible if shape[1] == ("feasible",) else PROOFS.get(shape)
+    return int(
+        proof is None
+        or not proof(
+            {
+                kind: [words for known, words in premises if known == kind]
+                for kind in FORMS
+            },
+            [words for _, words in concluded],
+        )
+    )
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.stdin.buffer.read()))

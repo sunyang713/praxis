@@ -2,642 +2,137 @@
 set -eu
 set -o pipefail
 praxis init
-praxis key planner
+for key in map manual ledger orders telemetry radio dispatcher planner; do
+  praxis key "$key"
+done
+praxis view name map "the district map"
+praxis view name manual "the operations manual"
+praxis view name ledger "the depot's ledger"
+praxis view name orders "the order book"
+praxis view name telemetry "the vans' telemetry"
+praxis view name radio "the drivers' radio log"
+praxis view name dispatcher "the dispatch log"
 praxis view name planner "the fleet's planner"
-praxis view machine machines/map
-praxis view machine machines/manual
-praxis view machine machines/ledger
-praxis view machine machines/orders
-praxis view machine machines/telemetry
-praxis view machine machines/dispatcher
-praxis view machine machines/radio
-praxis help --machines > installed.folder
-read -r installed < installed.folder
-praxis view machine "$installed/smt-decides"
-praxis claim --key planner "; On the map of the Fenmore district, the depot is 17 km east of the south-west corner.
-(declare-sort Place 0)
-(declare-const depot Place)
-(declare-fun east (Place) Int)
-(assert (= (east depot) 17))"
-praxis claim --key planner "; On the map of the Fenmore district, the depot is 11 km north of the south-west corner.
-(declare-sort Place 0)
-(declare-const depot Place)
-(declare-fun north (Place) Int)
-(assert (= (north depot) 11))"
-praxis claim --key planner "; On the map of the Fenmore district, the clinic is 29 km east of the south-west corner.
-(declare-sort Place 0)
-(declare-const clinic Place)
-(declare-fun east (Place) Int)
-(assert (= (east clinic) 29))"
-praxis claim --key planner "; On the map of the Fenmore district, the clinic is 19 km north of the south-west corner.
-(declare-sort Place 0)
-(declare-const clinic Place)
-(declare-fun north (Place) Int)
-(assert (= (north clinic) 19))"
-praxis claim --key planner "; On the map of the Fenmore district, the bakery is 6 km east of the south-west corner.
-(declare-sort Place 0)
-(declare-const bakery Place)
-(declare-fun east (Place) Int)
-(assert (= (east bakery) 6))"
-praxis claim --key planner "; On the map of the Fenmore district, the bakery is 18 km north of the south-west corner.
-(declare-sort Place 0)
-(declare-const bakery Place)
-(declare-fun north (Place) Int)
-(assert (= (north bakery) 18))"
-praxis claim --key planner "; On the map of the Fenmore district, the school is 25 km east of the south-west corner.
-(declare-sort Place 0)
-(declare-const school Place)
-(declare-fun east (Place) Int)
-(assert (= (east school) 25))"
-praxis claim --key planner "; On the map of the Fenmore district, the school is 4 km north of the south-west corner.
-(declare-sort Place 0)
-(declare-const school Place)
-(declare-fun north (Place) Int)
-(assert (= (north school) 4))"
-praxis claim --key planner "; On the map of the Fenmore district, the mill is 10 km east of the south-west corner.
-(declare-sort Place 0)
-(declare-const mill Place)
-(declare-fun east (Place) Int)
-(assert (= (east mill) 10))"
-praxis claim --key planner "; On the map of the Fenmore district, the mill is 5 km north of the south-west corner.
-(declare-sort Place 0)
-(declare-const mill Place)
-(declare-fun north (Place) Int)
-(assert (= (north mill) 5))"
-praxis claim --key planner "; On the map of the Fenmore district, the quarry is 35 km east of the south-west corner.
-(declare-sort Place 0)
-(declare-const quarry Place)
-(declare-fun east (Place) Int)
-(assert (= (east quarry) 35))"
-praxis claim --key planner "; On the map of the Fenmore district, the quarry is 9 km north of the south-west corner.
-(declare-sort Place 0)
-(declare-const quarry Place)
-(declare-fun north (Place) Int)
-(assert (= (north quarry) 9))"
-praxis view trust machines/map
-praxis view name machines/map "the district map"
-praxis view assign machines/map '(union (union (union (union (union (union (union (union (union (union (union px-1 px-2) px-3) px-4) px-5) px-6) px-7) px-8) px-9) px-10) px-11) px-12)'
-praxis work px-1 px-2 px-3 px-4 px-5 px-6 px-7 px-8 px-9 px-10 px-11 px-12
-praxis claim --key planner "; A van can reach a place from where it is at a time exactly when the straight distance from there to the place is at most its range at that time.
-(declare-sort Vehicle 0)
-(declare-sort Place 0)
-(declare-fun at (Vehicle Int) Place)
-(declare-fun east (Place) Int)
-(declare-fun north (Place) Int)
-(declare-fun range (Vehicle Int) Int)
-(declare-fun reaches (Vehicle Place Int) Bool)
-(assert (forall ((v Vehicle) (p Place) (t Int)) (= (reaches v p t) (<= (+ (* (- (east p) (east (at v t))) (- (east p) (east (at v t)))) (* (- (north p) (north (at v t))) (- (north p) (north (at v t))))) (* (range v t) (range v t))))))"
-praxis claim --key planner "; The dispatcher sends a van with a delivery only when the van can reach the place of the delivery from where it is when sent.
-(declare-sort Vehicle 0)
-(declare-sort Place 0)
-(declare-fun assigned (Vehicle Place Int) Bool)
-(declare-fun reaches (Vehicle Place Int) Bool)
-(assert (forall ((v Vehicle) (p Place) (t Int)) (=> (assigned v p t) (reaches v p t))))"
-praxis claim --key planner "; The dispatcher sends a van with a delivery only when the load aboard the van when sent and the load of the delivery are together at most the capacity of the van.
-(declare-sort Vehicle 0)
-(declare-sort Place 0)
-(declare-fun assigned (Vehicle Place Int) Bool)
-(declare-fun aboard (Vehicle Int) Int)
-(declare-fun load (Place) Int)
-(declare-fun capacity (Vehicle) Int)
-(assert (forall ((v Vehicle) (p Place) (t Int)) (=> (assigned v p t) (<= (+ (aboard v t) (load p)) (capacity v)))))"
-praxis claim --key planner "; The dispatcher sends a van with a delivery only when the van, driving 30 km an hour in a straight line from where it is when sent, reaches the place of the delivery before its window closes.
-(declare-sort Vehicle 0)
-(declare-sort Place 0)
-(declare-fun assigned (Vehicle Place Int) Bool)
-(declare-fun at (Vehicle Int) Place)
-(declare-fun east (Place) Int)
-(declare-fun north (Place) Int)
-(declare-fun closes (Place) Int)
-(assert (forall ((v Vehicle) (p Place) (t Int)) (=> (assigned v p t) (and (<= t (closes p)) (<= (* 4 (+ (* (- (east p) (east (at v t))) (- (east p) (east (at v t)))) (* (- (north p) (north (at v t))) (- (north p) (north (at v t)))))) (* (- (closes p) t) (- (closes p) t)))))))"
-praxis claim --key planner "; The dispatcher sends no two different vans with one delivery.
-(declare-sort Vehicle 0)
-(declare-sort Place 0)
-(declare-fun assigned (Vehicle Place Int) Bool)
-(assert (forall ((v Vehicle) (w Vehicle) (p Place) (t Int) (s Int)) (=> (and (assigned v p t) (assigned w p s)) (= v w))))"
-praxis claim --key planner "; The dispatcher sends a van with a delivery only when the window of the delivery closes no later than the next maintenance of the van falls due.
-(declare-sort Vehicle 0)
-(declare-sort Place 0)
-(declare-fun assigned (Vehicle Place Int) Bool)
-(declare-fun closes (Place) Int)
-(declare-fun due (Vehicle) Int)
-(assert (forall ((v Vehicle) (p Place) (t Int)) (=> (assigned v p t) (<= (closes p) (due v)))))"
-praxis claim --key planner "; A delivery is covered when the dispatcher sends with it a van that can reach its place from where it is when sent, has room for its load, gets there at 30 km an hour before its window closes, and falls due for maintenance no earlier than that window closes.
-(declare-sort Vehicle 0)
-(declare-sort Place 0)
-(declare-fun assigned (Vehicle Place Int) Bool)
-(declare-fun reaches (Vehicle Place Int) Bool)
-(declare-fun aboard (Vehicle Int) Int)
-(declare-fun load (Place) Int)
-(declare-fun capacity (Vehicle) Int)
-(declare-fun at (Vehicle Int) Place)
-(declare-fun east (Place) Int)
-(declare-fun north (Place) Int)
-(declare-fun closes (Place) Int)
-(declare-fun due (Vehicle) Int)
-(declare-fun covered (Place) Bool)
-(assert (forall ((v Vehicle) (p Place) (t Int)) (=> (and (assigned v p t) (reaches v p t) (<= (+ (aboard v t) (load p)) (capacity v)) (<= t (closes p)) (<= (* 4 (+ (* (- (east p) (east (at v t))) (- (east p) (east (at v t)))) (* (- (north p) (north (at v t))) (- (north p) (north (at v t)))))) (* (- (closes p) t) (- (closes p) t))) (<= (closes p) (due v))) (covered p))))"
-praxis view trust machines/manual
-praxis view name machines/manual "the operations manual"
-praxis view assign machines/manual '(union (union (union (union (union (union px-13 px-14) px-15) px-16) px-17) px-18) px-19)'
-praxis work px-13 px-14 px-15 px-16 px-17 px-18 px-19
-praxis claim --key planner "; The vans Kestrel, Heron, Wren, and Plover are four different vans.
-(declare-sort Vehicle 0)
-(declare-const kestrel Vehicle)
-(declare-const heron Vehicle)
-(declare-const wren Vehicle)
-(declare-const plover Vehicle)
-(assert (distinct kestrel heron wren plover))"
-praxis claim --key planner "; The van Kestrel carries at most 800 kg.
-(declare-sort Vehicle 0)
-(declare-const kestrel Vehicle)
-(declare-fun capacity (Vehicle) Int)
-(assert (= (capacity kestrel) 800))"
-praxis claim --key planner "; The van Heron carries at most 600 kg.
-(declare-sort Vehicle 0)
-(declare-const heron Vehicle)
-(declare-fun capacity (Vehicle) Int)
-(assert (= (capacity heron) 600))"
-praxis claim --key planner "; The van Wren carries at most 1,200 kg.
-(declare-sort Vehicle 0)
-(declare-const wren Vehicle)
-(declare-fun capacity (Vehicle) Int)
-(assert (= (capacity wren) 1200))"
-praxis claim --key planner "; The van Plover carries at most 500 kg.
-(declare-sort Vehicle 0)
-(declare-const plover Vehicle)
-(declare-fun capacity (Vehicle) Int)
-(assert (= (capacity plover) 500))"
-praxis claim --key planner "; The next maintenance of the van Kestrel falls due at 17:00 on 6 April 2027.
-(declare-sort Vehicle 0)
-(declare-const kestrel Vehicle)
-(declare-fun due (Vehicle) Int)
-(assert (= (due kestrel) 1020))"
-praxis claim --key planner "; The next maintenance of the van Heron falls due at 09:00 on 6 April 2027.
-(declare-sort Vehicle 0)
-(declare-const heron Vehicle)
-(declare-fun due (Vehicle) Int)
-(assert (= (due heron) 540))"
-praxis claim --key planner "; The next maintenance of the van Wren falls due at 18:00 on 6 April 2027.
-(declare-sort Vehicle 0)
-(declare-const wren Vehicle)
-(declare-fun due (Vehicle) Int)
-(assert (= (due wren) 1080))"
-praxis claim --key planner "; The next maintenance of the van Plover falls due at 16:00 on 6 April 2027.
-(declare-sort Vehicle 0)
-(declare-const plover Vehicle)
-(declare-fun due (Vehicle) Int)
-(assert (= (due plover) 960))"
-praxis view trust machines/ledger
-praxis view name machines/ledger "the depot's ledger"
-praxis view assign machines/ledger '(union (union (union (union (union (union (union (union px-20 px-21) px-22) px-23) px-24) px-25) px-26) px-27) px-28)'
-praxis work px-20 px-21 px-22 px-23 px-24 px-25 px-26 px-27 px-28
-praxis claim --key planner "; The delivery to the clinic on 6 April 2027 weighs 300 kg.
-(declare-sort Place 0)
-(declare-const clinic Place)
-(declare-fun load (Place) Int)
-(assert (= (load clinic) 300))"
-praxis claim --key planner "; The clinic takes its delivery of 6 April 2027 until 09:00.
-(declare-sort Place 0)
-(declare-const clinic Place)
-(declare-fun closes (Place) Int)
-(assert (= (closes clinic) 540))"
-praxis claim --key planner "; The delivery to the bakery on 6 April 2027 weighs 450 kg.
-(declare-sort Place 0)
-(declare-const bakery Place)
-(declare-fun load (Place) Int)
-(assert (= (load bakery) 450))"
-praxis claim --key planner "; The bakery takes its delivery of 6 April 2027 until 08:30.
-(declare-sort Place 0)
-(declare-const bakery Place)
-(declare-fun closes (Place) Int)
-(assert (= (closes bakery) 510))"
-praxis claim --key planner "; The delivery to the school on 6 April 2027 weighs 200 kg.
-(declare-sort Place 0)
-(declare-const school Place)
-(declare-fun load (Place) Int)
-(assert (= (load school) 200))"
-praxis claim --key planner "; The school takes its delivery of 6 April 2027 until 10:00.
-(declare-sort Place 0)
-(declare-const school Place)
-(declare-fun closes (Place) Int)
-(assert (= (closes school) 600))"
-praxis claim --key planner "; The delivery to the mill on 6 April 2027 weighs 700 kg.
-(declare-sort Place 0)
-(declare-const mill Place)
-(declare-fun load (Place) Int)
-(assert (= (load mill) 700))"
-praxis claim --key planner "; The mill takes its delivery of 6 April 2027 until 08:00.
-(declare-sort Place 0)
-(declare-const mill Place)
-(declare-fun closes (Place) Int)
-(assert (= (closes mill) 480))"
-praxis claim --key planner "; The delivery to the quarry on 6 April 2027 weighs 1,100 kg.
-(declare-sort Place 0)
-(declare-const quarry Place)
-(declare-fun load (Place) Int)
-(assert (= (load quarry) 1100))"
-praxis claim --key planner "; The quarry takes its delivery of 6 April 2027 until 11:00.
-(declare-sort Place 0)
-(declare-const quarry Place)
-(declare-fun closes (Place) Int)
-(assert (= (closes quarry) 660))"
-praxis claim --key planner "; The dispatch plan of 6 April 2027 in the Fenmore district is feasible when the deliveries to the clinic, the bakery, the school, the mill, and the quarry are each covered.
-(declare-sort Place 0)
-(declare-const clinic Place)
-(declare-const bakery Place)
-(declare-const school Place)
-(declare-const mill Place)
-(declare-const quarry Place)
-(declare-fun covered (Place) Bool)
-(declare-const feasible Bool)
-(assert (=> (and (covered clinic) (covered bakery) (covered school) (covered mill) (covered quarry)) feasible))"
-praxis view trust machines/orders
-praxis view name machines/orders "the order book"
-praxis view assign machines/orders '(union (union (union (union (union (union (union (union (union (union px-29 px-30) px-31) px-32) px-33) px-34) px-35) px-36) px-37) px-38) px-39)'
-praxis work px-29 px-30 px-31 px-32 px-33 px-34 px-35 px-36 px-37 px-38 px-39
-praxis claim --key planner "; At 06:00 on 6 April 2027, the van Kestrel is at the depot.
-(declare-sort Vehicle 0)
-(declare-sort Place 0)
-(declare-const kestrel Vehicle)
-(declare-const depot Place)
-(declare-fun at (Vehicle Int) Place)
-(assert (= (at kestrel 360) depot))"
-praxis claim --key planner "; At 06:00 on 6 April 2027, the van Kestrel has 32 km of range left.
-(declare-sort Vehicle 0)
-(declare-const kestrel Vehicle)
-(declare-fun range (Vehicle Int) Int)
-(assert (= (range kestrel 360) 32))"
-praxis claim --key planner "; At 06:00 on 6 April 2027, the van Kestrel has 0 kg aboard.
-(declare-sort Vehicle 0)
-(declare-const kestrel Vehicle)
-(declare-fun aboard (Vehicle Int) Int)
-(assert (= (aboard kestrel 360) 0))"
-praxis claim --key planner "; At 06:00 on 6 April 2027, the van Heron is at the depot.
-(declare-sort Vehicle 0)
-(declare-sort Place 0)
-(declare-const heron Vehicle)
-(declare-const depot Place)
-(declare-fun at (Vehicle Int) Place)
-(assert (= (at heron 360) depot))"
-praxis claim --key planner "; At 06:00 on 6 April 2027, the van Heron has 28 km of range left.
-(declare-sort Vehicle 0)
-(declare-const heron Vehicle)
-(declare-fun range (Vehicle Int) Int)
-(assert (= (range heron 360) 28))"
-praxis claim --key planner "; At 06:00 on 6 April 2027, the van Heron has 0 kg aboard.
-(declare-sort Vehicle 0)
-(declare-const heron Vehicle)
-(declare-fun aboard (Vehicle Int) Int)
-(assert (= (aboard heron 360) 0))"
-praxis claim --key planner "; At 06:00 on 6 April 2027, the van Wren is at the depot.
-(declare-sort Vehicle 0)
-(declare-sort Place 0)
-(declare-const wren Vehicle)
-(declare-const depot Place)
-(declare-fun at (Vehicle Int) Place)
-(assert (= (at wren 360) depot))"
-praxis claim --key planner "; At 06:00 on 6 April 2027, the van Wren has 38 km of range left.
-(declare-sort Vehicle 0)
-(declare-const wren Vehicle)
-(declare-fun range (Vehicle Int) Int)
-(assert (= (range wren 360) 38))"
-praxis claim --key planner "; At 06:00 on 6 April 2027, the van Wren has 0 kg aboard.
-(declare-sort Vehicle 0)
-(declare-const wren Vehicle)
-(declare-fun aboard (Vehicle Int) Int)
-(assert (= (aboard wren 360) 0))"
-praxis claim --key planner "; At 06:00 on 6 April 2027, the van Plover is at the depot.
-(declare-sort Vehicle 0)
-(declare-sort Place 0)
-(declare-const plover Vehicle)
-(declare-const depot Place)
-(declare-fun at (Vehicle Int) Place)
-(assert (= (at plover 360) depot))"
-praxis claim --key planner "; At 06:00 on 6 April 2027, the van Plover has 14 km of range left.
-(declare-sort Vehicle 0)
-(declare-const plover Vehicle)
-(declare-fun range (Vehicle Int) Int)
-(assert (= (range plover 360) 14))"
-praxis claim --key planner "; At 06:00 on 6 April 2027, the van Plover has 0 kg aboard.
-(declare-sort Vehicle 0)
-(declare-const plover Vehicle)
-(declare-fun aboard (Vehicle Int) Int)
-(assert (= (aboard plover 360) 0))"
-praxis view trust machines/telemetry
-praxis view name machines/telemetry "the vans' telemetry"
-praxis view assign machines/telemetry '(union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union px-40 px-41) px-42) px-43) px-44) px-45) px-46) px-47) px-48) px-49) px-50) px-51) px-72) px-73) px-74) px-75) px-76) px-77) px-78) px-79) px-80) px-81) px-82) px-83) px-84) px-98) px-99) px-100) px-101) px-102) px-103) px-104) px-105) px-106) px-107) px-108) px-109)'
-praxis work px-40 px-41 px-42 px-43 px-44 px-45 px-46 px-47 px-48 px-49 px-50 px-51
-praxis claim --key planner "; At 06:00 on 6 April 2027, the dispatcher sends the van Kestrel with the delivery to the clinic.
-(declare-sort Vehicle 0)
-(declare-sort Place 0)
-(declare-const kestrel Vehicle)
-(declare-const clinic Place)
-(declare-fun assigned (Vehicle Place Int) Bool)
-(assert (= (assigned kestrel clinic 360) true))"
-praxis claim --key planner "; At 06:00 on 6 April 2027, the dispatcher sends the van Heron with the delivery to the bakery.
-(declare-sort Vehicle 0)
-(declare-sort Place 0)
-(declare-const heron Vehicle)
-(declare-const bakery Place)
-(declare-fun assigned (Vehicle Place Int) Bool)
-(assert (= (assigned heron bakery 360) true))"
-praxis claim --key planner "; At 06:00 on 6 April 2027, the dispatcher sends the van Wren with the delivery to the mill.
-(declare-sort Vehicle 0)
-(declare-sort Place 0)
-(declare-const wren Vehicle)
-(declare-const mill Place)
-(declare-fun assigned (Vehicle Place Int) Bool)
-(assert (= (assigned wren mill 360) true))"
-praxis claim --key planner "; At 06:00 on 6 April 2027, the dispatcher sends the van Plover with the delivery to the school.
-(declare-sort Vehicle 0)
-(declare-sort Place 0)
-(declare-const plover Vehicle)
-(declare-const school Place)
-(declare-fun assigned (Vehicle Place Int) Bool)
-(assert (= (assigned plover school 360) true))"
-praxis view trust machines/dispatcher
-praxis view name machines/dispatcher "the dispatch log"
-praxis view assign machines/dispatcher '(union (union (union (union (union px-52 px-53) px-54) px-55) px-85) px-86)'
-praxis work px-52 px-53 px-54 px-55
-praxis claim --key planner "; From where it is at 06:00 on 6 April 2027, the van Kestrel can reach the clinic on its range.
-(declare-sort Vehicle 0)
-(declare-sort Place 0)
-(declare-const kestrel Vehicle)
-(declare-const clinic Place)
-(declare-fun reaches (Vehicle Place Int) Bool)
-(assert (= (reaches kestrel clinic 360) true))"
-praxis claim --key planner --premise px-13 --premise px-40 --premise px-1 --premise px-2 --premise px-3 --premise px-4 --premise px-41 --conclusion px-56
-praxis claim --key planner "; From where it is at 06:00 on 6 April 2027, the van Heron can reach the bakery on its range.
-(declare-sort Vehicle 0)
-(declare-sort Place 0)
-(declare-const heron Vehicle)
-(declare-const bakery Place)
-(declare-fun reaches (Vehicle Place Int) Bool)
-(assert (= (reaches heron bakery 360) true))"
-praxis claim --key planner --premise px-13 --premise px-43 --premise px-1 --premise px-2 --premise px-5 --premise px-6 --premise px-44 --conclusion px-58
-praxis claim --key planner "; From where it is at 06:00 on 6 April 2027, the van Wren can reach the mill on its range.
-(declare-sort Vehicle 0)
-(declare-sort Place 0)
-(declare-const wren Vehicle)
-(declare-const mill Place)
-(declare-fun reaches (Vehicle Place Int) Bool)
-(assert (= (reaches wren mill 360) true))"
-praxis claim --key planner --premise px-13 --premise px-46 --premise px-1 --premise px-2 --premise px-9 --premise px-10 --premise px-47 --conclusion px-60
-praxis claim --key planner "; From where it is at 06:00 on 6 April 2027, the van Plover can reach the school on its range.
-(declare-sort Vehicle 0)
-(declare-sort Place 0)
-(declare-const plover Vehicle)
-(declare-const school Place)
-(declare-fun reaches (Vehicle Place Int) Bool)
-(assert (= (reaches plover school 360) true))"
-praxis claim --key planner --premise px-13 --premise px-49 --premise px-1 --premise px-2 --premise px-7 --premise px-8 --premise px-50 --conclusion px-62
-praxis view trust "$installed/smt-decides"
-praxis view name "$installed/smt-decides" "the z3 solver"
-praxis view assign "$installed/smt-decides" '(image (converse premise) *)'
-praxis work px-57 px-59 px-61 px-63
-praxis claim --key planner "; The delivery to the clinic on 6 April 2027 is covered.
-(declare-sort Place 0)
-(declare-const clinic Place)
-(declare-fun covered (Place) Bool)
-(assert (= (covered clinic) true))"
-praxis claim --key planner --premise px-19 --premise px-52 --premise px-56 --premise px-42 --premise px-29 --premise px-21 --premise px-40 --premise px-1 --premise px-2 --premise px-3 --premise px-4 --premise px-30 --premise px-25 --conclusion px-64
-praxis claim --key planner "; The delivery to the bakery on 6 April 2027 is covered.
-(declare-sort Place 0)
-(declare-const bakery Place)
-(declare-fun covered (Place) Bool)
-(assert (= (covered bakery) true))"
-praxis claim --key planner --premise px-19 --premise px-53 --premise px-58 --premise px-45 --premise px-31 --premise px-22 --premise px-43 --premise px-1 --premise px-2 --premise px-5 --premise px-6 --premise px-32 --premise px-26 --conclusion px-66
-praxis claim --key planner "; The delivery to the mill on 6 April 2027 is covered.
-(declare-sort Place 0)
-(declare-const mill Place)
-(declare-fun covered (Place) Bool)
-(assert (= (covered mill) true))"
-praxis claim --key planner --premise px-19 --premise px-54 --premise px-60 --premise px-48 --premise px-35 --premise px-23 --premise px-46 --premise px-1 --premise px-2 --premise px-9 --premise px-10 --premise px-36 --premise px-27 --conclusion px-68
-praxis claim --key planner "; The delivery to the school on 6 April 2027 is covered.
-(declare-sort Place 0)
-(declare-const school Place)
-(declare-fun covered (Place) Bool)
-(assert (= (covered school) true))"
-praxis claim --key planner --premise px-19 --premise px-55 --premise px-62 --premise px-51 --premise px-33 --premise px-24 --premise px-49 --premise px-1 --premise px-2 --premise px-7 --premise px-8 --premise px-34 --premise px-28 --conclusion px-70
-praxis work px-65 px-67 px-69 px-71
-praxis claim --key planner "; At 07:30 on 6 April 2027, the van Kestrel is at the clinic.
-(declare-sort Vehicle 0)
-(declare-sort Place 0)
-(declare-const kestrel Vehicle)
-(declare-const clinic Place)
-(declare-fun at (Vehicle Int) Place)
-(assert (= (at kestrel 450) clinic))"
-praxis claim --key planner "; At 07:30 on 6 April 2027, the van Kestrel has 17 km of range left.
-(declare-sort Vehicle 0)
-(declare-const kestrel Vehicle)
-(declare-fun range (Vehicle Int) Int)
-(assert (= (range kestrel 450) 17))"
-praxis claim --key planner "; At 07:30 on 6 April 2027, the van Kestrel has 120 kg aboard.
-(declare-sort Vehicle 0)
-(declare-const kestrel Vehicle)
-(declare-fun aboard (Vehicle Int) Int)
-(assert (= (aboard kestrel 450) 120))"
-praxis claim --key planner "; At 07:30 on 6 April 2027, the van Heron is at the bakery.
-(declare-sort Vehicle 0)
-(declare-sort Place 0)
-(declare-const heron Vehicle)
-(declare-const bakery Place)
-(declare-fun at (Vehicle Int) Place)
-(assert (= (at heron 450) bakery))"
-praxis claim --key planner "; At 07:30 on 6 April 2027, the van Heron has 15 km of range left.
-(declare-sort Vehicle 0)
-(declare-const heron Vehicle)
-(declare-fun range (Vehicle Int) Int)
-(assert (= (range heron 450) 15))"
-praxis claim --key planner "; At 07:30 on 6 April 2027, the van Heron has 0 kg aboard.
-(declare-sort Vehicle 0)
-(declare-const heron Vehicle)
-(declare-fun aboard (Vehicle Int) Int)
-(assert (= (aboard heron 450) 0))"
-praxis claim --key planner "; At 07:30 on 6 April 2027, the van Wren is at the mill.
-(declare-sort Vehicle 0)
-(declare-sort Place 0)
-(declare-const wren Vehicle)
-(declare-const mill Place)
-(declare-fun at (Vehicle Int) Place)
-(assert (= (at wren 450) mill))"
-praxis claim --key planner "; At 07:30 on 6 April 2027, the van Wren has 28 km of range left.
-(declare-sort Vehicle 0)
-(declare-const wren Vehicle)
-(declare-fun range (Vehicle Int) Int)
-(assert (= (range wren 450) 28))"
-praxis claim --key planner "; At 07:30 on 6 April 2027, the van Wren has 0 kg aboard.
-(declare-sort Vehicle 0)
-(declare-const wren Vehicle)
-(declare-fun aboard (Vehicle Int) Int)
-(assert (= (aboard wren 450) 0))"
-praxis claim --key planner "; At 07:30 on 6 April 2027, the van Wren is at the bakery.
-(declare-sort Vehicle 0)
-(declare-sort Place 0)
-(declare-const wren Vehicle)
-(declare-const bakery Place)
-(declare-fun at (Vehicle Int) Place)
-(assert (= (at wren 450) bakery))"
-praxis claim --key planner "; At 07:30 on 6 April 2027, the van Plover is at the school.
-(declare-sort Vehicle 0)
-(declare-sort Place 0)
-(declare-const plover Vehicle)
-(declare-const school Place)
-(declare-fun at (Vehicle Int) Place)
-(assert (= (at plover 450) school))"
-praxis claim --key planner "; At 07:30 on 6 April 2027, the van Plover has 3 km of range left.
-(declare-sort Vehicle 0)
-(declare-const plover Vehicle)
-(declare-fun range (Vehicle Int) Int)
-(assert (= (range plover 450) 3))"
-praxis claim --key planner "; At 07:30 on 6 April 2027, the van Plover has 0 kg aboard.
-(declare-sort Vehicle 0)
-(declare-const plover Vehicle)
-(declare-fun aboard (Vehicle Int) Int)
-(assert (= (aboard plover 450) 0))"
-praxis work px-72 px-73 px-74 px-75 px-76 px-77 px-78 px-79 px-80 px-81 px-82 px-83 px-84
-praxis view trust machines/radio
-praxis view name machines/radio "the drivers' radio log"
-praxis view assign machines/radio '(union px-81 px-78)'
-praxis work px-81 px-78
-praxis claim --key planner "; At 07:30 on 6 April 2027, the dispatcher sends the van Kestrel with the delivery to the quarry.
-(declare-sort Vehicle 0)
-(declare-sort Place 0)
-(declare-const kestrel Vehicle)
-(declare-const quarry Place)
-(declare-fun assigned (Vehicle Place Int) Bool)
-(assert (= (assigned kestrel quarry 450) true))"
-praxis claim --key planner "; At 07:30 on 6 April 2027, the dispatcher sends the van Wren with the delivery to the quarry.
-(declare-sort Vehicle 0)
-(declare-sort Place 0)
-(declare-const wren Vehicle)
-(declare-const quarry Place)
-(declare-fun assigned (Vehicle Place Int) Bool)
-(assert (= (assigned wren quarry 450) true))"
-praxis work px-85 px-86
-praxis claim --key planner "; From where it is at 07:30 on 6 April 2027, the van Kestrel can reach the quarry on its range.
-(declare-sort Vehicle 0)
-(declare-sort Place 0)
-(declare-const kestrel Vehicle)
-(declare-const quarry Place)
-(declare-fun reaches (Vehicle Place Int) Bool)
-(assert (= (reaches kestrel quarry 450) true))"
-praxis claim --key planner --premise px-13 --premise px-72 --premise px-3 --premise px-4 --premise px-11 --premise px-12 --premise px-73 --conclusion px-87
-praxis claim --key planner "; From where it is at 07:30 on 6 April 2027, the van Wren can reach the quarry on its range.
-(declare-sort Vehicle 0)
-(declare-sort Place 0)
-(declare-const wren Vehicle)
-(declare-const quarry Place)
-(declare-fun reaches (Vehicle Place Int) Bool)
-(assert (= (reaches wren quarry 450) true))"
-praxis claim --key planner --premise px-13 --premise px-78 --premise px-9 --premise px-10 --premise px-11 --premise px-12 --premise px-79 --conclusion px-89
-praxis claim --key planner --premise px-13 --premise px-81 --premise px-5 --premise px-6 --premise px-11 --premise px-12 --premise px-79 --premise px-89
-praxis work px-88 px-90 px-91
-praxis claim --key planner "; The delivery to the quarry on 6 April 2027 is covered.
-(declare-sort Place 0)
-(declare-const quarry Place)
-(declare-fun covered (Place) Bool)
-(assert (= (covered quarry) true))"
-praxis claim --key planner --premise px-19 --premise px-86 --premise px-89 --premise px-80 --premise px-37 --premise px-23 --premise px-78 --premise px-9 --premise px-10 --premise px-11 --premise px-12 --premise px-38 --premise px-27 --conclusion px-92
-praxis claim --key planner --premise px-15 --premise px-85 --premise px-74 --premise px-37 --premise px-21
-praxis claim --key planner --premise px-17 --premise px-20 --premise px-85 --premise px-86
-praxis claim --key planner "; The dispatch plan of 6 April 2027 in the Fenmore district is feasible.
-(declare-const feasible Bool)
-(assert (= feasible true))"
-praxis claim --key planner --premise px-39 --premise px-64 --premise px-66 --premise px-68 --premise px-70 --premise px-92 --conclusion px-96
-praxis work px-93 px-94 px-95 px-97
-praxis claim --key planner "; At 09:00 on 6 April 2027, the van Kestrel is at the depot.
-(declare-sort Vehicle 0)
-(declare-sort Place 0)
-(declare-const kestrel Vehicle)
-(declare-const depot Place)
-(declare-fun at (Vehicle Int) Place)
-(assert (= (at kestrel 540) depot))"
-praxis claim --key planner "; At 09:00 on 6 April 2027, the van Kestrel has 2 km of range left.
-(declare-sort Vehicle 0)
-(declare-const kestrel Vehicle)
-(declare-fun range (Vehicle Int) Int)
-(assert (= (range kestrel 540) 2))"
-praxis claim --key planner "; At 09:00 on 6 April 2027, the van Kestrel is ready.
-(declare-sort Vehicle 0)
-(declare-sort Mode 0)
-(declare-const kestrel Vehicle)
-(declare-const ready Mode)
-(declare-fun state (Vehicle Int) Mode)
-(assert (= (state kestrel 540) ready))"
-praxis claim --key planner "; At 09:00 on 6 April 2027, the van Heron is at the depot.
-(declare-sort Vehicle 0)
-(declare-sort Place 0)
-(declare-const heron Vehicle)
-(declare-const depot Place)
-(declare-fun at (Vehicle Int) Place)
-(assert (= (at heron 540) depot))"
-praxis claim --key planner "; At 09:00 on 6 April 2027, the van Heron has 1 km of range left.
-(declare-sort Vehicle 0)
-(declare-const heron Vehicle)
-(declare-fun range (Vehicle Int) Int)
-(assert (= (range heron 540) 1))"
-praxis claim --key planner "; At 09:00 on 6 April 2027, the van Heron is in the workshop.
-(declare-sort Vehicle 0)
-(declare-sort Mode 0)
-(declare-const heron Vehicle)
-(declare-const workshop Mode)
-(declare-fun state (Vehicle Int) Mode)
-(assert (= (state heron 540) workshop))"
-praxis claim --key planner "; At 09:00 on 6 April 2027, the van Wren is at the quarry.
-(declare-sort Vehicle 0)
-(declare-sort Place 0)
-(declare-const wren Vehicle)
-(declare-const quarry Place)
-(declare-fun at (Vehicle Int) Place)
-(assert (= (at wren 540) quarry))"
-praxis claim --key planner "; At 09:00 on 6 April 2027, the van Wren has 2 km of range left.
-(declare-sort Vehicle 0)
-(declare-const wren Vehicle)
-(declare-fun range (Vehicle Int) Int)
-(assert (= (range wren 540) 2))"
-praxis claim --key planner "; At 09:00 on 6 April 2027, the van Wren is unloading.
-(declare-sort Vehicle 0)
-(declare-sort Mode 0)
-(declare-const wren Vehicle)
-(declare-const unloading Mode)
-(declare-fun state (Vehicle Int) Mode)
-(assert (= (state wren 540) unloading))"
-praxis claim --key planner "; At 09:00 on 6 April 2027, the van Plover is at the school.
-(declare-sort Vehicle 0)
-(declare-sort Place 0)
-(declare-const plover Vehicle)
-(declare-const school Place)
-(declare-fun at (Vehicle Int) Place)
-(assert (= (at plover 540) school))"
-praxis claim --key planner "; At 09:00 on 6 April 2027, the van Plover has 9 km of range left.
-(declare-sort Vehicle 0)
-(declare-const plover Vehicle)
-(declare-fun range (Vehicle Int) Int)
-(assert (= (range plover 540) 9))"
-praxis claim --key planner "; At 09:00 on 6 April 2027, the van Plover is charging.
-(declare-sort Vehicle 0)
-(declare-sort Mode 0)
-(declare-const plover Vehicle)
-(declare-const charging Mode)
-(declare-fun state (Vehicle Int) Mode)
-(assert (= (state plover 540) charging))"
-praxis work px-98 px-99 px-100 px-101 px-102 px-103 px-104 px-105 px-106 px-107 px-108 px-109
-praxis view goal px-96
-praxis view trust --view telemetry machines/map
-praxis view name --view telemetry machines/map "the district map"
-praxis view trust --view telemetry machines/manual
-praxis view name --view telemetry machines/manual "the operations manual"
-praxis view trust --view telemetry machines/ledger
-praxis view name --view telemetry machines/ledger "the depot's ledger"
-praxis view trust --view telemetry machines/orders
-praxis view name --view telemetry machines/orders "the order book"
-praxis view trust --view telemetry machines/telemetry
-praxis view name --view telemetry machines/telemetry "the vans' telemetry"
-praxis view trust --view telemetry machines/dispatcher
-praxis view name --view telemetry machines/dispatcher "the dispatch log"
-praxis view trust --view telemetry "$installed/smt-decides"
-praxis view name --view telemetry "$installed/smt-decides" "the z3 solver"
+praxis view trust map manual ledger orders telemetry radio dispatcher
+praxis view machine machines/rules-of-dispatch
+praxis view trust machines/rules-of-dispatch
+praxis view name machines/rules-of-dispatch "the rules of dispatch"
+praxis view assign machines/rules-of-dispatch '(image (converse premise) *)'
+praxis claim --key map "On the map of the Fenmore district, the depot is 17 km east of the south-west corner."
+praxis claim --key map "On the map of the Fenmore district, the depot is 11 km north of the south-west corner."
+praxis claim --key map "On the map of the Fenmore district, the clinic is 29 km east of the south-west corner."
+praxis claim --key map "On the map of the Fenmore district, the clinic is 19 km north of the south-west corner."
+praxis claim --key map "On the map of the Fenmore district, the bakery is 6 km east of the south-west corner."
+praxis claim --key map "On the map of the Fenmore district, the bakery is 18 km north of the south-west corner."
+praxis claim --key map "On the map of the Fenmore district, the school is 25 km east of the south-west corner."
+praxis claim --key map "On the map of the Fenmore district, the school is 4 km north of the south-west corner."
+praxis claim --key map "On the map of the Fenmore district, the mill is 10 km east of the south-west corner."
+praxis claim --key map "On the map of the Fenmore district, the mill is 5 km north of the south-west corner."
+praxis claim --key map "On the map of the Fenmore district, the quarry is 35 km east of the south-west corner."
+praxis claim --key map "On the map of the Fenmore district, the quarry is 9 km north of the south-west corner."
+praxis claim --key map "On the map of the Fenmore district, the square of the straight distance in km between two places is the sum of two squares: of the km that one place is east or west of the other, and of the km that it is north or south of the other."
+praxis claim --key manual "A van can reach a place when the straight distance from where the van is to the place is less than the range that the van has left."
+praxis claim --key manual "A van drives 30 km an hour in a straight line."
+praxis claim --key manual "A van has room for a delivery exactly when the load aboard the van and the load of the delivery are together at most what the van carries."
+praxis claim --key manual "A van arrives at a place in time when it arrives before the time until which the place takes its delivery."
+praxis claim --key manual "A van is free of maintenance for a delivery when its next maintenance falls due no earlier than the time until which the place of the delivery takes it."
+praxis claim --key manual "A delivery is covered when the dispatcher sends a van with it, and the van can reach its place, has room for it, arrives in time, and is free of maintenance for it."
+praxis claim --key manual "The dispatcher sends a van with a delivery only when the van has room for the delivery."
+praxis claim --key manual "The dispatcher sends no two vans with one delivery."
+praxis claim --key ledger "The van Kestrel carries at most 800 kg."
+praxis claim --key ledger "The van Heron carries at most 600 kg."
+praxis claim --key ledger "The van Wren carries at most 1,200 kg."
+praxis claim --key ledger "The van Plover carries at most 500 kg."
+praxis claim --key ledger "The next maintenance of the van Kestrel falls due at 17:00."
+praxis claim --key ledger "The next maintenance of the van Heron falls due at 09:00."
+praxis claim --key ledger "The next maintenance of the van Wren falls due at 18:00."
+praxis claim --key ledger "The next maintenance of the van Plover falls due at 16:00."
+praxis claim --key orders "The delivery to the clinic weighs 300 kg."
+praxis claim --key orders "The clinic takes its delivery until 09:00."
+praxis claim --key orders "The delivery to the bakery weighs 450 kg."
+praxis claim --key orders "The bakery takes its delivery until 08:30."
+praxis claim --key orders "The delivery to the school weighs 200 kg."
+praxis claim --key orders "The school takes its delivery until 10:00."
+praxis claim --key orders "The delivery to the mill weighs 700 kg."
+praxis claim --key orders "The mill takes its delivery until 08:00."
+praxis claim --key orders "The delivery to the quarry weighs 1,100 kg."
+praxis claim --key orders "The quarry takes its delivery until 11:00."
+praxis claim --key orders "The dispatch plan of 6 April 2027 in the Fenmore district is feasible when the deliveries to the clinic, the bakery, the school, the mill, and the quarry are each covered."
+praxis claim --key telemetry "At 06:00, the van Kestrel is at the depot."
+praxis claim --key telemetry "At 06:00, the van Kestrel has 32 km of range left."
+praxis claim --key telemetry "At 06:00, the van Kestrel has 0 kg aboard."
+praxis claim --key telemetry "At 06:00, the van Heron is at the depot."
+praxis claim --key telemetry "At 06:00, the van Heron has 28 km of range left."
+praxis claim --key telemetry "At 06:00, the van Heron has 0 kg aboard."
+praxis claim --key telemetry "At 06:00, the van Wren is at the depot."
+praxis claim --key telemetry "At 06:00, the van Wren has 38 km of range left."
+praxis claim --key telemetry "At 06:00, the van Wren has 0 kg aboard."
+praxis claim --key telemetry "At 06:00, the van Plover is at the depot."
+praxis claim --key telemetry "At 06:00, the van Plover has 14 km of range left."
+praxis claim --key telemetry "At 06:00, the van Plover has 0 kg aboard."
+praxis claim --key dispatcher "At 06:00, the dispatcher sends the van Kestrel with the delivery to the clinic."
+praxis claim --key dispatcher "At 06:00, the dispatcher sends the van Heron with the delivery to the bakery."
+praxis claim --key dispatcher "At 06:00, the dispatcher sends the van Wren with the delivery to the mill."
+praxis claim --key dispatcher "At 06:00, the dispatcher sends the van Plover with the delivery to the school."
+covers() {
+  praxis claim --key planner "The $2 is $5 km $6 of the $3."
+  praxis claim --key planner --premise "${14}" --premise "${15}" --conclusion "${26}"
+  praxis claim --key planner "The $2 is $7 km $8 of the $3."
+  praxis claim --key planner --premise "${16}" --premise "${17}" --conclusion "${27}"
+  praxis claim --key planner "The square of the straight distance in km from the $3 to the $2 is $9."
+  praxis claim --key planner --premise px-13 --premise "${26}" --premise "${27}" --conclusion "${28}"
+  praxis claim --key planner "The straight distance from the $3 to the $2 is less than ${10} km."
+  praxis claim --key planner --premise "${28}" --conclusion "${29}"
+  praxis claim --key planner "At $4, the van $1 can reach the $2."
+  praxis claim --key planner --premise px-14 --premise "${18}" --premise "${29}" --premise "${19}" --conclusion "${30}"
+  praxis claim --key planner "At $4, the van $1 with the delivery to the $2 would have ${11} kg aboard."
+  praxis claim --key planner --premise "${20}" --premise "${21}" --conclusion "${31}"
+  praxis claim --key planner "At $4, the van $1 has room for the delivery to the $2."
+  praxis claim --key planner --premise px-16 --premise "${31}" --premise "${22}" --conclusion "${32}"
+  praxis claim --key planner "At 30 km an hour, a van drives from the $3 to the $2 in less than ${12} minutes."
+  praxis claim --key planner --premise px-15 --premise "${29}" --conclusion "${33}"
+  praxis claim --key planner "Sent at $4, the van $1 arrives at the $2 before ${13}."
+  praxis claim --key planner --premise "${25}" --premise "${18}" --premise "${33}" --conclusion "${34}"
+  praxis claim --key planner "Sent at $4, the van $1 arrives at the $2 in time."
+  praxis claim --key planner --premise px-17 --premise "${34}" --premise "${23}" --conclusion "${35}"
+  praxis claim --key planner "The van $1 is free of maintenance for the delivery to the $2."
+  praxis claim --key planner --premise px-18 --premise "${24}" --premise "${23}" --conclusion "${36}"
+  praxis claim --key planner "The delivery to the $2 is covered."
+  praxis claim --key planner --premise px-19 --premise "${25}" --premise "${30}" --premise "${32}" --premise "${35}" --premise "${36}" --conclusion "${37}"
+}
+covers Kestrel clinic depot 06:00 12 east 8 north 208 15 300 30 06:30 px-1 px-3 px-2 px-4 px-41 px-42 px-43 px-30 px-22 px-31 px-26 px-53 px-57 px-59 px-61 px-63 px-65 px-67 px-69 px-71 px-73 px-75 px-77 px-79
+covers Heron bakery depot 06:00 11 west 7 north 170 14 450 28 06:28 px-1 px-5 px-2 px-6 px-44 px-45 px-46 px-32 px-23 px-33 px-27 px-54 px-81 px-83 px-85 px-87 px-89 px-91 px-93 px-95 px-97 px-99 px-101 px-103
+covers Wren mill depot 06:00 7 west 6 south 85 10 700 20 06:20 px-1 px-9 px-2 px-10 px-47 px-48 px-49 px-36 px-24 px-37 px-28 px-55 px-105 px-107 px-109 px-111 px-113 px-115 px-117 px-119 px-121 px-123 px-125 px-127
+covers Plover school depot 06:00 8 east 7 south 113 11 200 22 06:22 px-1 px-7 px-2 px-8 px-50 px-51 px-52 px-34 px-25 px-35 px-29 px-56 px-129 px-131 px-133 px-135 px-137 px-139 px-141 px-143 px-145 px-147 px-149 px-151
+praxis work '(image (converse premise) *)'
+praxis claim --key telemetry "At 07:30, the van Wren is at the mill."
+praxis claim --key telemetry "At 07:30, the van Wren has 28 km of range left."
+praxis claim --key telemetry "At 07:30, the van Wren has 0 kg aboard."
+praxis claim --key telemetry "At 07:30, the van Kestrel has 120 kg aboard."
+praxis claim --key radio "At 07:30, the van Wren is at the bakery."
+praxis claim --key planner --premise px-153 --premise px-157
+praxis claim --key dispatcher "At 07:30, the dispatcher sends the van Kestrel with the delivery to the quarry."
+praxis claim --key planner "At 07:30, the van Kestrel with the delivery to the quarry would have 1,220 kg aboard."
+praxis claim --key planner --premise px-156 --premise px-38 --conclusion px-160
+praxis claim --key planner "At 07:30, the van Kestrel has no room for the delivery to the quarry."
+praxis claim --key planner --premise px-16 --premise px-160 --premise px-22 --conclusion px-162
+praxis claim --key planner --premise px-20 --premise px-159 --premise px-162
+praxis claim --key dispatcher "At 07:30, the dispatcher sends the van Wren with the delivery to the quarry."
+praxis claim --key planner --premise px-21 --premise px-159 --premise px-165
+covers Wren quarry mill 07:30 25 east 4 north 641 26 1,100 52 08:22 px-9 px-11 px-10 px-12 px-153 px-154 px-155 px-38 px-24 px-39 px-28 px-165 px-167 px-169 px-171 px-173 px-175 px-177 px-179 px-181 px-183 px-185 px-187 px-189
+praxis claim --key planner "The dispatch plan of 6 April 2027 in the Fenmore district is feasible."
+praxis claim --key planner --premise px-40 --premise px-79 --premise px-103 --premise px-151 --premise px-127 --premise px-189 --conclusion px-191
+praxis work '(image (converse premise) *)'
+praxis view goal px-191
+praxis view machine --view telemetry machines/rules-of-dispatch
+praxis view trust --view telemetry machines/rules-of-dispatch map manual ledger orders telemetry dispatcher
+praxis view name --view telemetry machines/rules-of-dispatch "the rules of dispatch"
+praxis view name --view telemetry map "the district map"
+praxis view name --view telemetry manual "the operations manual"
+praxis view name --view telemetry ledger "the depot's ledger"
+praxis view name --view telemetry orders "the order book"
+praxis view name --view telemetry telemetry "the vans' telemetry"
+praxis view name --view telemetry radio "the drivers' radio log"
+praxis view name --view telemetry dispatcher "the dispatch log"
 praxis view name --view telemetry planner "the fleet's planner"
-praxis view goal --view telemetry px-96
+praxis view goal --view telemetry px-191
