@@ -1,68 +1,144 @@
 # The drone
 
-The drone is an example store of a configurator: the parts of a small camera drone with their figures, the rules that join the figures, the parts that two designers chose, and what follows from each choice, with each step proved by z3 through `smt-decides`. [`examples/drone/claims`](../examples/drone/claims) is the example's store: one file of `praxis` commands that calls no model. A reader with `praxis` installed runs the file line by line in a copy of the folder `examples/drone`, which contains the example's five machines, and one rule of the root `Makefile` runs the file and then runs `praxis verify` on the store. <a href="../../logs/drone.txt">The log of the built store</a> is the text that `praxis log` prints for it; `make site` writes that text into the site, and no file of the tree contains it. The page `airframe` of [the examples' application](23-web-interface.md#the-examples-application), which [the airframe](23-web-interface.md#the-airframe) describes, draws the drone from above to scale from the parts chosen.
+The drone is an example store of a configurator in which every statement is one bare sentence of English and every step is one use of one rule. Seven keys sign its claims: the suppliers sign the figures of the parts, the client the brief, the engineer the rules of the handbook, each of two designers a choice of parts, the bench test one measured figure, and the drone's builder each figure that follows, each step, and each NOT. The machine `rules-of-the-handbook` of the example's folder proves a step by reading the forms of its sentences, and it proves only one carrying of a figure from a part to the drone, one sum, one product, one quotient, or one comparison of a figure with a limit. The store calls no solver, asks no model, and fetches no package. [`examples/drone/claims`](../examples/drone/claims) is the whole store: one file of `praxis` commands, which one rule of the root `Makefile` runs in a copy of the folder `examples/drone` before it runs `praxis verify` on the store. <a href="../../logs/drone.txt">The log of the built store</a> is the text that `praxis log` prints for it; `make site` writes that text into the site, and no file of the tree contains it. The page `airframe` of [the examples' application](23-web-interface.md#the-examples-application), which [the airframe](23-web-interface.md#the-airframe) describes, draws the drone from above.
 
 The parts, their figures, and the briefs of both drones are invented for the examples.
 
 ## The store
 
-Every statement is SMT-LIB with its English as its first line, so [the logic kit](36-logic-kit.md) relates each statement to its symbols and its values: `(assert (= (mass |the 5-inch frame|) 110))` relates to `the 5-inch frame` by `mass-1` and to `110` by `mass`, and `(assert (= battery |the 4S 1500 mAh pack|))` relates to `the 4S 1500 mAh pack` by `battery`.
-
-| Claims | What they state | Assigned to |
+| Key | Name in the view | Claims |
 |---|---|---|
-| px-1 to px-34 | The figures of eight parts, one figure to a statement: the 5-inch frame, the 2004 1700 kV motor, the 5-inch tri-blade propeller, the 4S 1500 mAh pack, the 6S 1300 mAh pack, the F4 flight stack, the HD camera, and the gas sensor, with their masses and prices, the frame's 4 arms of 110 mm and its largest propeller of 5.1 inches, the motor's rating of 16.8 V, the propeller's 5 inches, the thrust, the current, and the grams for each watt of the motor with the propeller, and each pack's voltage, current, energy, length, and width | the suppliers' datasheets, `machines/datasheets` |
-| px-35 to px-37 | The client's brief: a full thrust of at least 2 times the all-up mass, at least 12 minutes of flight, and a budget of 500 dollars for the parts | the client's brief, `machines/brief` |
-| px-38 to px-40 | The view's three goals: the full thrust is at least the brief's multiple of the all-up mass, the drone flies for at least the brief's minutes, and the parts cost at most the budget | nothing: each follows or does not |
-| px-41 to px-49 | The engineer's handbook: the all-up mass, the price, the full thrust, the peak current, the power in a hover, and the flight time from the parts' figures, and the battery's voltage against the motors' rating, the peak current against the battery's limit, and the propeller against the frame | the engineer's handbook, `machines/handbook` |
-| px-50 to px-56 | The lead designer's choice of a part for each of the seven slots: frame, motors, propellers, battery, flight controller, camera, and payload | the designer's choice, `machines/designer` |
-| px-57 to px-62 | What follows from those choices: 1800 g of full thrust, 56 A of peak current, 480 g all up, 483 dollars, 96 W in a hover, and 11.1 minutes of flight | nothing: each follows from its step |
-| px-63 to px-71 | The steps to those six figures and to the three goals | the z3 solver, `smt-decides` |
-| px-72 | The second designer's choice of the 6S 1300 mAh pack for the battery | the designer's choice |
-| px-73 to px-76 | What follows from the 6S pack: 520 g all up, 496 dollars, 104 W in a hover, and 13.32 minutes of flight | nothing: each follows from its step |
-| px-77 to px-83 | The steps to those four figures and to the three goals | the z3 solver |
-| px-84 and px-85 | Two NOTs: the battery is not both packs, and the 6S pack's 25.2 V is not at most the motors' rating of 16.8 V | the z3 solver |
+| `suppliers` | the suppliers | px-1 to px-29, the figures of eight parts |
+| `client` | the client | px-30, px-31, and px-32, the brief |
+| `engineer` | the engineer | px-33 to px-44, the twelve rules of the handbook |
+| `lead` | the lead designer | px-51 to px-57, a part for each of the seven slots |
+| `second` | the second designer | px-156, the 6S pack for the battery, and a `sign` of exit 0 on each of the lead designer's six other choices |
+| `bench` | the bench test | px-201, the thrust that it measured |
+| `builder` | the drone's builder | The six goals px-45 to px-50, and each figure, each step, and each NOT from px-58 on |
 
-The drone's builder writes every claim with the key `builder`. px-71 is the step from 11.1 minutes to the flight goal, and the brief asks for 12 minutes. The bench test, `machines/bench`, is assigned px-12, the motor's 450 g of thrust with the propeller, which the datasheets are assigned as well. A line `praxis view name` gives each key its name, the builder's key among them.
+A statement has one of eight forms, and the machine and the page know a statement by its form.
 
-Each of the folder's five machines proves a statement when its whole text, its line of English included, is a statement that the machine's source gives, and exits 1 on any other claim. The datasheets give the 34 figures of the parts, the brief the client's three statements, the handbook its nine rules, and the designer the eight choices of the two designers. The bench test gives one statement, the 410 g of thrust that it measured from the motor with the propeller, which the store does not hold, so the bench test exits 1 on px-12. `smt-decides` is assigned the claims with premises, the form that it checks.
+| Form | Example |
+|---|---|
+| A figure of a part | "The 5-inch frame weighs 110 g." |
+| A figure of a motor with a propeller | "The 2004 1700 kV motor with the 5-inch tri-blade propeller gives 450 g of thrust at full throttle." |
+| A choice of a part | "The drone's battery is the 4S 1500 mAh pack." |
+| A request of the client | "The client asks for at least 12 minutes of flight." |
+| A rule of the handbook | "One motor with its propeller weighs the mass of the motor plus the mass of the propeller." |
+| A figure of the drone | "The drone's battery weighs 175 g.", "The mass budget comes to 226 g after the motors and propellers.", "The drone's all-up mass is 480 g." |
+| A goal | "The drone flies for at least the minutes that the client asks for." |
+| The denial of a goal | "The drone flies for less than the minutes that the client asks for." |
 
-The store has two named views, `default` and `datasheets`, each with the three goals px-38, px-39, and px-40, and neither sets a claim aside. Neither trusts the builder's key, so a claim that the builder writes is accepted only when a machine proves it or when it is derived. The named view `default` trusts the keys of the six machines. The named view `datasheets` trusts the keys of the datasheets, the brief, the handbook, the designer, and the z3 solver, and not the bench test's, so it shows the drone as its sources and z3 decide it, without the bench test: a claim has an `accept` there only from one of those five machines.
+The six goals are the client's three, that the full thrust is at least the client's multiple of the all-up mass, that the drone flies for at least the minutes asked for, and that the parts cost at most the budget, and the handbook's three, that the battery's full voltage is at most the voltage for which the motors are rated, that the peak current is at most the current that the battery gives without a pause, and that the propellers are at most as wide as the largest propeller that the frame takes. No key that a view trusts signs a goal: a goal is accepted where a step concludes it from accepted figures.
 
-The statements give the drone its flight goal only on the pack that its motors cannot take: 13.32 minutes on the 6S pack, whose 25.2 V is above the motors' rating of 16.8 V, against 11.1 minutes on the 4S pack.
+| Claims | What they are |
+|---|---|
+| px-58 to px-155 | The lead designer's drone: 46 figures, each directly before the step that concludes it, five steps that conclude a goal, and the NOT px-141 |
+| px-156 to px-200 | The second designer's drone: the choice px-156, 13 figures with their steps, four steps that conclude a goal, and 14 NOTs |
+| px-201 to px-210 | The bench test: its figure px-201, two figures with their steps, two steps that conclude the goal of the lift, and three NOTs |
+
+The store has 210 claims: 120 statements and 90 claims with premises, of which 72 have a conclusion and 18 are NOTs. A step has two or three premises, and a NOT has two. Its log has 306 actions: the 210 that write the claims, the 90 `sign` actions of the rules of the handbook, and the six `sign` actions of the second designer.
+
+### The lead designer's drone
+
+Each figure of the drone follows by one step, and each figure between is a statement of its own.
+
+1. A figure of a part and the choice of the part give the figure of the drone's slot: "The drone's frame is the 5-inch frame." and "The 5-inch frame has 4 arms." give "The drone's frame has 4 arms.". A figure of a motor with a propeller and the two choices give the figure of each of the drone's motors with its propeller. The store has 24 such steps for the lead designer's parts.
+2. The full thrust is 450 g times 4 arms, 1800 g, and the peak current is 14 A times 4, 56 A.
+3. The all-up mass is seven steps: 25 g plus 4 g is 29 g for one motor with its propeller, 29 g times 4 is 116 g for the motors and propellers, and the mass budget adds one figure to the sum before it: 110 g plus 116 g is 226 g, then 244 g after the flight controller, 276 g after the camera, 305 g after the payload, and 480 g with the battery.
+4. The price is the same seven steps: 22 dollars, 88 dollars, and the price list of 138, 208, 358, 448, and 483 dollars.
+5. The flight time is four steps: 480 g divided by 5 g for each watt is 96 W in a hover, 80 percent of 22.2 Wh is 17.76 Wh, 17.76 Wh is 1065.6 watt-minutes, and 1065.6 watt-minutes divided by 96 W is 11.1 minutes.
+6. The client's multiple, 2, times 480 g is the thrust that the client asks for, 960 g.
+7. Six comparisons end the chain. Five conclude a goal: 1800 g is at least 960 g, 483 dollars is at most 500 dollars, 16.8 V is at most 16.8 V, 56 A is at most 75 A, and 5 inches is at most 5.1 inches. The sixth concludes a denial: from "The drone flies for 11.1 minutes." and "The client asks for at least 12 minutes of flight." the step px-140 concludes px-139, "The drone flies for less than the minutes that the client asks for.", and the NOT px-141 says that the goal px-46 and px-139 cannot both be true.
+
+### The second designer's drone and the bench test
+
+The second designer keeps six of the lead designer's parts, by a `sign` of exit 0 on each of those choices, and chooses the 6S 1300 mAh pack. Thirteen figures follow as the lead designer's do: the battery's 215 g, 48 dollars, 25.2 V, 58.5 A, and 28.86 Wh, an all-up mass of 520 g, a price of 496 dollars, 104 W in a hover, 23.088 Wh, 1385.28 watt-minutes, 13.32 minutes of flight, a thrust of 1040 g that the client asks for, and px-194, "The battery's full voltage is more than the voltage for which the motors are rated.", from 25.2 V and 16.8 V. Four steps conclude the goals of the lift, of the flight time, of the price, and of the current, and the NOT px-196 says that the goal of the voltage and px-194 cannot both be true. So each drone meets five of the six goals: the lead designer's fails the flight time, and the second designer's fails the voltage.
+
+The NOT px-157 says that the two choices of the battery cannot both be true, and twelve NOTs say the same of the two values of each figure that the two packs give: the battery's five figures, the all-up mass, the price, the power in a hover, the two figures of the energy, the flight time, and the thrust asked for.
+
+The bench test signs px-201, 410 g of thrust from the motor with the propeller, where the suppliers sign 450 g, px-11. Two figures follow, 410 g for each of the drone's motors and a full thrust of 1640 g, and two steps conclude the goal of the lift from 1640 g and each of the two thrusts asked for. Three NOTs say that 450 g and 410 g, and each of the two pairs of figures that follow from them, cannot both be true.
+
+### The views
+
+The store has two named views, `default` and `second`, each with the six goals and with nothing set aside. Both trust the keys of the suppliers, the client, the engineer, and the machine, and neither trusts the builder's key or the bench test's. `default` trusts the lead designer's key, and `second` the second designer's.
+
+| View | What it accepts |
+|---|---|
+| `default` | The lead designer's drone and five goals, with no contradiction. The goal of the flight time is refuted: the view accepts px-139 and the NOT px-141. Each figure of the 6S pack and the bench test's 410 g are refuted in the same way, each by the NOT that joins it to the figure that the view accepts |
+| `second` | The second designer's drone and five goals, with no contradiction. The goal of the voltage is refuted: the view accepts px-194 and the NOT px-196 |
+| A view that trusts both designers | Both drones and all six goals, and a contradiction: the two choices of the battery, each pair of figures, the goal of the flight time with px-139, and the goal of the voltage with px-194 |
+| A view that trusts the bench test as well | The contradiction of 450 g and 410 g, and of the figures that follow from each |
+
+### What the machine's text holds
+
+A rule of the handbook that defines a figure is a statement of the store and a premise of each step that uses it, so a reader reads the rule beside the figures. Five rules are in the machine's text and in no statement, as the rule that a seat of a round table is beside two seats is in [the wedding table's machine](42-wedding.md#the-machine):
+
+- A figure of a part is the figure of the drone's slot for which the part is chosen.
+- A figure has one value.
+- A slot has one part.
+- A goal's sentence states its own comparison, so a step of a comparison has the figure and the limit as its premises and no rule.
+- The order of the mass budget and of the price list. The rule's sentence lists the six figures in order, and the machine has the same order in its text, which no test compares with the sentence.
+
+An earlier text of this store stated each step in SMT-LIB and had z3 decide it. Four things that it left out are statements here. The failure of the flight time is the accepted statement px-139 with the NOT px-141. The two choices of the battery are the premises of the NOT px-157, and each pair of figures that they give is the pair of premises of a NOT. The bench test's 410 g is the claim px-201. Each rule of the handbook is a premise of a step, and each statement of the store is a premise or a conclusion of some claim. The earlier text also stated how far each arm holds its motor from the frame's centre and how long and how wide each pack is. No step used those five figures, so this text states none of them, and the page draws each arm and each pack at a size of its own.
+
+The store has no proof by refutation: each denial of a goal follows by one comparison of two accepted figures, so no step rests on a NOT.
+
+## The machine
+
+`rules-of-the-handbook` is a Python script, [`examples/drone/machines/rules-of-the-handbook`](../examples/drone/machines/rules-of-the-handbook), that imports the standard library alone. It reads the premises and the conclusion of one claim and nothing else of the store, knows each sentence by its form and each rule, goal, and denial by its whole text, and computes with exact fractions. It proves a claim of eight forms.
+
+| Form | Premises | Conclusion |
+|---|---|---|
+| A figure of a slot | The choice of a part for a slot and a figure of that part | The same figure of the drone's slot |
+| A figure of each motor with its propeller | The choices of the motors and of the propellers and a figure of that motor with that propeller | The same figure of each of the drone's motors with its propeller |
+| A rule of the handbook | The rule and the one or two figures that it names | The figure that the rule defines: their sum, their product, or their quotient, or the product of the one figure and the number in the rule's sentence |
+| The thrust asked for | The client's multiple and the all-up mass | Their product |
+| A comparison | A figure and its limit | The goal where the figure is within the limit, and the denial of the goal where it is not |
+| Two values | Two statements of one figure with different values | None |
+| Two parts | Two choices of different parts for one slot | None |
+| A goal and its denial | A goal and the denial of that goal | None |
+
+The machine exits 1 on every other claim: a statement without premises, a claim with a sentence of another form, a sum that its figures do not have, a sum of the budget that leaves a figure of the list out, and a product from a figure of a part, which is two steps. It proves a NOT whatever key signed its premises.
 
 ## The second drone
 
-[`examples/drone-2/claims`](../examples/drone-2/claims) states a mapping hexacopter in the same vocabulary: the 680 mm hexacopter frame, with 6 arms of 340 mm, that takes propellers of at most 14 inches, the 4114 400 kV motor, a 13-inch and a 15-inch carbon propeller, the 6S 10000 mAh pack, the hexacopter autopilot, the 24 MP mapping camera, and the multispectral sensor, with a brief of 2 times the mass, 30 minutes, and 2700 dollars. Its statements give it 29.6 minutes of flight on the lead designer's 13-inch propellers and 35.52 minutes on the second designer's 15-inch propellers, and two NOTs state that the 15-inch choice cannot be true with the 13-inch choice, nor with the frame's largest propeller. Its bench test is assigned one statement, px-25, the pack's 222 Wh. Its builder writes every claim with the key `builder`, and its two named views, `default` and `datasheets`, differ as the first drone's do, each with the goals px-37, px-38, and px-39. <a href="../../logs/drone-2.txt">The log of the built store</a> is on the site.
+[`examples/drone-2/claims`](../examples/drone-2/claims) states a mapping hexacopter with the same keys, the same forms of sentence, the same twelve rules, the same six goals, and the same machine: the 680 mm hexacopter frame, with 6 arms, that takes propellers of at most 14 inches, the 4114 400 kV motor, a 13-inch and a 15-inch carbon propeller, the 6S 10000 mAh pack, the hexacopter autopilot, the 24 MP mapping camera, and the multispectral sensor, with a brief of 2 times the mass, 30 minutes, and 2700 dollars. Its 30 figures of the parts are px-1 to px-30, its goals px-46 to px-51, and the lead designer's choices px-52 to px-58. <a href="../../logs/drone-2.txt">The log of the built store</a> is on the site.
 
-The second drone's five machines read a claim as the first drone's do: its datasheets give its 33 figures, its brief its three statements, its handbook the same nine rules, and its designer its eight choices. Its bench test gives one statement, the 205 Wh that it measured in the pack, so it exits 1 on px-25.
+The lead designer's 13-inch propellers give an all-up mass of 3240 g, a price of 2602 dollars, 360 W in a hover, and 29.6 minutes of flight, so the goal of the flight time is refuted by px-140 and the NOT px-142, and the other five goals follow. The second designer keeps the other six parts and chooses the 15-inch propellers, px-157. The propellers come early in the mass budget and in the price list, so 25 figures follow, each joined to the lead designer's figure by a NOT: 3270 g, 2650 dollars, 300 W, and 35.52 minutes among them. Four steps conclude the goals of the lift, of the flight time, of the price, and of the current, and px-238, "The propellers are wider than the largest propeller that the frame takes.", follows from 15 inches and 14 inches, with the NOT px-240 over the goal of the propellers. The bench test signs px-241, 205 Wh in the pack where the suppliers sign 222 Wh, and four figures follow: 205 Wh for the drone's battery, 164 Wh, 9840 watt-minutes, and, on the second designer's 300 W, 32.8 minutes of flight, from which a step concludes the goal of the flight time.
+
+The store has 256 claims, 136 statements and 120 claims with premises, and its log has 382 actions. Its two named views differ as the first drone's do. The store states no flight time of the lead designer's hexacopter by the bench test's figure: 9840 watt-minutes divided by 360 W is 27 and a third minutes, which no figure of the store's form states, since a figure is a whole number or a decimal.
 
 ## The airframe
 
-The page `airframe` is this example's own: its source is [`examples/drone/airframe.rs`](../examples/drone/airframe.rs) with its sheet `airframe.css`, beside the file `claims`, and no program of Praxis contains it. [The airframe](23-web-interface.md#the-airframe) draws the drone from above at one scale: each arm as long as its frame states, a disc at each arm's end as wide as each propeller chosen, a dashed circle there as wide as the largest propeller that the frame takes, a ring for the thrust of each motor chosen with each propeller chosen, and each pack as long and as wide as its datasheet states, with its energy inside. An hour's dial round the drone draws each flight time as an arc and the brief's minutes as a needle, and four columns draw lift, current, voltage, and price as bars against their limits. A part in a contradiction is red where it sits, and a red line runs through the parts that cannot all be true. Each handbook rule that no column and no dial draws is a chip with the sign § and a word, such as `§ mass`. The notes at the left of the drone give [the account of a step](#the-account-of-a-step), and on the drawing a ring marks each claim that the account lists: a ring 3 px wide the claim of the action at the position, a ring 2 px wide each premise of its step, and a double ring the step's conclusion. A statement of the step that the airframe draws nowhere else, such as the mass of a part, is a rounded token in a tray under the dial for as long as the step is the subject.
+The page `airframe` is this example's own: its source is [`examples/drone/airframe.rs`](../examples/drone/airframe.rs) with its sheet `airframe.css`, beside the file `claims`, and no program of Praxis contains it. [The airframe](23-web-interface.md#the-airframe) draws the drone from above: the arms of each frame chosen, a disc at each arm's end as wide as each propeller chosen, a dashed circle there as wide as the largest propeller that the frame takes, a ring for the thrust of each motor chosen with each propeller chosen, and each pack with its energy inside. An hour's dial round the drone draws each flight time as an arc and the client's minutes as a needle, and four columns draw lift, current, voltage, and price as bars against their limits. A part in a contradiction is red where it sits, and a red line runs through the claims that cannot all be true. Each rule of the handbook is a chip with the sign § and a word, such as `§ mass`. The notes at the left of the drone give [the account of a step](#the-account-of-a-step), and on the drawing a ring marks each claim that the account lists: a ring 3 px wide the claim of the action at the position, a ring 2 px wide each premise of its step, and a double ring the step's conclusion. A statement of the step that the airframe draws nowhere else, such as the mass of a part, is a rounded token in a tray under the dial for as long as the step is the subject.
+
+The page finds each statement by its whole sentence. The file [`examples/drone/render`](../examples/drone/render) names the page and gives it the names of the eight parts, as `part-1 5-inch frame`, and the figures to try, each under the word of its unit, as `gram-16 480` and `minute-2 11.1`. The page writes a sentence from a form, a name, and a figure, and a statement with that whole text is the choice, the figure, or the request that the form names. It writes each rule, each goal, and each denial whole. It parses no statement, and a statement whose figure the file does not list has no mark. The second drone's folder has a file of its own.
 
 ### The account of a step
 
 The notes say what the action at the position did. With a claim in focus, they say the same of the claim in focus. They have eight parts, from the top.
 
-1. The position, as "Step 96 of 158". The log of the drone has 158 actions: the 85 with which the builder writes the claims, the 54 `sign` actions of the datasheets, the brief, the handbook, and the designer's choice, the 18 `sign` actions of the z3 solver, and the one `sign` of the bench test.
-2. The kind of the claim and the key of the action, as "A figure of a part that the drone's builder wrote, proved by the suppliers' datasheets:". The key has the name that the view's file gives it. The first action on a claim reads "written by". A later `sign` of a key of a `machine` line of the view's file reads "proved by" for exit 0 and "not proved by" for exit 1, and a later `sign` of another key reads "signed by" or "refused by". With a claim in focus, the line names each key that signed the claim in the log at the position, in the same words.
+1. The position, as "Step 96 of 306".
+2. The kind of the claim and the key of the action, as "A step that the drone's builder wrote, proved by the rules of the handbook:". The key has the name that the view's file gives it. The first action on a claim reads "written by". A later `sign` of a key of a `machine` line of the view's file reads "proved by" for exit 0 and "not proved by" for exit 1, and a later `sign` of another key reads "signed by" or "refused by". With a claim in focus, the line names each key that signed the claim in the log at the position, in the same words.
 3. The sentences of the claim, each whole, and each a button that puts its statement in focus. Before each sentence is the glyph of its statement's state at the position: ✓ for accepted, ○ for not accepted, ⊥ for a contradiction, ⊖ for set aside, ± for contested, and · for a statement that the log does not hold at the position. A statement is its one sentence. Where a step in the log at the position concludes the statement, the premises of one such step follow under the words "which a step concludes from": the first step that the view accepts with each of its premises, or else the first of the log. A step is its premises under "From" and its conclusion under "it follows that". A NOT is its premises under "These cannot all be true:".
 4. One line that says what the view answers about the claim at the position.
 5. With an accepted claim in focus, a line that counts the other claims that would stop being accepted if the claim were set aside. The probe of that change gives the count, and a notched corner marks each of them on the drawing.
-6. Where the subject is the choice of a part or a figure of a part, the part's symbol, as the logic kit's relation gives it, and a button for each figure of the part.
+6. Where the subject is the choice of a part or a figure of a part, the part's name and a button for each figure of the part.
 7. A button that sets the subject aside or restores it, and a button for each step that concludes the subject and for each NOT that names it.
 8. The legend: twelve marks, each drawn as the airframe draws it, with two to five words, and three sentences that say what the dial and a column draw and what a press does.
 
-The page chooses the kind of a claim from the claim's premises and conclusion, from the logic kit's relations, and from the view's goals.
+The page chooses the kind of a claim from the claim's premises and conclusion, from the form under which it found the statement, and from the view's goals.
 
 | The claim | Its kind |
 |---|---|
-| A statement of the relation of a slot, such as `battery` | "A choice of a part" |
-| A statement that relates to a part by a relation such as `mass-1` | "A figure of a part" |
-| A statement of `lift-ratio`, `minutes-wanted`, or `budget` | "A request of the client" |
-| A statement of another ground equation, such as `all-up-mass` | "A figure of the drone" |
-| A statement that asserts no ground equation and is a goal of the view | "A goal" |
-| Any other statement that asserts no ground equation | "A rule" |
+| A statement with the sentence of a choice | "A choice of a part" |
+| A statement with the sentence of a figure of a part, or of a motor with a propeller | "A figure of a part" |
+| A statement with the sentence of the client's multiple, of the thrust asked for, of the minutes asked for, or of the budget | "A request of the client" |
+| A statement with the sentence of the denial of a goal | "A failure of a goal" |
+| A statement with the sentence of another figure | "A figure of the drone" |
+| A statement that the page finds as no figure and that is a goal of the view | "A goal" |
+| Any other statement | "A rule" |
 | A claim with premises and a conclusion | "A step" |
 | A claim with premises and no conclusion | "A NOT" |
 
@@ -70,49 +146,40 @@ The line of the fourth part is one of these, with the names, the counts, and the
 
 | The claim | What the view answers at the position | The line |
 |---|---|---|
-| A statement | It is in the view's contradiction | "A contradiction: this view accepts the choice with “The 4S 1500 mAh pack weighs 175 g.”, “The 6S 1300 mAh pack weighs 215 g.”, and “The drone's battery is the 6S 1300 mAh pack.”, and a NOT that the z3 solver proved says that these cannot all be true." |
-| A statement | It is accepted, and one trusted key signed exit 0 on it and another exit 1 | "Contested: the suppliers' datasheets proved the figure and the bench test did not prove it, and this view trusts each of those keys." |
-| A statement | It is accepted, and a trusted key signed exit 0 on it | "Accepted: the suppliers' datasheets proved the figure, and this view trusts that key." |
-| A statement | It is accepted, and no trusted key signed exit 0 on it | "Follows: this view accepts every premise of a step that the z3 solver proved, and the step concludes the figure." |
-| A statement | It is not accepted, and it is the one premise that is not accepted of an accepted NOT | "Refuted: this view accepts “The 4S 1500 mAh pack weighs 175 g.”, “The 6S 1300 mAh pack weighs 215 g.”, and “The drone's battery is the 4S 1500 mAh pack.”, and a NOT that the z3 solver proved says that these and the choice cannot all be true." |
-| A statement | It is not accepted, and a trusted key signed exit 1 on it | "Not proved: the bench test did not prove the figure, and no key that this view trusts proved it." |
-| A statement | It is not accepted, and an accepted step concludes it | "Not accepted: a step that the z3 solver proved concludes the figure, and this view does not accept 1 of the step's 6 premises." |
-| A statement | It is not accepted, and a step concludes it on which a trusted key signed exit 1 | "Not accepted: a step concludes the goal, and the z3 solver did not prove the step." |
-| A statement | It is not accepted, and a step that no trusted key signed concludes it | "Not accepted: a step concludes the goal, and no key that this view trusts has proved the step." |
+| A statement | It is in the view's contradiction | "A contradiction: this view accepts the choice and “The drone's battery is the 6S 1300 mAh pack.”, and a NOT that the rules of the handbook proved says that the two cannot both be true." |
+| A statement | It is accepted, and a trusted key signed exit 0 on it | "Accepted: the suppliers signed the figure, and this view trusts that key." |
+| A statement | It is accepted, and no trusted key signed exit 0 on it | "Follows: this view accepts every premise of a step that the rules of the handbook proved, and the step concludes the figure." |
+| A statement | It is not accepted, and it is the one premise that is not accepted of an accepted NOT | "Refuted: this view accepts “The drone flies for less than the minutes that the client asks for.”, and a NOT that the rules of the handbook proved says that the two cannot both be true." |
+| A statement | It is not accepted, and an accepted step concludes it | "Not accepted: a step that the rules of the handbook proved concludes the figure, and this view does not accept 1 of the step's 3 premises." |
+| A statement | It is not accepted, and a step that no trusted key signed concludes it | "Not accepted: a step concludes the figure, and no key that this view trusts has proved the step." |
 | A statement | It is not accepted, and no step concludes it | "Not accepted: the drone's builder signed the figure, and this view does not trust that key." |
-| A step | It is accepted, and each of its premises is accepted | "The z3 solver proved the step, and this view accepts all 6 premises, so it accepts the conclusion." |
-| A step | It is accepted, and a premise is not accepted | "The z3 solver proved the step. The conclusion follows once this view accepts every premise: here it does not accept 1 of the 6." |
-| A step | It is not accepted, and a trusted key signed exit 1 on it | "Not proved: the z3 solver did not prove the step, so this view does not accept it." |
+| A step | It is accepted, and each of its premises is accepted | "The rules of the handbook proved the step, and this view accepts all 3 premises, so it accepts the conclusion." |
+| A step | It is accepted, and a premise is not accepted | "The rules of the handbook proved the step. The conclusion follows once this view accepts every premise: here it does not accept 1 of the 3." |
 | A step | It is not accepted, and no trusted key signed it | "Stated, not yet proved: no key that this view trusts has proved the step." |
-| A NOT | It is accepted, and each of its premises is accepted | "A contradiction: this view accepts all 4 sentences, and the NOT that the z3 solver proved says that they cannot all be true." |
-| A NOT | It is accepted, and one of its premises is not accepted | "Refuted: this view accepts every other sentence of the NOT that the z3 solver proved, so “The drone's battery is the 6S 1300 mAh pack.” cannot be true here." |
-| A NOT | It is accepted, and two or more of its premises are not accepted | "No contradiction here: this view does not accept 2 of the 4 sentences." |
+| A NOT | It is accepted, and each of its premises is accepted | "A contradiction: this view accepts both sentences, and the NOT that the rules of the handbook proved says that they cannot all be true." |
+| A NOT | It is accepted, and one of its premises is not accepted | "Refuted: this view accepts every other sentence of the NOT that the rules of the handbook proved, so “The drone's battery is the 6S 1300 mAh pack.” cannot be true here." |
 
-The page has a line as well for each case that the table leaves out: a claim that is set aside, a claim that the log does not hold at the position, a step whose conclusion is set aside, and a NOT on which a trusted key signed exit 1 or no trusted key signed.
+The page has a line as well for each case that the table leaves out: a contested claim, a claim that is set aside, a claim that the log does not hold at the position, a claim on which a trusted key signed exit 1, a step whose conclusion is set aside, and a NOT of which two or more premises are not accepted or on which no trusted key signed.
 
-The page takes each line from the core's view at the position: the claim's premises and its conclusion, the `sign` actions on it and their keys, and the sets of the accepted claims, the contested claims, the claims in a contradiction, and the claims set aside. It reads no sentence to choose a line, names a key by the name that the view's file gives it, and reads no name out of a statement. "Refuted" says that the view accepts a NOT and each of its premises but one, "not proved" says that a trusted key signed exit 1, and "follows" says that the view accepts a step and each of its premises.
+The page takes each line from the core's view at the position: the claim's premises and its conclusion, the `sign` actions on it and their keys, and the sets of the accepted claims, the contested claims, the claims in a contradiction, and the claims set aside. It reads no sentence to choose a line, names a key by the name that the view's file gives it, and reads no name out of a statement. "Refuted" says that the view accepts a NOT and each of its premises but one, and "follows" says that the view accepts a step and each of its premises.
 
 ### Reading the store on the page
 
-Every statement of the store is a premise or a conclusion. The 54 premises are the statements that a machine proves by their text: the 34 figures of the datasheets, the three requests of the brief, the nine rules of the handbook, and the eight choices of the two designers. The 13 conclusions are the ten figures of the drone and the three goals, and each is accepted only where the view accepts a step that concludes it and each premise of that step. The 16 steps and the two NOTs are the claims that z3 decides. In the named view `default`, the notes read as follows at seven actions of the log.
+In the named view `default`, the notes read as follows at six actions of the log.
 
-- At the action that writes px-1, the notes say "A figure of a part, written by the drone's builder:" and "Not accepted: the drone's builder signed the figure, and this view does not trust that key." At the `sign` of the datasheets on px-1 they say "A figure of a part that the drone's builder wrote, proved by the suppliers' datasheets:" and "Accepted: the suppliers' datasheets proved the figure, and this view trusts that key." The airframe draws no mass, so the tray shows the figure as a token with the ring of the action at the position: `110 g`, and `frame 110 g` at each position at which the view accepts the choice of the 5-inch frame.
-- At the `sign` of the z3 solver on px-63, the notes list six sentences under "From", the frame's 4 arms, the motor's 450 g of thrust with the propeller, the handbook's rule of the full thrust, and the choices of the frame, the motors, and the propellers, and under "it follows that" the sentence "The drone's full thrust is 1800 g." They say "The z3 solver proved the step, and this view accepts all 6 premises, so it accepts the conclusion." A reader checks the step by replacing each slot with the part chosen and multiplying 4 by 450. On the drawing a ring marks the chip `§ thrust`, the frame, the motors, the propellers, and the ring of thrust at each motor, the tray shows `frame 4 arms`, and a double ring marks the bar of 1800 g in the column `lift`.
-- At the `sign` of the z3 solver on px-65, the step to the all-up mass of 480 g, the notes list 16 premises, and the tray shows the eight that the airframe draws nowhere else: `frame 110 g`, `frame 4 arms`, `motors 25 g`, `propellers 4 g`, `battery 175 g`, `controller 18 g`, `camera 32 g`, and `payload 29 g`. The sum is 110 + 4 × (25 + 4) + 175 + 18 + 32 + 29 = 480.
-- At the `sign` of the z3 solver on px-71, the notes list "The client asks for at least 12 minutes of flight." and "The drone flies for 11.1 minutes." under "From" and the flight goal under "it follows that", and say "Not proved: the z3 solver did not prove the step, so this view does not accept it." With the flight goal in focus they say "Not accepted: a step concludes the goal, and the z3 solver did not prove the step."
-- At the `sign` of the z3 solver on px-83, the step from 13.32 minutes on the 6S pack, the notes say "The z3 solver proved the step, and this view accepts both premises, so it accepts the conclusion.", and with the flight goal in focus they then say "Follows: this view accepts every premise of a step that the z3 solver proved, and the step concludes the goal."
-- At the `sign` of the z3 solver on the NOT px-85, the notes list five sentences under "These cannot all be true:", the handbook's rule of the voltage, the choices of the 6S pack and of the motors, the pack's 25.2 V, and the motors' rating of 16.8 V, and say "A contradiction: this view accepts all 5 sentences, and the NOT that the z3 solver proved says that they cannot all be true." The line of the NOT is red and 5 px wide, from the motors' rating in the column `voltage` to the motors and the 6S pack.
-- At the `sign` of the bench test on px-12, the notes say "A figure of a part that the drone's builder wrote, not proved by the bench test:" and "Contested: the suppliers' datasheets proved the figure and the bench test did not prove it, and this view trusts each of those keys."
+- At the action that writes px-1, the notes say "A figure of a part, written by the suppliers:" and "Accepted: the suppliers signed the figure, and this view trusts that key." The airframe draws no mass, so the tray shows the figure as a token with the ring of the action at the position: `110 g`, and `frame 110 g` at each position at which the view accepts the choice of the 5-inch frame.
+- At the action that writes px-58, "The drone's frame has 4 arms.", the notes say "A figure of the drone, written by the drone's builder:" and "Not accepted: the drone's builder signed the figure, and this view does not trust that key." At the `sign` of the rules of the handbook on the step px-59, the notes list the choice of the frame and "The 5-inch frame has 4 arms." under "From" and px-58 under "it follows that", and say "The rules of the handbook proved the step, and this view accepts both premises, so it accepts the conclusion." On the drawing a ring marks the frame's arms and its chip, and the tray shows `frame 4 arms` with a ring and `4 frame arms` with a double ring.
+- At the `sign` of the rules of the handbook on px-63, the notes list three sentences under "From", the rule of the full thrust, the 450 g of each of the drone's motors with its propeller, and the frame's 4 arms, and under "it follows that" the sentence "The drone's full thrust is 1800 g." A reader checks the step by multiplying 450 by 4. A ring marks the chip `§ thrust`, and a double ring marks the bar of 1800 g in the column `lift`.
+- At the `sign` of the rules of the handbook on px-95, the last step of the mass budget, the notes list the rule of the budget, "The mass budget comes to 305 g after the payload.", and "The drone's battery weighs 175 g." under "From", and "The drone's all-up mass is 480 g." under "it follows that". The sum is 305 + 175 = 480, and the six steps before it state each sum between.
+- At the `sign` of the rules of the handbook on px-140, the notes list "The drone flies for 11.1 minutes." and "The client asks for at least 12 minutes of flight." under "From" and px-139 under "it follows that". At the `sign` on the NOT px-141 they say "Refuted: this view accepts every other sentence of the NOT that the rules of the handbook proved, so “The drone flies for at least the minutes that the client asks for.” cannot be true here.", and with the goal in focus they say "Refuted: this view accepts “The drone flies for less than the minutes that the client asks for.”, and a NOT that the rules of the handbook proved says that the two cannot both be true."
+- At the `sign` of the rules of the handbook on the NOT px-157, the notes list the two choices of the battery under "These cannot all be true:" and say "Refuted: this view accepts every other sentence of the NOT that the rules of the handbook proved, so “The drone's battery is the 6S 1300 mAh pack.” cannot be true here." In a view that trusts both designers they say "A contradiction: this view accepts both sentences, and the NOT that the rules of the handbook proved says that they cannot all be true.", and the line of the NOT is red between the two packs.
 
-The store leaves four things to the reader, and the page states none of them, because it computes no fact of its own.
-
-- A step is one sentence of the propositional logic of the store, "if each of these premises, then this conclusion", and z3 decides that it is valid. Inside a step, the reader replaces a slot such as `battery` with the part that a choice names and does the step's arithmetic. The steps to the all-up mass and to the price each do seven replacements, a sum of two figures, a product by the arms, and a sum of six terms at once, and the store states none of the figures between, such as the 116 g of the four motors with their propellers.
-- The handbook's rule of the flight time states the product 48 in its equation and the two figures that make it, 80 percent of the pack's energy and 60 minutes to the hour, in its English alone.
-- z3 does not prove px-71, and its trace says that the premises and the denial of the flight goal can be true together. No claim of the store states that 11.1 minutes is less than 12, so the page says that the step is not proved and does not say that the goal fails on the 4S pack.
-- The NOT px-84 names the two choices of the battery and the two packs' masses, 175 g and 215 g, because the store states that the two packs are different parts only by a figure in which they differ. At the end of the log both choices are accepted, so the view accepts both all-up masses, both prices, both powers in a hover, and both flight times, and no NOT joins a figure of one battery to the same figure of the other: the contradiction is marked on the two choices and the two masses, and the figures that follow from each choice are accepted.
-
-The bench test's own figure, 410 g, is in its source and in its trace and in no claim, so the page says that the bench test did not prove the datasheet's 450 g and does not say what it measured.
+A reader checks each step from its sentences: a step has two or three premises and one operation. Two things remain for the reader. The page shows a step and does not say by which of the machine's eight forms the machine proved it. The file `render` lists the figures that the page tries, so the page draws a figure of a new claim only after a line of the file lists it.
 
 ## The tests
 
-`make site` builds each of the two stores from nothing by running its file `claims`, runs `praxis verify` on it, and writes its log for the site. The check builds neither store, and no test reads a store's claims or its named views.
+`make site` builds each of the two stores from nothing by running its file `claims`, runs `praxis verify` on it, and writes its log for the site. Three tests of `machines-tests/tests/drone.rs` read the example:
+
+- `the_rules_of_the_handbook_prove_one_use_of_one_rule_and_no_other_claim` runs the machine on 17 claims that it proves, one or more of each of its eight forms, and on 13 that it does not prove, among them a figure of a slot from a choice of another part, a sum that the figures do not have, a sum of the budget out of order, a product from a figure of a part, a goal that the figures do not meet, a NOT of one value written twice, and a statement without premises.
+- `the_second_drone_has_the_rules_of_the_first` reads that the two folders have one text of the machine.
+- `the_files_claims_build_the_two_drones_and_the_rules_prove_each_step` runs each file `claims` in a copy of its folder. It reads that each statement is a premise or a conclusion of some claim, that the named view `default` accepts each claim with premises, that neither named view reads a contradiction, and that each named view accepts five goals and not the sixth. It has `examples-wui --scene` draw the airframe of each store at the end of the log and reads the position, a flight time, a rule's chip, and the chip of the goal of the propellers. In a view of the first drone that trusts both designers, it reads the two choices of the battery and the two all-up masses in a contradiction, and with the bench test trusted as well, the four figures of the thrust.

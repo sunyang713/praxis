@@ -1,0 +1,87 @@
+airframe
+part-1 680 mm hexacopter frame
+part-2 4114 400 kV motor
+part-3 13-inch carbon propeller
+part-4 15-inch carbon propeller
+part-5 6S 10000 mAh pack
+part-6 hexacopter autopilot
+part-7 24 MP mapping camera
+part-8 multispectral sensor
+gram-1 540
+gram-2 115
+gram-3 16
+gram-4 1600
+gram-5 9
+gram-6 21
+gram-7 1900
+gram-8 10.9
+gram-9 1300
+gram-10 75
+gram-11 260
+gram-12 279
+gram-13 131
+gram-14 786
+gram-15 1326
+gram-16 1401
+gram-17 1661
+gram-18 1940
+gram-19 3240
+gram-20 9600
+gram-21 6480
+gram-22 136
+gram-23 816
+gram-24 1356
+gram-25 1431
+gram-26 1691
+gram-27 1970
+gram-28 3270
+gram-29 11400
+gram-30 6540
+dollar-1 160
+dollar-2 60
+dollar-3 22
+dollar-4 30
+dollar-5 190
+dollar-6 210
+dollar-7 450
+dollar-8 1100
+dollar-9 82
+dollar-10 492
+dollar-11 652
+dollar-12 862
+dollar-13 1312
+dollar-14 2412
+dollar-15 2602
+dollar-16 90
+dollar-17 540
+dollar-18 700
+dollar-19 910
+dollar-20 1360
+dollar-21 2460
+dollar-22 2650
+dollar-23 2700
+count-1 6
+count-2 2
+count-3 80
+count-4 60
+inch-1 14
+inch-2 13
+inch-3 15
+volt-1 25.2
+ampere-1 12
+ampere-2 16
+ampere-3 100
+ampere-4 72
+ampere-5 96
+watt-hour-1 222
+watt-hour-2 177.6
+watt-hour-3 205
+watt-hour-4 164
+watt-1 360
+watt-2 300
+watt-minute-1 10656
+watt-minute-2 9840
+minute-1 30
+minute-2 29.6
+minute-3 35.52
+minute-4 32.8

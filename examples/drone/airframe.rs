@@ -1,17 +1,8 @@
 use praxis_log::{Action, View};
 use praxis_scene::{Applies, Item, Mark, Relations, Surface, glyph, item, real, staged};
 use std::cmp::Ordering;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::f64::consts::{FRAC_PI_2, TAU};
-
-const VOCABULARY: [&str; 6] = [
-    "frame",
-    "arms",
-    "arm-length",
-    "diameter",
-    "full-thrust",
-    "all-up-mass",
-];
 
 const SLOTS: [&str; 7] = [
     "frame",
@@ -57,21 +48,21 @@ const GAUGES: [Gauge; 4] = [
     Gauge {
         name: "lift",
         figure: "full-thrust",
-        limit: "all-up-mass",
+        limit: "thrust-asked",
         factor: "lift-ratio",
         unit: "g",
     },
     Gauge {
         name: "current",
         figure: "peak-current",
-        limit: "max-current",
+        limit: "battery-max-current",
         factor: "",
         unit: "A",
     },
     Gauge {
         name: "voltage",
-        figure: "voltage",
-        limit: "rated-voltage",
+        figure: "battery-voltage",
+        limit: "motors-rated-voltage",
         factor: "",
         unit: "V",
     },
@@ -136,9 +127,9 @@ const SPAN: f64 = 64.0;
 
 const LINE: f64 = 18.0;
 
-const WORD: [f64; 2] = [70.0, 16.0];
+const WORD: [f64; 2] = [58.0, 16.0];
 
-const ROW: usize = 3;
+const ROW: usize = 4;
 
 const BAY: f64 = 140.0;
 
@@ -284,6 +275,10 @@ fn owned(relations: &Relations, whole: &View, name: &str, parts: &BTreeSet<Strin
         .collect()
 }
 
+fn entry(id: &str, name: &str, value: &str) -> (String, String, String) {
+    (name.to_owned(), id.to_owned(), value.to_owned())
+}
+
 fn count(value: f64) -> usize {
     (0..=24)
         .find(|whole| (real(*whole) - value).abs() < 1e-9)
@@ -305,67 +300,91 @@ fn drone(relations: &Relations, whole: &View) -> Drone {
                 *name,
                 stating(relations, whole, name)
                     .into_iter()
-                    .filter_map(|choice| {
-                        valued(relations, name, &choice).map(|part| Part { choice, name: part })
+                    .flat_map(|choice| match valued(relations, name, &choice) {
+                        Some(part) => vec![Part { choice, name: part }],
+                        None => Vec::new(),
                     })
                     .collect(),
             )
         })
         .collect();
-    let parts: BTreeSet<String> = slots
-        .iter()
-        .flat_map(|(_, held)| held.iter().map(|part| part.name.clone()))
-        .collect();
-    let mounts: Vec<Mount> = slot(&slots, "frame")
-        .iter()
-        .map(|part| Mount {
-            choice: part.choice.clone(),
-            arms: about(relations, whole, "arms", &part.name).map_or(0, |held| count(held.value)),
-            length: about(relations, whole, "arm-length", &part.name).map_or(0.0, |held| held.value),
-            reach: about(relations, whole, "largest-propeller", &part.name),
-        })
-        .collect();
+    let fitted = |name: &str| -> BTreeSet<String> {
+        slot(&slots, name)
+            .iter()
+            .map(|part| part.name.clone())
+            .collect()
+    };
+    let (motors, propellers) = (fitted("motors"), fitted("propellers"));
+    let given = |name: &str, part: &Part| -> Vec<Fact> {
+        match about(relations, whole, name, &part.name) {
+            Some(held) => vec![held],
+            None => Vec::new(),
+        }
+    };
     let rotors: Vec<Rotor> = slot(&slots, "propellers")
         .iter()
         .map(|part| Rotor {
             choice: part.choice.clone(),
-            diameter: about(relations, whole, "diameter", &part.name).map_or(0.0, |held| held.value),
-        })
-        .collect();
-    let pushes: Vec<String> = stating(relations, whole, "thrust")
-        .into_iter()
-        .filter(|id| {
-            let of = |name: &str| valued(relations, name, id);
-            slot(&slots, "motors")
+            diameter: given("diameter", part)
                 .iter()
-                .any(|part| of("thrust-1").is_some_and(|motor| motor == part.name))
-                && slot(&slots, "propellers")
-                    .iter()
-                    .any(|part| of("thrust-2").is_some_and(|propeller| propeller == part.name))
+                .map(|held| held.value)
+                .fold(0.0, f64::max),
         })
         .collect();
-    let packs: Vec<Pack> = slot(&slots, "battery")
+    let widest = rotors
         .iter()
-        .map(|part| Pack {
-            choice: part.choice.clone(),
-            length: about(relations, whole, "pack-length", &part.name).map_or(0.0, |held| held.value),
-            width: about(relations, whole, "pack-width", &part.name).map_or(0.0, |held| held.value),
-            charge: about(relations, whole, "energy", &part.name),
-        })
-        .collect();
-    let span = mounts.iter().map(|mount| mount.length).fold(0.0, f64::max)
-        + rotors
-            .iter()
-            .map(|rotor| rotor.diameter * MM / 2.0)
-            .fold(0.0, f64::max);
+        .map(|rotor| rotor.diameter)
+        .chain(
+            slot(&slots, "frame")
+                .iter()
+                .flat_map(|part| given("largest-propeller", part))
+                .map(|held| held.value),
+        )
+        .fold(0.0, f64::max);
+    let scale = if widest > 0.0 { 82.0 / (widest * MM) } else { 1.0 };
     Drone {
-        scale: if span > 0.0 { REACH / span } else { 1.0 },
-        slots,
-        parts,
-        mounts,
+        scale,
+        parts: slots
+            .iter()
+            .flat_map(|(_, held)| held.iter().map(|part| part.name.clone()))
+            .collect(),
+        mounts: slot(&slots, "frame")
+            .iter()
+            .map(|part| Mount {
+                choice: part.choice.clone(),
+                arms: given("arms", part)
+                    .iter()
+                    .map(|held| count(held.value))
+                    .fold(0, usize::max),
+                length: (REACH - 41.0) / scale,
+                reach: about(relations, whole, "largest-propeller", &part.name),
+            })
+            .collect(),
+        pushes: stating(relations, whole, "thrust")
+            .into_iter()
+            .filter(|id| {
+                match (
+                    valued(relations, "thrust-1", id),
+                    valued(relations, "thrust-2", id),
+                ) {
+                    (Some(motor), Some(propeller)) => {
+                        motors.contains(&motor) && propellers.contains(&propeller)
+                    }
+                    _ => false,
+                }
+            })
+            .collect(),
+        packs: slot(&slots, "battery")
+            .iter()
+            .map(|part| Pack {
+                choice: part.choice.clone(),
+                length: 46.0 / scale,
+                width: 24.0 / scale,
+                charge: about(relations, whole, "energy", &part.name),
+            })
+            .collect(),
         rotors,
-        pushes,
-        packs,
+        slots,
     }
 }
 
@@ -602,19 +621,463 @@ fn firsts<'a>(keys: impl Iterator<Item = &'a String>) -> Vec<&'a String> {
 pub const VIEW: Surface = Surface {
     name: "airframe",
     sheet: include_str!("airframe.css"),
-    applies: |relations| {
-        match VOCABULARY.iter().all(|name| {
-            relations
-                .get(*name)
-                .is_some_and(|members| !members.is_empty())
-        }) {
-            true => Applies::Yes,
-            false => Applies::No,
-        }
+    applies: |relations| match relations.get("statement") {
+        Some(pairs) => match pairs
+            .iter()
+            .map(|(id, text)| (text.clone(), id))
+            .collect::<BTreeMap<String, &String>>()
+            .get("The drone flies for at least the minutes that the client asks for.")
+        {
+            Some(_) => Applies::Yes,
+            None => Applies::No,
+        },
+        None => Applies::No,
     },
     draw: |context| {
     let (whole, read) = (context.whole, context.read);
-    let relations = &context.end.view.relations;
+    let texts: BTreeMap<String, &String> = context
+        .end
+        .view
+        .claims
+        .iter()
+        .filter(|(_, held)| held.premises.is_empty())
+        .map(|(id, held)| (String::from_utf8_lossy(&held.statement).into_owned(), id))
+        .collect();
+    let found = |sentence: String| match texts.get(&sentence) {
+        Some(id) => vec![*id],
+        None => Vec::new(),
+    };
+    let tried = |word: &str| {
+        (1..=48)
+            .flat_map(|index| match context.parts.get(&format!("{word}-{index}")) {
+                Some(value) => vec![value],
+                None => Vec::new(),
+            })
+            .collect::<Vec<&String>>()
+    };
+    let names = tried("part");
+    let [grams, dollars, counts, inches, volts, amperes, hours, watts, works, spans] = [
+        "gram",
+        "dollar",
+        "count",
+        "inch",
+        "volt",
+        "ampere",
+        "watt-hour",
+        "watt",
+        "watt-minute",
+        "minute",
+    ]
+    .map(|word| tried(word));
+    let fitted = |head: &str| {
+        names
+            .iter()
+            .copied()
+            .filter(|name| match texts.get(&format!("{head}the {name}.")) {
+                Some(_) => true,
+                None => false,
+            })
+            .collect::<Vec<&String>>()
+    };
+    let figures = |before: &str,
+                   after: &str,
+                   values: &[&String],
+                   relation: &str,
+                   extra: &[(String, String)]|
+     -> Vec<(String, String, String)> {
+        values
+            .iter()
+            .flat_map(|value| {
+                found(format!("{before}{value}{after}"))
+                    .into_iter()
+                    .flat_map(|id| {
+                        std::iter::once(entry(id, relation, value))
+                            .chain(extra.iter().map(|(name, member)| entry(id, name, member)))
+                            .collect::<Vec<(String, String, String)>>()
+                    })
+                    .collect::<Vec<(String, String, String)>>()
+            })
+            .collect()
+    };
+    let used = |sentence: String, symbols: &[&str]| -> Vec<(String, String, String)> {
+        found(sentence)
+            .into_iter()
+            .flat_map(|id| symbols.iter().map(move |symbol| entry(id, "uses", symbol)))
+            .collect()
+    };
+    let said = [
+        ("mass", " weighs ", " g.", &grams),
+        ("price", " costs ", " dollars.", &dollars),
+        ("arms", " has ", " arms.", &counts),
+        (
+            "largest-propeller",
+            " takes propellers of at most ",
+            " inches.",
+            &inches,
+        ),
+        ("rated-voltage", " is rated for at most ", " V.", &volts),
+        ("diameter", " is ", " inches across.", &inches),
+        ("voltage", " gives ", " V when full.", &volts),
+        (
+            "max-current",
+            " gives at most ",
+            " A without a pause.",
+            &amperes,
+        ),
+        ("energy", " holds ", " Wh.", &hours),
+        (
+            "thrust",
+            " gives ",
+            " g of thrust at full throttle.",
+            &grams,
+        ),
+        ("current", " draws ", " A at full throttle.", &amperes),
+        (
+            "efficiency",
+            " lifts ",
+            " g for each watt in a hover.",
+            &grams,
+        ),
+    ];
+    let (motors, propellers) = (
+        fitted("The drone's motors are "),
+        fitted("The drone's propellers are "),
+    );
+    let told: BTreeSet<(String, String, String)> = [
+        ("frame", "The drone's frame is ", "The drone's frame"),
+        (
+            "motors",
+            "The drone's motors are ",
+            "Each of the drone's motors",
+        ),
+        (
+            "propellers",
+            "The drone's propellers are ",
+            "Each of the drone's propellers",
+        ),
+        ("battery", "The drone's battery is ", "The drone's battery"),
+        (
+            "controller",
+            "The drone's flight controller is ",
+            "The drone's flight controller",
+        ),
+        ("camera", "The drone's camera is ", "The drone's camera"),
+        ("payload", "The drone's payload is ", "The drone's payload"),
+    ]
+    .iter()
+    .flat_map(|(slot, head, holder)| {
+        names
+            .iter()
+            .flat_map(|name| {
+                found(format!("{head}the {name}."))
+                    .into_iter()
+                    .map(|id| entry(id, slot, &format!("the {name}")))
+                    .collect::<Vec<(String, String, String)>>()
+            })
+            .chain(said.iter().flat_map(|(relation, lead, tail, values)| {
+                figures(
+                    &format!("{holder}{lead}"),
+                    tail,
+                    values,
+                    &format!("{slot}-{relation}"),
+                    &[],
+                )
+            }))
+            .collect::<Vec<(String, String, String)>>()
+    })
+    .chain(said.iter().flat_map(|(relation, lead, tail, values)| {
+        names
+            .iter()
+            .flat_map(|name| {
+                figures(&format!("The {name}{lead}"), tail, values, relation, &[(
+                    format!("{relation}-1"),
+                    format!("the {name}"),
+                )])
+            })
+            .chain(motors.iter().flat_map(|motor| {
+                propellers
+                    .iter()
+                    .flat_map(|propeller| {
+                        figures(
+                            &format!("The {motor} with the {propeller}{lead}"),
+                            tail,
+                            values,
+                            relation,
+                            &[
+                                (format!("{relation}-1"), format!("the {motor}")),
+                                (format!("{relation}-2"), format!("the {propeller}")),
+                            ],
+                        )
+                    })
+                    .collect::<Vec<(String, String, String)>>()
+            }))
+            .chain(figures(
+                &format!("Each of the drone's motors with its propeller{lead}"),
+                tail,
+                values,
+                &format!("each-{relation}"),
+                &[],
+            ))
+            .collect::<Vec<(String, String, String)>>()
+    }))
+    .chain(
+        [
+            ("full-thrust", "The drone's full thrust is ", " g.", &grams),
+            ("peak-current", "The drone's peak current is ", " A.", &amperes),
+            ("all-up-mass", "The drone's all-up mass is ", " g.", &grams),
+            ("total-price", "The drone's parts cost ", " dollars.", &dollars),
+            ("hover-power", "The drone hovers on ", " W.", &watts),
+            ("flight-time", "The drone flies for ", " minutes.", &spans),
+            ("usable-energy", "The drone flies on ", " Wh.", &hours),
+            ("watt-minutes", "The drone flies on ", " watt-minutes.", &works),
+            (
+                "all-mass",
+                "The drone's motors and propellers weigh ",
+                " g.",
+                &grams,
+            ),
+            (
+                "all-price",
+                "The drone's motors and propellers cost ",
+                " dollars.",
+                &dollars,
+            ),
+            (
+                "lift-ratio",
+                "The client asks for a full thrust of at least ",
+                " times the drone's all-up mass.",
+                &counts,
+            ),
+            (
+                "thrust-asked",
+                "The client asks for a full thrust of at least ",
+                " g.",
+                &grams,
+            ),
+            (
+                "minutes-wanted",
+                "The client asks for at least ",
+                " minutes of flight.",
+                &spans,
+            ),
+            (
+                "budget",
+                "The client's budget for the parts is ",
+                " dollars.",
+                &dollars,
+            ),
+            (
+                "mass-so-far",
+                "The mass budget comes to ",
+                " g after the motors and propellers.",
+                &grams,
+            ),
+            (
+                "mass-so-far",
+                "The mass budget comes to ",
+                " g after the flight controller.",
+                &grams,
+            ),
+            (
+                "mass-so-far",
+                "The mass budget comes to ",
+                " g after the camera.",
+                &grams,
+            ),
+            (
+                "mass-so-far",
+                "The mass budget comes to ",
+                " g after the payload.",
+                &grams,
+            ),
+            (
+                "price-so-far",
+                "The price list comes to ",
+                " dollars after the motors and propellers.",
+                &dollars,
+            ),
+            (
+                "price-so-far",
+                "The price list comes to ",
+                " dollars after the flight controller.",
+                &dollars,
+            ),
+            (
+                "price-so-far",
+                "The price list comes to ",
+                " dollars after the camera.",
+                &dollars,
+            ),
+            (
+                "price-so-far",
+                "The price list comes to ",
+                " dollars after the payload.",
+                &dollars,
+            ),
+        ]
+        .iter()
+        .flat_map(|(relation, head, tail, values)| figures(head, tail, values, relation, &[])),
+    )
+    .chain(
+        [
+            (
+                "The drone's full thrust is the thrust of one motor with its propeller times \
+                 the frame's arms.",
+                "full-thrust",
+            ),
+            (
+                "The drone's peak current is the current of one motor with its propeller times \
+                 the frame's arms.",
+                "peak-current",
+            ),
+            (
+                "One motor with its propeller weighs the mass of the motor plus the mass of \
+                 the propeller.",
+                "all-up-mass",
+            ),
+            (
+                "The drone's motors and propellers weigh the mass of one motor with its \
+                 propeller times the frame's arms.",
+                "all-up-mass",
+            ),
+            (
+                "The drone's all-up mass is the sum of its mass budget: the mass of its frame, \
+                 then of its motors and propellers, of its flight controller, of its camera, \
+                 of its payload, and of its battery, each added in that order to the sum \
+                 before it.",
+                "all-up-mass",
+            ),
+            (
+                "One motor with its propeller costs the price of the motor plus the price of \
+                 the propeller.",
+                "total-price",
+            ),
+            (
+                "The drone's motors and propellers cost the price of one motor with its \
+                 propeller times the frame's arms.",
+                "total-price",
+            ),
+            (
+                "The drone's parts cost the sum of its price list: the price of its frame, \
+                 then of its motors and propellers, of its flight controller, of its camera, \
+                 of its payload, and of its battery, each added in that order to the sum \
+                 before it.",
+                "total-price",
+            ),
+            (
+                "The drone's power in a hover is its all-up mass divided by the grams that one \
+                 motor with its propeller lifts for each watt.",
+                "hover-power",
+            ),
+            (
+                "The drone's flight time in minutes is the watt-minutes that it flies on \
+                 divided by the watts that it hovers on.",
+                "flight-time",
+            ),
+        ]
+        .into_iter()
+        .flat_map(|(text, symbol)| used(text.to_owned(), &[symbol])),
+    )
+    .chain(counts.iter().flat_map(|value| {
+        used(
+            format!("The drone flies on {value} percent of the energy that its battery holds."),
+            &["flight-time"],
+        )
+        .into_iter()
+        .chain(used(
+            format!("A watt-hour is {value} watt-minutes."),
+            &["flight-time"],
+        ))
+        .collect::<Vec<(String, String, String)>>()
+    }))
+    .chain(
+        [
+            (
+                "The drone's full thrust is at least the client's multiple of its all-up mass.",
+                ["full-thrust", "thrust-asked"],
+            ),
+            (
+                "The drone flies for at least the minutes that the client asks for.",
+                ["flight-time", "minutes-wanted"],
+            ),
+            (
+                "The drone's parts cost at most the client's budget.",
+                ["total-price", "budget"],
+            ),
+            (
+                "The battery's full voltage is at most the voltage for which the motors are \
+                 rated.",
+                ["battery-voltage", "motors-rated-voltage"],
+            ),
+            (
+                "The drone's peak current is at most the current that its battery gives \
+                 without a pause.",
+                ["peak-current", "battery-max-current"],
+            ),
+            (
+                "The propellers are at most as wide as the largest propeller that the frame \
+                 takes.",
+                ["largest-propeller", "diameter"],
+            ),
+        ]
+        .into_iter()
+        .flat_map(|(text, symbols)| used(text.to_owned(), &symbols)),
+    )
+    .chain(
+        [
+            (
+                "The drone's full thrust is less than the client's multiple of its all-up \
+                 mass.",
+                "lift goal",
+            ),
+            (
+                "The drone flies for less than the minutes that the client asks for.",
+                "time goal",
+            ),
+            (
+                "The drone's parts cost more than the client's budget.",
+                "price goal",
+            ),
+            (
+                "The battery's full voltage is more than the voltage for which the motors are \
+                 rated.",
+                "voltage goal",
+            ),
+            (
+                "The drone's peak current is more than the current that its battery gives \
+                 without a pause.",
+                "current goal",
+            ),
+            (
+                "The propellers are wider than the largest propeller that the frame takes.",
+                "propeller goal",
+            ),
+        ]
+        .into_iter()
+        .flat_map(|(text, word)| {
+            found(text.to_owned())
+                .into_iter()
+                .map(move |id| entry(id, "fails", word))
+        }),
+    )
+    .collect();
+    let stated: Relations = told
+        .iter()
+        .map(|(name, ..)| name.clone())
+        .collect::<BTreeSet<String>>()
+        .into_iter()
+        .map(|name| {
+            let members = told
+                .range(
+                    (name.clone(), String::new(), String::new())
+                        ..(format!("{name}\u{0}"), String::new(), String::new()),
+                )
+                .map(|(_, id, value)| (id.clone(), value.clone()))
+                .collect();
+            (name, members)
+        })
+        .collect();
+    let relations = &stated;
     let plane = drone(relations, whole);
     let scale = plane.scale;
     let whole_box = sized([0.0, 0.0, WIDE, HIGH]);
@@ -1476,20 +1939,24 @@ pub const VIEW: Surface = Surface {
     let kind = |id: &str| -> [&'static str; 2] {
         match (
             shape(whole, id),
+            related(id, &|name| ["fails"].contains(&name)),
             related(id, &|name| SLOTS.contains(&name)),
             related(id, &|name| arguments.contains(name)),
-            related(id, &|name| ["lift-ratio", "minutes-wanted", "budget"].contains(&name)),
+            related(id, &|name| {
+                ["lift-ratio", "thrust-asked", "minutes-wanted", "budget"].contains(&name)
+            }),
             related(id, &|name| !KIT.contains(&name)),
             within("goals", id),
         ) {
             (Some(Shape::Step), ..) => ["A step", "the step"],
             (Some(Shape::Not), ..) => ["A NOT", "the NOT"],
-            (_, true, ..) => ["A choice of a part", "the choice"],
-            (_, false, true, ..) => ["A figure of a part", "the figure"],
-            (_, false, false, true, ..) => ["A request of the client", "the request"],
-            (_, false, false, false, true, _) => ["A figure of the drone", "the figure"],
-            (_, false, false, false, false, true) => ["A goal", "the goal"],
-            (_, false, false, false, false, false) => ["A rule", "the rule"],
+            (_, true, ..) => ["A failure of a goal", "the failure"],
+            (_, false, true, ..) => ["A choice of a part", "the choice"],
+            (_, false, false, true, ..) => ["A figure of a part", "the figure"],
+            (_, false, false, false, true, ..) => ["A request of the client", "the request"],
+            (_, false, false, false, false, true, _) => ["A figure of the drone", "the figure"],
+            (_, false, false, false, false, false, true) => ["A goal", "the goal"],
+            (_, false, false, false, false, false, false) => ["A rule", "the rule"],
         }
     };
     let sound = read.upheld();

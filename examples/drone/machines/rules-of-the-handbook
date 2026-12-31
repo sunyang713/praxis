@@ -1,0 +1,490 @@
+#!/usr/bin/env python3
+import re
+import sys
+from fractions import Fraction
+from operator import add, ge, le, mul, truediv
+
+SAID = (
+    "The rules of the handbook, which read the premises and the conclusion of one claim, "
+    "each by its whole text, and prove the claim when it is one use of one rule. They ask "
+    "no model and no solver, they compute with exact fractions, and they read nothing "
+    "else of the store.\n"
+    "Five forms have a conclusion. A figure of a part and the choice of that part for a "
+    "slot give the same figure of the drone's slot. A figure of a motor with a propeller "
+    "and the choices of both give that figure of each of the drone's motors with its "
+    "propeller. A rule of the handbook and the figures that it names give the figure that "
+    "it defines, by one sum, one product, or one quotient, and the sum of a list adds one "
+    "figure to the sum before it. The client's multiple and the all-up mass give the "
+    "thrust that the client asks for. A figure and its limit give a goal where the figure "
+    "is within the limit, and the denial of the goal where it is not.\n"
+    "Three forms are NOTs: two statements of one figure with different values, two "
+    "choices of different parts for one slot, and a goal with its denial.\n"
+    'They know a figure and a choice by the form of its sentence, as "The 5-inch frame '
+    'weighs 110 g.", "The drone\'s frame is the 5-inch frame.", "The drone\'s frame '
+    'weighs 110 g.", and "The drone\'s all-up mass is 480 g." are, and each rule, each '
+    "goal, and each denial by its whole text. They prove no statement without premises "
+    "and no claim with a sentence of another form.\n"
+)
+
+NUMBER = r"([0-9]+(?:\.[0-9]+)?)"
+WORDS = r"(?:(?! with )[0-9A-Za-z -])+"
+OTHERS = r"(?:drone|client|mass budget|price list)\b"
+PART = rf"((?!the {OTHERS})the {WORDS})"
+FIRST = rf"((?!The {OTHERS})The {WORDS})"
+
+SLOTS = {
+    "frame": ("The drone's frame is", "The drone's frame"),
+    "motors": ("The drone's motors are", "Each of the drone's motors"),
+    "propellers": ("The drone's propellers are", "Each of the drone's propellers"),
+    "battery": ("The drone's battery is", "The drone's battery"),
+    "flight controller": (
+        "The drone's flight controller is",
+        "The drone's flight controller",
+    ),
+    "camera": ("The drone's camera is", "The drone's camera"),
+    "payload": ("The drone's payload is", "The drone's payload"),
+}
+EACH = "Each of the drone's motors with its propeller"
+SINGLE = {
+    "mass": "weighs {} g",
+    "price": "costs {} dollars",
+    "arms": "has {} arms",
+    "largest propeller": "takes propellers of at most {} inches",
+    "rated voltage": "is rated for at most {} V",
+    "width": "is {} inches across",
+    "voltage": "gives {} V when full",
+    "steady current": "gives at most {} A without a pause",
+    "energy": "holds {} Wh",
+}
+PAIRED = {
+    "mass": "weighs {} g",
+    "price": "costs {} dollars",
+    "thrust": "gives {} g of thrust at full throttle",
+    "current": "draws {} A at full throttle",
+    "lift": "lifts {} g for each watt in a hover",
+}
+LISTED = ("motors and propellers", "flight controller", "camera", "payload")
+ALONE = {
+    ("all", "mass"): "The drone's motors and propellers weigh {} g",
+    ("all", "price"): "The drone's motors and propellers cost {} dollars",
+    ("drone", "full thrust"): "The drone's full thrust is {} g",
+    ("drone", "peak current"): "The drone's peak current is {} A",
+    ("drone", "mass"): "The drone's all-up mass is {} g",
+    ("drone", "price"): "The drone's parts cost {} dollars",
+    ("drone", "power"): "The drone hovers on {} W",
+    ("drone", "energy"): "The drone flies on {} Wh",
+    ("drone", "watt-minutes"): "The drone flies on {} watt-minutes",
+    ("drone", "minutes"): "The drone flies for {} minutes",
+    ("client", "multiple"): (
+        "The client asks for a full thrust of at least {} times the drone's all-up mass"
+    ),
+    ("client", "thrust"): "The client asks for a full thrust of at least {} g",
+    ("client", "minutes"): "The client asks for at least {} minutes of flight",
+    ("client", "price"): "The client's budget for the parts is {} dollars",
+    **{
+        (f"after the {item}", "mass"): f"The mass budget comes to {{}} g after the {item}"
+        for item in LISTED
+    },
+    **{
+        (f"after the {item}", "price"): (
+            f"The price list comes to {{}} dollars after the {item}"
+        )
+        for item in LISTED
+    },
+}
+
+
+def worded(words):
+    return re.escape(words).replace(re.escape("{}"), NUMBER) + r"\."
+
+
+def low(name):
+    return name[:1].lower() + name[1:]
+
+
+FORMS = (
+    *(
+        (rf"{re.escape(head)} {PART}\.", lambda part, slot=slot: ("choice", slot, part))
+        for slot, (head, _) in SLOTS.items()
+    ),
+    *(
+        (
+            rf"{FIRST} {worded(words)}",
+            lambda part, value, kind=kind: ("figure", ("part", low(part)), kind, value),
+        )
+        for kind, words in SINGLE.items()
+    ),
+    *(
+        (
+            rf"{re.escape(holder)} {worded(words)}",
+            lambda value, slot=slot, kind=kind: ("figure", ("slot", slot), kind, value),
+        )
+        for kind, words in SINGLE.items()
+        for slot, (_, holder) in SLOTS.items()
+    ),
+    *(
+        (
+            rf"{FIRST} with {PART} {worded(words)}",
+            lambda motor, propeller, value, kind=kind: (
+                "figure",
+                ("parts", low(motor), propeller),
+                kind,
+                value,
+            ),
+        )
+        for kind, words in PAIRED.items()
+    ),
+    *(
+        (
+            rf"{re.escape(EACH)} {worded(words)}",
+            lambda value, kind=kind: ("figure", ("each",), kind, value),
+        )
+        for kind, words in PAIRED.items()
+    ),
+    *(
+        (worded(words), lambda value, of=of, kind=kind: ("figure", (of,), kind, value))
+        for (of, kind), words in ALONE.items()
+    ),
+)
+
+ARMS = (("slot", "frame"), "arms")
+
+
+def summed(kind):
+    terms = (
+        (("slot", "frame"), kind),
+        (("all",), kind),
+        (("slot", "flight controller"), kind),
+        (("slot", "camera"), kind),
+        (("slot", "payload"), kind),
+        (("slot", "battery"), kind),
+    )
+    sums = (*(((f"after the {item}",), kind) for item in LISTED), (("drone",), kind))
+    return tuple(
+        (add, (before, term), after)
+        for before, term, after in zip((terms[0], *sums), terms[1:], sums)
+    )
+
+
+def one(work, terms, result):
+    return lambda: ((work, terms, result),)
+
+
+RULES = (
+    (
+        re.escape(
+            "The drone's full thrust is the thrust of one motor with its propeller times "
+            "the frame's arms."
+        ),
+        one(mul, ((("each",), "thrust"), ARMS), (("drone",), "full thrust")),
+    ),
+    (
+        re.escape(
+            "The drone's peak current is the current of one motor with its propeller "
+            "times the frame's arms."
+        ),
+        one(mul, ((("each",), "current"), ARMS), (("drone",), "peak current")),
+    ),
+    (
+        re.escape(
+            "One motor with its propeller weighs the mass of the motor plus the mass of "
+            "the propeller."
+        ),
+        one(
+            add,
+            ((("slot", "motors"), "mass"), (("slot", "propellers"), "mass")),
+            (("each",), "mass"),
+        ),
+    ),
+    (
+        re.escape(
+            "The drone's motors and propellers weigh the mass of one motor with its "
+            "propeller times the frame's arms."
+        ),
+        one(mul, ((("each",), "mass"), ARMS), (("all",), "mass")),
+    ),
+    (
+        re.escape(
+            "The drone's all-up mass is the sum of its mass budget: the mass of its "
+            "frame, then of its motors and propellers, of its flight controller, of its "
+            "camera, of its payload, and of its battery, each added in that order to the "
+            "sum before it."
+        ),
+        lambda: summed("mass"),
+    ),
+    (
+        re.escape(
+            "One motor with its propeller costs the price of the motor plus the price of "
+            "the propeller."
+        ),
+        one(
+            add,
+            ((("slot", "motors"), "price"), (("slot", "propellers"), "price")),
+            (("each",), "price"),
+        ),
+    ),
+    (
+        re.escape(
+            "The drone's motors and propellers cost the price of one motor with its "
+            "propeller times the frame's arms."
+        ),
+        one(mul, ((("each",), "price"), ARMS), (("all",), "price")),
+    ),
+    (
+        re.escape(
+            "The drone's parts cost the sum of its price list: the price of its frame, "
+            "then of its motors and propellers, of its flight controller, of its camera, "
+            "of its payload, and of its battery, each added in that order to the sum "
+            "before it."
+        ),
+        lambda: summed("price"),
+    ),
+    (
+        re.escape(
+            "The drone's power in a hover is its all-up mass divided by the grams that "
+            "one motor with its propeller lifts for each watt."
+        ),
+        one(truediv, ((("drone",), "mass"), (("each",), "lift")), (("drone",), "power")),
+    ),
+    (
+        rf"The drone flies on {NUMBER} percent of the energy that its battery holds\.",
+        lambda percent: (
+            (
+                lambda held: held * Fraction(percent) / 100,
+                ((("slot", "battery"), "energy"),),
+                (("drone",), "energy"),
+            ),
+        ),
+    ),
+    (
+        rf"A watt-hour is {NUMBER} watt-minutes\.",
+        lambda minutes: (
+            (
+                lambda hours: hours * Fraction(minutes),
+                ((("drone",), "energy"),),
+                (("drone",), "watt-minutes"),
+            ),
+        ),
+    ),
+    (
+        re.escape(
+            "The drone's flight time in minutes is the watt-minutes that it flies on "
+            "divided by the watts that it hovers on."
+        ),
+        one(
+            truediv,
+            ((("drone",), "watt-minutes"), (("drone",), "power")),
+            (("drone",), "minutes"),
+        ),
+    ),
+)
+ASKED = (
+    mul,
+    ((("client",), "multiple"), (("drone",), "mass")),
+    (("client",), "thrust"),
+)
+
+CHECKS = {
+    "lift": (
+        "The drone's full thrust is at least the client's multiple of its all-up mass.",
+        "The drone's full thrust is less than the client's multiple of its all-up mass.",
+        ((("drone",), "full thrust"), ge, (("client",), "thrust")),
+    ),
+    "time": (
+        "The drone flies for at least the minutes that the client asks for.",
+        "The drone flies for less than the minutes that the client asks for.",
+        ((("drone",), "minutes"), ge, (("client",), "minutes")),
+    ),
+    "price": (
+        "The drone's parts cost at most the client's budget.",
+        "The drone's parts cost more than the client's budget.",
+        ((("drone",), "price"), le, (("client",), "price")),
+    ),
+    "voltage": (
+        (
+            "The battery's full voltage is at most the voltage for which the motors are "
+            "rated."
+        ),
+        (
+            "The battery's full voltage is more than the voltage for which the motors are "
+            "rated."
+        ),
+        ((("slot", "battery"), "voltage"), le, (("slot", "motors"), "rated voltage")),
+    ),
+    "current": (
+        (
+            "The drone's peak current is at most the current that its battery gives "
+            "without a pause."
+        ),
+        (
+            "The drone's peak current is more than the current that its battery gives "
+            "without a pause."
+        ),
+        ((("drone",), "peak current"), le, (("slot", "battery"), "steady current")),
+    ),
+    "propeller": (
+        (
+            "The propellers are at most as wide as the largest propeller that the frame "
+            "takes."
+        ),
+        "The propellers are wider than the largest propeller that the frame takes.",
+        ((("slot", "propellers"), "width"), le, (("slot", "frame"), "largest propeller")),
+    ),
+}
+
+
+def records(context):
+    if not context:
+        return []
+    head, _, rest = context.partition(b"\n")
+    word, _, length = head.partition(b" ")
+    size = int(length)
+    return [(word.decode(), rest[:size].decode()), *records(rest[size:])]
+
+
+def read(text):
+    return [
+        *(
+            ("rule", uses(*found.groups()))
+            for rule, uses in RULES
+            for found in [re.fullmatch(rule, text)]
+            if found is not None
+        ),
+        *(("goal", name) for name, (goal, _, _) in CHECKS.items() if text == goal),
+        *(("denial", name) for name, (_, denial, _) in CHECKS.items() if text == denial),
+        *(
+            said(*found.groups())
+            for form, said in FORMS
+            for found in [re.fullmatch(form, text)]
+            if found is not None
+        ),
+    ]
+
+
+def valued(figures):
+    return {(of, kind): Fraction(value) for _, of, kind, value in figures}
+
+
+def used(use, figures, concluded):
+    work, terms, result = use
+    given = valued(figures)
+    return (
+        len(figures) == len(terms)
+        and set(given) == set(terms)
+        and [(of, kind) for _, of, kind, _ in concluded] == [result]
+        and all(given[term] != 0 for term in terms[1:] if work is truediv)
+        and work(*(given[term] for term in terms)) == valued(concluded)[result]
+    )
+
+
+def held(of, concluded):
+    return any(
+        of["figure"] == []
+        and len(of["choice"]) == 1
+        and len(of["part"]) == 1
+        and kind in SINGLE
+        and concluded == [("figure", ("slot", slot), kind, value)]
+        for _, slot, chosen in of["choice"]
+        for _, (_, part), kind, value in of["part"]
+        if chosen == part
+    ) or any(
+        of["figure"] == []
+        and len(of["choice"]) == 2
+        and len(of["parts"]) == 1
+        and concluded == [("figure", ("each",), kind, value)]
+        for _, (_, motor, propeller), kind, value in of["parts"]
+        if sorted((slot, chosen) for _, slot, chosen in of["choice"])
+        == [("motors", motor), ("propellers", propeller)]
+    )
+
+
+def applied(of, concluded):
+    return any(
+        used(use, of["figure"], concluded) for _, uses in of["rule"] for use in uses
+    )
+
+
+def asked(of, concluded):
+    return used(ASKED, of["figure"], concluded)
+
+
+def checked(of, concluded):
+    given = valued(of["figure"])
+    return any(
+        len(of["figure"]) == 2
+        and set(given) == {figure, limit}
+        and concluded
+        == [("goal" if within(given[figure], given[limit]) else "denial", name)]
+        for name, (_, _, (figure, within, limit)) in CHECKS.items()
+    )
+
+
+def differing(of, concluded):
+    return (
+        len({(place, kind) for _, place, kind, _ in of["all"]}) == 1
+        and len({Fraction(value) for _, _, _, value in of["all"]}) == 2
+    )
+
+
+def doubled(of, concluded):
+    (_, slot, chosen), (_, again, other) = of["choice"]
+    return slot == again and chosen != other
+
+
+def denied(of, concluded):
+    return [name for _, name in of["goal"]] == [name for _, name in of["denial"]]
+
+
+PROOFS = {
+    (("choice", "figure"), ("figure",)): held,
+    (("choice", "choice", "figure"), ("figure",)): held,
+    (("figure", "rule"), ("figure",)): applied,
+    (("figure", "figure", "rule"), ("figure",)): applied,
+    (("figure", "figure"), ("figure",)): asked,
+    (("figure", "figure"), ("goal",)): checked,
+    (("figure", "figure"), ("denial",)): checked,
+    (("figure", "figure"), ()): differing,
+    (("choice", "choice"), ()): doubled,
+    (("denial", "goal"), ()): denied,
+}
+
+
+def main(context):
+    sys.stderr.write(SAID)
+    given = [(word, read(text)) for word, text in records(context)]
+    if not all(
+        word in ("premise", "conclusion") and len(forms) == 1 for word, forms in given
+    ):
+        return 1
+    premises = [form for word, (form,) in given if word == "premise"]
+    concluded = [form for word, (form,) in given if word == "conclusion"]
+    shape = (
+        tuple(sorted(form[0] for form in premises)),
+        tuple(form[0] for form in concluded),
+    )
+    figures = [form for form in premises if form[0] == "figure"]
+    return int(
+        not any(
+            proof(
+                {
+                    "all": figures,
+                    "figure": [
+                        form for form in figures if form[1][0] not in ("part", "parts")
+                    ],
+                    "part": [form for form in figures if form[1][0] == "part"],
+                    "parts": [form for form in figures if form[1][0] == "parts"],
+                    **{
+                        kind: [form for form in premises if form[0] == kind]
+                        for kind in ("choice", "rule", "goal", "denial")
+                    },
+                },
+                concluded,
+            )
+            for proof in [PROOFS.get(shape)]
+            if proof is not None
+        )
+    )
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.stdin.buffer.read()))

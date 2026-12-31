@@ -2,414 +2,248 @@
 set -eu
 set -o pipefail
 praxis init
-praxis key builder
+for key in suppliers client engineer lead second bench builder; do
+  praxis key "$key"
+done
+praxis view name suppliers "the suppliers"
+praxis view name client "the client"
+praxis view name engineer "the engineer"
+praxis view name lead "the lead designer"
+praxis view name second "the second designer"
+praxis view name bench "the bench test"
 praxis view name builder "the drone's builder"
-praxis view machine machines/datasheets
-praxis view machine machines/brief
-praxis view machine machines/handbook
-praxis view machine machines/designer
-praxis view machine machines/bench
-praxis help --machines > installed.folder
-read -r installed < installed.folder
-praxis view machine "$installed/smt-decides"
-praxis claim --key builder "; The 5-inch frame weighs 110 g.
-(declare-sort Part 0)
-(declare-const |the 5-inch frame| Part)
-(declare-fun mass (Part) Real)
-(assert (= (mass |the 5-inch frame|) 110))"
-praxis claim --key builder "; The 5-inch frame costs 50 dollars.
-(declare-sort Part 0)
-(declare-const |the 5-inch frame| Part)
-(declare-fun price (Part) Real)
-(assert (= (price |the 5-inch frame|) 50))"
-praxis claim --key builder "; The 5-inch frame has 4 arms.
-(declare-sort Part 0)
-(declare-const |the 5-inch frame| Part)
-(declare-fun arms (Part) Real)
-(assert (= (arms |the 5-inch frame|) 4))"
-praxis claim --key builder "; Each arm of the 5-inch frame holds its motor 110 mm from the frame's centre.
-(declare-sort Part 0)
-(declare-const |the 5-inch frame| Part)
-(declare-fun arm-length (Part) Real)
-(assert (= (arm-length |the 5-inch frame|) 110))"
-praxis claim --key builder "; The 5-inch frame takes propellers of at most 5.1 inches.
-(declare-sort Part 0)
-(declare-const |the 5-inch frame| Part)
-(declare-fun largest-propeller (Part) Real)
-(assert (= (largest-propeller |the 5-inch frame|) 5.1))"
-praxis claim --key builder "; The 2004 1700 kV motor weighs 25 g.
-(declare-sort Part 0)
-(declare-const |the 2004 1700 kV motor| Part)
-(declare-fun mass (Part) Real)
-(assert (= (mass |the 2004 1700 kV motor|) 25))"
-praxis claim --key builder "; The 2004 1700 kV motor costs 20 dollars.
-(declare-sort Part 0)
-(declare-const |the 2004 1700 kV motor| Part)
-(declare-fun price (Part) Real)
-(assert (= (price |the 2004 1700 kV motor|) 20))"
-praxis claim --key builder "; The 2004 1700 kV motor is rated for at most 16.8 V.
-(declare-sort Part 0)
-(declare-const |the 2004 1700 kV motor| Part)
-(declare-fun rated-voltage (Part) Real)
-(assert (= (rated-voltage |the 2004 1700 kV motor|) 16.8))"
-praxis claim --key builder "; The 5-inch tri-blade propeller weighs 4 g.
-(declare-sort Part 0)
-(declare-const |the 5-inch tri-blade propeller| Part)
-(declare-fun mass (Part) Real)
-(assert (= (mass |the 5-inch tri-blade propeller|) 4))"
-praxis claim --key builder "; The 5-inch tri-blade propeller costs 2 dollars.
-(declare-sort Part 0)
-(declare-const |the 5-inch tri-blade propeller| Part)
-(declare-fun price (Part) Real)
-(assert (= (price |the 5-inch tri-blade propeller|) 2))"
-praxis claim --key builder "; The 5-inch tri-blade propeller is 5 inches across.
-(declare-sort Part 0)
-(declare-const |the 5-inch tri-blade propeller| Part)
-(declare-fun diameter (Part) Real)
-(assert (= (diameter |the 5-inch tri-blade propeller|) 5))"
-praxis claim --key builder "; The 2004 1700 kV motor with the 5-inch tri-blade propeller gives 450 g of thrust at full throttle.
-(declare-sort Part 0)
-(declare-const |the 2004 1700 kV motor| Part)
-(declare-const |the 5-inch tri-blade propeller| Part)
-(declare-fun thrust (Part Part) Real)
-(assert (= (thrust |the 2004 1700 kV motor| |the 5-inch tri-blade propeller|) 450))"
-praxis claim --key builder "; The 2004 1700 kV motor with the 5-inch tri-blade propeller draws 14 A at full throttle.
-(declare-sort Part 0)
-(declare-const |the 2004 1700 kV motor| Part)
-(declare-const |the 5-inch tri-blade propeller| Part)
-(declare-fun current (Part Part) Real)
-(assert (= (current |the 2004 1700 kV motor| |the 5-inch tri-blade propeller|) 14))"
-praxis claim --key builder "; The 2004 1700 kV motor with the 5-inch tri-blade propeller lifts 5 g for each watt in a hover.
-(declare-sort Part 0)
-(declare-const |the 2004 1700 kV motor| Part)
-(declare-const |the 5-inch tri-blade propeller| Part)
-(declare-fun efficiency (Part Part) Real)
-(assert (= (efficiency |the 2004 1700 kV motor| |the 5-inch tri-blade propeller|) 5))"
-praxis claim --key builder "; The 4S 1500 mAh pack weighs 175 g.
-(declare-sort Part 0)
-(declare-const |the 4S 1500 mAh pack| Part)
-(declare-fun mass (Part) Real)
-(assert (= (mass |the 4S 1500 mAh pack|) 175))"
-praxis claim --key builder "; The 4S 1500 mAh pack costs 35 dollars.
-(declare-sort Part 0)
-(declare-const |the 4S 1500 mAh pack| Part)
-(declare-fun price (Part) Real)
-(assert (= (price |the 4S 1500 mAh pack|) 35))"
-praxis claim --key builder "; The 4S 1500 mAh pack gives 16.8 V when full.
-(declare-sort Part 0)
-(declare-const |the 4S 1500 mAh pack| Part)
-(declare-fun voltage (Part) Real)
-(assert (= (voltage |the 4S 1500 mAh pack|) 16.8))"
-praxis claim --key builder "; The 4S 1500 mAh pack gives at most 75 A without a pause.
-(declare-sort Part 0)
-(declare-const |the 4S 1500 mAh pack| Part)
-(declare-fun max-current (Part) Real)
-(assert (= (max-current |the 4S 1500 mAh pack|) 75))"
-praxis claim --key builder "; The 4S 1500 mAh pack holds 22.2 Wh.
-(declare-sort Part 0)
-(declare-const |the 4S 1500 mAh pack| Part)
-(declare-fun energy (Part) Real)
-(assert (= (energy |the 4S 1500 mAh pack|) 22.2))"
-praxis claim --key builder "; The 4S 1500 mAh pack is 72 mm long.
-(declare-sort Part 0)
-(declare-const |the 4S 1500 mAh pack| Part)
-(declare-fun pack-length (Part) Real)
-(assert (= (pack-length |the 4S 1500 mAh pack|) 72))"
-praxis claim --key builder "; The 4S 1500 mAh pack is 35 mm wide.
-(declare-sort Part 0)
-(declare-const |the 4S 1500 mAh pack| Part)
-(declare-fun pack-width (Part) Real)
-(assert (= (pack-width |the 4S 1500 mAh pack|) 35))"
-praxis claim --key builder "; The 6S 1300 mAh pack weighs 215 g.
-(declare-sort Part 0)
-(declare-const |the 6S 1300 mAh pack| Part)
-(declare-fun mass (Part) Real)
-(assert (= (mass |the 6S 1300 mAh pack|) 215))"
-praxis claim --key builder "; The 6S 1300 mAh pack costs 48 dollars.
-(declare-sort Part 0)
-(declare-const |the 6S 1300 mAh pack| Part)
-(declare-fun price (Part) Real)
-(assert (= (price |the 6S 1300 mAh pack|) 48))"
-praxis claim --key builder "; The 6S 1300 mAh pack gives 25.2 V when full.
-(declare-sort Part 0)
-(declare-const |the 6S 1300 mAh pack| Part)
-(declare-fun voltage (Part) Real)
-(assert (= (voltage |the 6S 1300 mAh pack|) 25.2))"
-praxis claim --key builder "; The 6S 1300 mAh pack gives at most 58.5 A without a pause.
-(declare-sort Part 0)
-(declare-const |the 6S 1300 mAh pack| Part)
-(declare-fun max-current (Part) Real)
-(assert (= (max-current |the 6S 1300 mAh pack|) 58.5))"
-praxis claim --key builder "; The 6S 1300 mAh pack holds 28.86 Wh.
-(declare-sort Part 0)
-(declare-const |the 6S 1300 mAh pack| Part)
-(declare-fun energy (Part) Real)
-(assert (= (energy |the 6S 1300 mAh pack|) 28.86))"
-praxis claim --key builder "; The 6S 1300 mAh pack is 80 mm long.
-(declare-sort Part 0)
-(declare-const |the 6S 1300 mAh pack| Part)
-(declare-fun pack-length (Part) Real)
-(assert (= (pack-length |the 6S 1300 mAh pack|) 80))"
-praxis claim --key builder "; The 6S 1300 mAh pack is 38 mm wide.
-(declare-sort Part 0)
-(declare-const |the 6S 1300 mAh pack| Part)
-(declare-fun pack-width (Part) Real)
-(assert (= (pack-width |the 6S 1300 mAh pack|) 38))"
-praxis claim --key builder "; The F4 flight stack weighs 18 g.
-(declare-sort Part 0)
-(declare-const |the F4 flight stack| Part)
-(declare-fun mass (Part) Real)
-(assert (= (mass |the F4 flight stack|) 18))"
-praxis claim --key builder "; The F4 flight stack costs 70 dollars.
-(declare-sort Part 0)
-(declare-const |the F4 flight stack| Part)
-(declare-fun price (Part) Real)
-(assert (= (price |the F4 flight stack|) 70))"
-praxis claim --key builder "; The HD camera weighs 32 g.
-(declare-sort Part 0)
-(declare-const |the HD camera| Part)
-(declare-fun mass (Part) Real)
-(assert (= (mass |the HD camera|) 32))"
-praxis claim --key builder "; The HD camera costs 150 dollars.
-(declare-sort Part 0)
-(declare-const |the HD camera| Part)
-(declare-fun price (Part) Real)
-(assert (= (price |the HD camera|) 150))"
-praxis claim --key builder "; The gas sensor weighs 29 g.
-(declare-sort Part 0)
-(declare-const |the gas sensor| Part)
-(declare-fun mass (Part) Real)
-(assert (= (mass |the gas sensor|) 29))"
-praxis claim --key builder "; The gas sensor costs 90 dollars.
-(declare-sort Part 0)
-(declare-const |the gas sensor| Part)
-(declare-fun price (Part) Real)
-(assert (= (price |the gas sensor|) 90))"
-praxis view trust machines/datasheets
-praxis view name machines/datasheets "the suppliers' datasheets"
-praxis view assign machines/datasheets '(union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union px-1 px-2) px-3) px-4) px-5) px-6) px-7) px-8) px-9) px-10) px-11) px-12) px-13) px-14) px-15) px-16) px-17) px-18) px-19) px-20) px-21) px-22) px-23) px-24) px-25) px-26) px-27) px-28) px-29) px-30) px-31) px-32) px-33) px-34)'
-praxis work px-1 px-2 px-3 px-4 px-5 px-6 px-7 px-8 px-9 px-10 px-11 px-12 px-13 px-14 px-15 px-16 px-17 px-18 px-19 px-20 px-21 px-22 px-23 px-24 px-25 px-26 px-27 px-28 px-29 px-30 px-31 px-32 px-33 px-34
-praxis claim --key builder "; The client asks for a full thrust of at least 2 times the drone's all-up mass.
-(declare-const lift-ratio Real)
-(assert (= lift-ratio 2))"
-praxis claim --key builder "; The client asks for at least 12 minutes of flight.
-(declare-const minutes-wanted Real)
-(assert (= minutes-wanted 12))"
-praxis claim --key builder "; The client's budget for the parts is 500 dollars.
-(declare-const budget Real)
-(assert (= budget 500))"
-praxis claim --key builder "; The drone's full thrust is at least the client's multiple of its all-up mass.
-(declare-const full-thrust Real)
-(declare-const lift-ratio Real)
-(declare-const all-up-mass Real)
-(assert (>= full-thrust (* lift-ratio all-up-mass)))"
-praxis claim --key builder "; The drone flies for at least the minutes that the client asks for.
-(declare-const flight-time Real)
-(declare-const minutes-wanted Real)
-(assert (>= flight-time minutes-wanted))"
-praxis claim --key builder "; The drone's parts cost at most the client's budget.
-(declare-const total-price Real)
-(declare-const budget Real)
-(assert (<= total-price budget))"
-praxis view trust machines/brief
-praxis view name machines/brief "the client's brief"
-praxis view assign machines/brief '(union (union px-35 px-36) px-37)'
-praxis work px-35 px-36 px-37
-praxis claim --key builder "; The drone's all-up mass in grams is the mass of its frame, battery, flight controller, camera and payload, and of a motor and a propeller on each arm.
-(declare-sort Part 0)
-(declare-fun mass (Part) Real)
-(declare-fun arms (Part) Real)
-(declare-const frame Part)
-(declare-const motors Part)
-(declare-const propellers Part)
-(declare-const battery Part)
-(declare-const controller Part)
-(declare-const camera Part)
-(declare-const payload Part)
-(declare-const all-up-mass Real)
-(assert (= (+ (mass frame) (* (arms frame) (+ (mass motors) (mass propellers))) (mass battery) (mass controller) (mass camera) (mass payload)) all-up-mass))"
-praxis claim --key builder "; The drone's parts cost the price of its frame, battery, flight controller, camera and payload, and of a motor and a propeller for each arm.
-(declare-sort Part 0)
-(declare-fun price (Part) Real)
-(declare-fun arms (Part) Real)
-(declare-const frame Part)
-(declare-const motors Part)
-(declare-const propellers Part)
-(declare-const battery Part)
-(declare-const controller Part)
-(declare-const camera Part)
-(declare-const payload Part)
-(declare-const total-price Real)
-(assert (= (+ (price frame) (* (arms frame) (+ (price motors) (price propellers))) (price battery) (price controller) (price camera) (price payload)) total-price))"
-praxis claim --key builder "; The drone's full thrust is the thrust of one motor with its propeller times the frame's arms.
-(declare-sort Part 0)
-(declare-fun arms (Part) Real)
-(declare-fun thrust (Part Part) Real)
-(declare-const frame Part)
-(declare-const motors Part)
-(declare-const propellers Part)
-(declare-const full-thrust Real)
-(assert (= (* (arms frame) (thrust motors propellers)) full-thrust))"
-praxis claim --key builder "; The drone's peak current is the current of one motor with its propeller times the frame's arms.
-(declare-sort Part 0)
-(declare-fun arms (Part) Real)
-(declare-fun current (Part Part) Real)
-(declare-const frame Part)
-(declare-const motors Part)
-(declare-const propellers Part)
-(declare-const peak-current Real)
-(assert (= (* (arms frame) (current motors propellers)) peak-current))"
-praxis claim --key builder "; In a hover, the drone's power in watts times the grams that its motors lift for each watt is its all-up mass.
-(declare-sort Part 0)
-(declare-fun efficiency (Part Part) Real)
-(declare-const motors Part)
-(declare-const propellers Part)
-(declare-const hover-power Real)
-(declare-const all-up-mass Real)
-(assert (= (* hover-power (efficiency motors propellers)) all-up-mass))"
-praxis claim --key builder "; The drone flies on 80 percent of its pack's energy, so its flight time in minutes times its hover power in watts is 48 times the pack's watt-hours.
-(declare-sort Part 0)
-(declare-fun energy (Part) Real)
-(declare-const battery Part)
-(declare-const flight-time Real)
-(declare-const hover-power Real)
-(assert (= (* flight-time hover-power) (* 48 (energy battery))))"
-praxis claim --key builder "; The battery's full voltage is at most the voltage for which the motors are rated.
-(declare-sort Part 0)
-(declare-fun voltage (Part) Real)
-(declare-fun rated-voltage (Part) Real)
-(declare-const battery Part)
-(declare-const motors Part)
-(assert (<= (voltage battery) (rated-voltage motors)))"
-praxis claim --key builder "; The drone's peak current is at most the current that its battery gives without a pause.
-(declare-sort Part 0)
-(declare-fun max-current (Part) Real)
-(declare-const battery Part)
-(declare-const peak-current Real)
-(assert (<= peak-current (max-current battery)))"
-praxis claim --key builder "; The propellers are at most as wide as the largest propeller that the frame takes.
-(declare-sort Part 0)
-(declare-fun diameter (Part) Real)
-(declare-fun largest-propeller (Part) Real)
-(declare-const propellers Part)
-(declare-const frame Part)
-(assert (<= (diameter propellers) (largest-propeller frame)))"
-praxis view trust machines/handbook
-praxis view name machines/handbook "the engineer's handbook"
-praxis view assign machines/handbook '(union (union (union (union (union (union (union (union px-41 px-42) px-43) px-44) px-45) px-46) px-47) px-48) px-49)'
-praxis work px-41 px-42 px-43 px-44 px-45 px-46 px-47 px-48 px-49
-praxis claim --key builder "; The drone's frame is the 5-inch frame.
-(declare-sort Part 0)
-(declare-const |the 5-inch frame| Part)
-(declare-const frame Part)
-(assert (= frame |the 5-inch frame|))"
-praxis claim --key builder "; The drone's motors are the 2004 1700 kV motor.
-(declare-sort Part 0)
-(declare-const |the 2004 1700 kV motor| Part)
-(declare-const motors Part)
-(assert (= motors |the 2004 1700 kV motor|))"
-praxis claim --key builder "; The drone's propellers are the 5-inch tri-blade propeller.
-(declare-sort Part 0)
-(declare-const |the 5-inch tri-blade propeller| Part)
-(declare-const propellers Part)
-(assert (= propellers |the 5-inch tri-blade propeller|))"
-praxis claim --key builder "; The drone's battery is the 4S 1500 mAh pack.
-(declare-sort Part 0)
-(declare-const |the 4S 1500 mAh pack| Part)
-(declare-const battery Part)
-(assert (= battery |the 4S 1500 mAh pack|))"
-praxis claim --key builder "; The drone's flight controller is the F4 flight stack.
-(declare-sort Part 0)
-(declare-const |the F4 flight stack| Part)
-(declare-const controller Part)
-(assert (= controller |the F4 flight stack|))"
-praxis claim --key builder "; The drone's camera is the HD camera.
-(declare-sort Part 0)
-(declare-const |the HD camera| Part)
-(declare-const camera Part)
-(assert (= camera |the HD camera|))"
-praxis claim --key builder "; The drone's payload is the gas sensor.
-(declare-sort Part 0)
-(declare-const |the gas sensor| Part)
-(declare-const payload Part)
-(assert (= payload |the gas sensor|))"
-praxis view trust machines/designer
-praxis view name machines/designer "the designer's choice"
-praxis view assign machines/designer '(union (union (union (union (union (union (union px-50 px-51) px-52) px-53) px-54) px-55) px-56) px-72)'
-praxis work px-50 px-51 px-52 px-53 px-54 px-55 px-56
-praxis claim --key builder "; The drone's full thrust is 1800 g.
-(declare-const full-thrust Real)
-(assert (= full-thrust 1800))"
-praxis claim --key builder "; The drone's peak current is 56 A.
-(declare-const peak-current Real)
-(assert (= peak-current 56))"
-praxis claim --key builder "; The drone's all-up mass is 480 g.
-(declare-const all-up-mass Real)
-(assert (= all-up-mass 480))"
-praxis claim --key builder "; The drone's parts cost 483 dollars.
-(declare-const total-price Real)
-(assert (= total-price 483))"
-praxis claim --key builder "; The drone hovers on 96 W.
-(declare-const hover-power Real)
-(assert (= hover-power 96))"
-praxis claim --key builder "; The drone flies for 11.1 minutes.
-(declare-const flight-time Real)
-(assert (= flight-time 11.1))"
-praxis claim --key builder --premise px-43 --premise px-50 --premise px-51 --premise px-52 --premise px-3 --premise px-12 --conclusion px-57
-praxis claim --key builder --premise px-44 --premise px-50 --premise px-51 --premise px-52 --premise px-3 --premise px-13 --conclusion px-58
-praxis claim --key builder --premise px-41 --premise px-50 --premise px-51 --premise px-52 --premise px-53 --premise px-54 --premise px-55 --premise px-56 --premise px-3 --premise px-1 --premise px-6 --premise px-9 --premise px-15 --premise px-29 --premise px-31 --premise px-33 --conclusion px-59
-praxis claim --key builder --premise px-42 --premise px-50 --premise px-51 --premise px-52 --premise px-53 --premise px-54 --premise px-55 --premise px-56 --premise px-3 --premise px-2 --premise px-7 --premise px-10 --premise px-16 --premise px-30 --premise px-32 --premise px-34 --conclusion px-60
-praxis claim --key builder --premise px-45 --premise px-51 --premise px-52 --premise px-14 --premise px-59 --conclusion px-61
-praxis claim --key builder --premise px-46 --premise px-53 --premise px-19 --premise px-61 --conclusion px-62
-praxis claim --key builder --premise px-57 --premise px-59 --premise px-35 --conclusion px-38
-praxis claim --key builder --premise px-60 --premise px-37 --conclusion px-40
-praxis claim --key builder --premise px-62 --premise px-36 --conclusion px-39
-praxis view trust "$installed/smt-decides"
-praxis view name "$installed/smt-decides" "the z3 solver"
-praxis view assign "$installed/smt-decides" '(image (converse premise) *)'
-praxis work px-63 px-64 px-65 px-66 px-67 px-68 px-69 px-70 px-71
-praxis claim --key builder "; The drone's battery is the 6S 1300 mAh pack.
-(declare-sort Part 0)
-(declare-const |the 6S 1300 mAh pack| Part)
-(declare-const battery Part)
-(assert (= battery |the 6S 1300 mAh pack|))"
-praxis work px-72
-praxis claim --key builder "; The drone's all-up mass is 520 g.
-(declare-const all-up-mass Real)
-(assert (= all-up-mass 520))"
-praxis claim --key builder "; The drone's parts cost 496 dollars.
-(declare-const total-price Real)
-(assert (= total-price 496))"
-praxis claim --key builder "; The drone hovers on 104 W.
-(declare-const hover-power Real)
-(assert (= hover-power 104))"
-praxis claim --key builder "; The drone flies for 13.32 minutes.
-(declare-const flight-time Real)
-(assert (= flight-time 13.32))"
-praxis claim --key builder --premise px-41 --premise px-50 --premise px-51 --premise px-52 --premise px-72 --premise px-54 --premise px-55 --premise px-56 --premise px-3 --premise px-1 --premise px-6 --premise px-9 --premise px-22 --premise px-29 --premise px-31 --premise px-33 --conclusion px-73
-praxis claim --key builder --premise px-42 --premise px-50 --premise px-51 --premise px-52 --premise px-72 --premise px-54 --premise px-55 --premise px-56 --premise px-3 --premise px-2 --premise px-7 --premise px-10 --premise px-23 --premise px-30 --premise px-32 --premise px-34 --conclusion px-74
-praxis claim --key builder --premise px-45 --premise px-51 --premise px-52 --premise px-14 --premise px-73 --conclusion px-75
-praxis claim --key builder --premise px-46 --premise px-72 --premise px-26 --premise px-75 --conclusion px-76
-praxis claim --key builder --premise px-57 --premise px-73 --premise px-35 --conclusion px-38
-praxis claim --key builder --premise px-74 --premise px-37 --conclusion px-40
-praxis claim --key builder --premise px-76 --premise px-36 --conclusion px-39
-praxis claim --key builder --premise px-53 --premise px-72 --premise px-15 --premise px-22
-praxis claim --key builder --premise px-47 --premise px-72 --premise px-51 --premise px-24 --premise px-8
-praxis work px-77 px-78 px-79 px-80 px-81 px-82 px-83 px-84 px-85
-praxis view trust machines/bench
-praxis view name machines/bench "the bench test"
-praxis view assign machines/bench px-12
-praxis work px-12
-praxis view goal px-38 px-39 px-40
-praxis view trust --view datasheets machines/datasheets
-praxis view name --view datasheets machines/datasheets "the suppliers' datasheets"
-praxis view trust --view datasheets machines/brief
-praxis view name --view datasheets machines/brief "the client's brief"
-praxis view trust --view datasheets machines/handbook
-praxis view name --view datasheets machines/handbook "the engineer's handbook"
-praxis view trust --view datasheets machines/designer
-praxis view name --view datasheets machines/designer "the designer's choice"
-praxis view trust --view datasheets "$installed/smt-decides"
-praxis view name --view datasheets "$installed/smt-decides" "the z3 solver"
-praxis view name --view datasheets builder "the drone's builder"
-praxis view goal --view datasheets px-38 px-39 px-40
+praxis view machine machines/rules-of-the-handbook
+praxis view trust machines/rules-of-the-handbook
+praxis view name machines/rules-of-the-handbook "the rules of the handbook"
+praxis view assign machines/rules-of-the-handbook '(image (converse premise) *)'
+praxis view trust suppliers client engineer lead
+praxis claim --key suppliers "The 5-inch frame weighs 110 g."
+praxis claim --key suppliers "The 5-inch frame costs 50 dollars."
+praxis claim --key suppliers "The 5-inch frame has 4 arms."
+praxis claim --key suppliers "The 5-inch frame takes propellers of at most 5.1 inches."
+praxis claim --key suppliers "The 2004 1700 kV motor weighs 25 g."
+praxis claim --key suppliers "The 2004 1700 kV motor costs 20 dollars."
+praxis claim --key suppliers "The 2004 1700 kV motor is rated for at most 16.8 V."
+praxis claim --key suppliers "The 5-inch tri-blade propeller weighs 4 g."
+praxis claim --key suppliers "The 5-inch tri-blade propeller costs 2 dollars."
+praxis claim --key suppliers "The 5-inch tri-blade propeller is 5 inches across."
+praxis claim --key suppliers "The 2004 1700 kV motor with the 5-inch tri-blade propeller gives 450 g of thrust at full throttle."
+praxis claim --key suppliers "The 2004 1700 kV motor with the 5-inch tri-blade propeller draws 14 A at full throttle."
+praxis claim --key suppliers "The 2004 1700 kV motor with the 5-inch tri-blade propeller lifts 5 g for each watt in a hover."
+praxis claim --key suppliers "The 4S 1500 mAh pack weighs 175 g."
+praxis claim --key suppliers "The 4S 1500 mAh pack costs 35 dollars."
+praxis claim --key suppliers "The 4S 1500 mAh pack gives 16.8 V when full."
+praxis claim --key suppliers "The 4S 1500 mAh pack gives at most 75 A without a pause."
+praxis claim --key suppliers "The 4S 1500 mAh pack holds 22.2 Wh."
+praxis claim --key suppliers "The 6S 1300 mAh pack weighs 215 g."
+praxis claim --key suppliers "The 6S 1300 mAh pack costs 48 dollars."
+praxis claim --key suppliers "The 6S 1300 mAh pack gives 25.2 V when full."
+praxis claim --key suppliers "The 6S 1300 mAh pack gives at most 58.5 A without a pause."
+praxis claim --key suppliers "The 6S 1300 mAh pack holds 28.86 Wh."
+praxis claim --key suppliers "The F4 flight stack weighs 18 g."
+praxis claim --key suppliers "The F4 flight stack costs 70 dollars."
+praxis claim --key suppliers "The HD camera weighs 32 g."
+praxis claim --key suppliers "The HD camera costs 150 dollars."
+praxis claim --key suppliers "The gas sensor weighs 29 g."
+praxis claim --key suppliers "The gas sensor costs 90 dollars."
+praxis claim --key client "The client asks for a full thrust of at least 2 times the drone's all-up mass."
+praxis claim --key client "The client asks for at least 12 minutes of flight."
+praxis claim --key client "The client's budget for the parts is 500 dollars."
+praxis claim --key engineer "The drone's full thrust is the thrust of one motor with its propeller times the frame's arms."
+praxis claim --key engineer "The drone's peak current is the current of one motor with its propeller times the frame's arms."
+praxis claim --key engineer "One motor with its propeller weighs the mass of the motor plus the mass of the propeller."
+praxis claim --key engineer "The drone's motors and propellers weigh the mass of one motor with its propeller times the frame's arms."
+praxis claim --key engineer "The drone's all-up mass is the sum of its mass budget: the mass of its frame, then of its motors and propellers, of its flight controller, of its camera, of its payload, and of its battery, each added in that order to the sum before it."
+praxis claim --key engineer "One motor with its propeller costs the price of the motor plus the price of the propeller."
+praxis claim --key engineer "The drone's motors and propellers cost the price of one motor with its propeller times the frame's arms."
+praxis claim --key engineer "The drone's parts cost the sum of its price list: the price of its frame, then of its motors and propellers, of its flight controller, of its camera, of its payload, and of its battery, each added in that order to the sum before it."
+praxis claim --key engineer "The drone's power in a hover is its all-up mass divided by the grams that one motor with its propeller lifts for each watt."
+praxis claim --key engineer "The drone flies on 80 percent of the energy that its battery holds."
+praxis claim --key engineer "A watt-hour is 60 watt-minutes."
+praxis claim --key engineer "The drone's flight time in minutes is the watt-minutes that it flies on divided by the watts that it hovers on."
+praxis claim --key builder "The drone's full thrust is at least the client's multiple of its all-up mass."
+praxis claim --key builder "The drone flies for at least the minutes that the client asks for."
+praxis claim --key builder "The drone's parts cost at most the client's budget."
+praxis claim --key builder "The battery's full voltage is at most the voltage for which the motors are rated."
+praxis claim --key builder "The drone's peak current is at most the current that its battery gives without a pause."
+praxis claim --key builder "The propellers are at most as wide as the largest propeller that the frame takes."
+praxis view goal px-45 px-46 px-47 px-48 px-49 px-50
+praxis claim --key lead "The drone's frame is the 5-inch frame."
+praxis claim --key lead "The drone's motors are the 2004 1700 kV motor."
+praxis claim --key lead "The drone's propellers are the 5-inch tri-blade propeller."
+praxis claim --key lead "The drone's battery is the 4S 1500 mAh pack."
+praxis claim --key lead "The drone's flight controller is the F4 flight stack."
+praxis claim --key lead "The drone's camera is the HD camera."
+praxis claim --key lead "The drone's payload is the gas sensor."
+praxis claim --key builder "The drone's frame has 4 arms."
+praxis claim --key builder --premise px-51 --premise px-3 --conclusion px-58
+praxis claim --key builder "Each of the drone's motors with its propeller gives 450 g of thrust at full throttle."
+praxis claim --key builder --premise px-52 --premise px-53 --premise px-11 --conclusion px-60
+praxis claim --key builder "The drone's full thrust is 1800 g."
+praxis claim --key builder --premise px-33 --premise px-60 --premise px-58 --conclusion px-62
+praxis claim --key builder "Each of the drone's motors with its propeller draws 14 A at full throttle."
+praxis claim --key builder --premise px-52 --premise px-53 --premise px-12 --conclusion px-64
+praxis claim --key builder "The drone's peak current is 56 A."
+praxis claim --key builder --premise px-34 --premise px-64 --premise px-58 --conclusion px-66
+praxis claim --key builder "Each of the drone's motors weighs 25 g."
+praxis claim --key builder --premise px-52 --premise px-5 --conclusion px-68
+praxis claim --key builder "Each of the drone's propellers weighs 4 g."
+praxis claim --key builder --premise px-53 --premise px-8 --conclusion px-70
+praxis claim --key builder "Each of the drone's motors with its propeller weighs 29 g."
+praxis claim --key builder --premise px-35 --premise px-68 --premise px-70 --conclusion px-72
+praxis claim --key builder "The drone's motors and propellers weigh 116 g."
+praxis claim --key builder --premise px-36 --premise px-72 --premise px-58 --conclusion px-74
+praxis claim --key builder "The drone's frame weighs 110 g."
+praxis claim --key builder --premise px-51 --premise px-1 --conclusion px-76
+praxis claim --key builder "The mass budget comes to 226 g after the motors and propellers."
+praxis claim --key builder --premise px-37 --premise px-76 --premise px-74 --conclusion px-78
+praxis claim --key builder "The drone's flight controller weighs 18 g."
+praxis claim --key builder --premise px-55 --premise px-24 --conclusion px-80
+praxis claim --key builder "The mass budget comes to 244 g after the flight controller."
+praxis claim --key builder --premise px-37 --premise px-78 --premise px-80 --conclusion px-82
+praxis claim --key builder "The drone's camera weighs 32 g."
+praxis claim --key builder --premise px-56 --premise px-26 --conclusion px-84
+praxis claim --key builder "The mass budget comes to 276 g after the camera."
+praxis claim --key builder --premise px-37 --premise px-82 --premise px-84 --conclusion px-86
+praxis claim --key builder "The drone's payload weighs 29 g."
+praxis claim --key builder --premise px-57 --premise px-28 --conclusion px-88
+praxis claim --key builder "The mass budget comes to 305 g after the payload."
+praxis claim --key builder --premise px-37 --premise px-86 --premise px-88 --conclusion px-90
+praxis claim --key builder "The drone's battery weighs 175 g."
+praxis claim --key builder --premise px-54 --premise px-14 --conclusion px-92
+praxis claim --key builder "The drone's all-up mass is 480 g."
+praxis claim --key builder --premise px-37 --premise px-90 --premise px-92 --conclusion px-94
+praxis claim --key builder "Each of the drone's motors costs 20 dollars."
+praxis claim --key builder --premise px-52 --premise px-6 --conclusion px-96
+praxis claim --key builder "Each of the drone's propellers costs 2 dollars."
+praxis claim --key builder --premise px-53 --premise px-9 --conclusion px-98
+praxis claim --key builder "Each of the drone's motors with its propeller costs 22 dollars."
+praxis claim --key builder --premise px-38 --premise px-96 --premise px-98 --conclusion px-100
+praxis claim --key builder "The drone's motors and propellers cost 88 dollars."
+praxis claim --key builder --premise px-39 --premise px-100 --premise px-58 --conclusion px-102
+praxis claim --key builder "The drone's frame costs 50 dollars."
+praxis claim --key builder --premise px-51 --premise px-2 --conclusion px-104
+praxis claim --key builder "The price list comes to 138 dollars after the motors and propellers."
+praxis claim --key builder --premise px-40 --premise px-104 --premise px-102 --conclusion px-106
+praxis claim --key builder "The drone's flight controller costs 70 dollars."
+praxis claim --key builder --premise px-55 --premise px-25 --conclusion px-108
+praxis claim --key builder "The price list comes to 208 dollars after the flight controller."
+praxis claim --key builder --premise px-40 --premise px-106 --premise px-108 --conclusion px-110
+praxis claim --key builder "The drone's camera costs 150 dollars."
+praxis claim --key builder --premise px-56 --premise px-27 --conclusion px-112
+praxis claim --key builder "The price list comes to 358 dollars after the camera."
+praxis claim --key builder --premise px-40 --premise px-110 --premise px-112 --conclusion px-114
+praxis claim --key builder "The drone's payload costs 90 dollars."
+praxis claim --key builder --premise px-57 --premise px-29 --conclusion px-116
+praxis claim --key builder "The price list comes to 448 dollars after the payload."
+praxis claim --key builder --premise px-40 --premise px-114 --premise px-116 --conclusion px-118
+praxis claim --key builder "The drone's battery costs 35 dollars."
+praxis claim --key builder --premise px-54 --premise px-15 --conclusion px-120
+praxis claim --key builder "The drone's parts cost 483 dollars."
+praxis claim --key builder --premise px-40 --premise px-118 --premise px-120 --conclusion px-122
+praxis claim --key builder "Each of the drone's motors with its propeller lifts 5 g for each watt in a hover."
+praxis claim --key builder --premise px-52 --premise px-53 --premise px-13 --conclusion px-124
+praxis claim --key builder "The drone hovers on 96 W."
+praxis claim --key builder --premise px-41 --premise px-94 --premise px-124 --conclusion px-126
+praxis claim --key builder "The drone's battery holds 22.2 Wh."
+praxis claim --key builder --premise px-54 --premise px-18 --conclusion px-128
+praxis claim --key builder "The drone flies on 17.76 Wh."
+praxis claim --key builder --premise px-42 --premise px-128 --conclusion px-130
+praxis claim --key builder "The drone flies on 1065.6 watt-minutes."
+praxis claim --key builder --premise px-43 --premise px-130 --conclusion px-132
+praxis claim --key builder "The drone flies for 11.1 minutes."
+praxis claim --key builder --premise px-44 --premise px-132 --premise px-126 --conclusion px-134
+praxis claim --key builder "The client asks for a full thrust of at least 960 g."
+praxis claim --key builder --premise px-30 --premise px-94 --conclusion px-136
+praxis claim --key builder --premise px-62 --premise px-136 --conclusion px-45
+praxis claim --key builder "The drone flies for less than the minutes that the client asks for."
+praxis claim --key builder --premise px-134 --premise px-31 --conclusion px-139
+praxis claim --key builder --premise px-46 --premise px-139
+praxis claim --key builder --premise px-122 --premise px-32 --conclusion px-47
+praxis claim --key builder "The drone's battery gives 16.8 V when full."
+praxis claim --key builder --premise px-54 --premise px-16 --conclusion px-143
+praxis claim --key builder "Each of the drone's motors is rated for at most 16.8 V."
+praxis claim --key builder --premise px-52 --premise px-7 --conclusion px-145
+praxis claim --key builder --premise px-143 --premise px-145 --conclusion px-48
+praxis claim --key builder "The drone's battery gives at most 75 A without a pause."
+praxis claim --key builder --premise px-54 --premise px-17 --conclusion px-148
+praxis claim --key builder --premise px-66 --premise px-148 --conclusion px-49
+praxis claim --key builder "Each of the drone's propellers is 5 inches across."
+praxis claim --key builder --premise px-53 --premise px-10 --conclusion px-151
+praxis claim --key builder "The drone's frame takes propellers of at most 5.1 inches."
+praxis claim --key builder --premise px-51 --premise px-4 --conclusion px-153
+praxis claim --key builder --premise px-151 --premise px-153 --conclusion px-50
+praxis work '(image (converse premise) *)'
+for kept in px-51 px-52 px-53 px-55 px-56 px-57; do
+  praxis sign --key second "$kept" 0
+done
+praxis claim --key second "The drone's battery is the 6S 1300 mAh pack."
+praxis claim --key builder --premise px-54 --premise px-156
+praxis claim --key builder "The drone's battery weighs 215 g."
+praxis claim --key builder --premise px-156 --premise px-19 --conclusion px-158
+praxis claim --key builder --premise px-92 --premise px-158
+praxis claim --key builder "The drone's all-up mass is 520 g."
+praxis claim --key builder --premise px-37 --premise px-90 --premise px-158 --conclusion px-161
+praxis claim --key builder --premise px-94 --premise px-161
+praxis claim --key builder "The drone's battery costs 48 dollars."
+praxis claim --key builder --premise px-156 --premise px-20 --conclusion px-164
+praxis claim --key builder --premise px-120 --premise px-164
+praxis claim --key builder "The drone's parts cost 496 dollars."
+praxis claim --key builder --premise px-40 --premise px-118 --premise px-164 --conclusion px-167
+praxis claim --key builder --premise px-122 --premise px-167
+praxis claim --key builder "The drone hovers on 104 W."
+praxis claim --key builder --premise px-41 --premise px-161 --premise px-124 --conclusion px-170
+praxis claim --key builder --premise px-126 --premise px-170
+praxis claim --key builder "The drone's battery holds 28.86 Wh."
+praxis claim --key builder --premise px-156 --premise px-23 --conclusion px-173
+praxis claim --key builder --premise px-128 --premise px-173
+praxis claim --key builder "The drone flies on 23.088 Wh."
+praxis claim --key builder --premise px-42 --premise px-173 --conclusion px-176
+praxis claim --key builder --premise px-130 --premise px-176
+praxis claim --key builder "The drone flies on 1385.28 watt-minutes."
+praxis claim --key builder --premise px-43 --premise px-176 --conclusion px-179
+praxis claim --key builder --premise px-132 --premise px-179
+praxis claim --key builder "The drone flies for 13.32 minutes."
+praxis claim --key builder --premise px-44 --premise px-179 --premise px-170 --conclusion px-182
+praxis claim --key builder --premise px-134 --premise px-182
+praxis claim --key builder "The client asks for a full thrust of at least 1040 g."
+praxis claim --key builder --premise px-30 --premise px-161 --conclusion px-185
+praxis claim --key builder --premise px-136 --premise px-185
+praxis claim --key builder --premise px-62 --premise px-185 --conclusion px-45
+praxis claim --key builder --premise px-182 --premise px-31 --conclusion px-46
+praxis claim --key builder --premise px-167 --premise px-32 --conclusion px-47
+praxis claim --key builder "The drone's battery gives 25.2 V when full."
+praxis claim --key builder --premise px-156 --premise px-21 --conclusion px-191
+praxis claim --key builder --premise px-143 --premise px-191
+praxis claim --key builder "The battery's full voltage is more than the voltage for which the motors are rated."
+praxis claim --key builder --premise px-191 --premise px-145 --conclusion px-194
+praxis claim --key builder --premise px-48 --premise px-194
+praxis claim --key builder "The drone's battery gives at most 58.5 A without a pause."
+praxis claim --key builder --premise px-156 --premise px-22 --conclusion px-197
+praxis claim --key builder --premise px-148 --premise px-197
+praxis claim --key builder --premise px-66 --premise px-197 --conclusion px-49
+praxis work '(image (converse premise) *)'
+praxis claim --key bench "The 2004 1700 kV motor with the 5-inch tri-blade propeller gives 410 g of thrust at full throttle."
+praxis claim --key builder --premise px-11 --premise px-201
+praxis claim --key builder "Each of the drone's motors with its propeller gives 410 g of thrust at full throttle."
+praxis claim --key builder --premise px-52 --premise px-53 --premise px-201 --conclusion px-203
+praxis claim --key builder --premise px-60 --premise px-203
+praxis claim --key builder "The drone's full thrust is 1640 g."
+praxis claim --key builder --premise px-33 --premise px-203 --premise px-58 --conclusion px-206
+praxis claim --key builder --premise px-62 --premise px-206
+praxis claim --key builder --premise px-206 --premise px-136 --conclusion px-45
+praxis claim --key builder --premise px-206 --premise px-185 --conclusion px-45
+praxis work '(image (converse premise) *)'
+praxis view machine --view second machines/rules-of-the-handbook
+praxis view trust --view second machines/rules-of-the-handbook
+praxis view name --view second machines/rules-of-the-handbook "the rules of the handbook"
+praxis view assign --view second machines/rules-of-the-handbook '(image (converse premise) *)'
+praxis view trust --view second suppliers client engineer second
+praxis view name --view second suppliers "the suppliers"
+praxis view name --view second client "the client"
+praxis view name --view second engineer "the engineer"
+praxis view name --view second lead "the lead designer"
+praxis view name --view second second "the second designer"
+praxis view name --view second bench "the bench test"
+praxis view name --view second builder "the drone's builder"
+praxis view goal --view second px-45 px-46 px-47 px-48 px-49 px-50
