@@ -3,7 +3,6 @@
 .debate .plane > * { position: absolute; }
 .debate .ticks, .debate .halo, .debate .target, .debate .fall, .debate .now, .debate .school, .debate .desk, .debate .mark { transform: scale(calc(1 / var(--zoom, 1))); }
 .debate .fall { transform-origin: -2px -2px; }
-.debate .now { transform-origin: 7px -11px; }
 .debate .school.above { transform-origin: 50% calc(100% + 8px); }
 .debate .school.below { transform-origin: 50% -8px; }
 .debate .desk { transform-origin: 0 0; }
@@ -15,19 +14,20 @@
 .debate .notch { stroke: var(--faint); stroke-width: 1px; stroke-linecap: round; transition: stroke var(--enter) ease-out, stroke-width var(--enter) ease-out, opacity var(--enter) ease-out; }
 .debate .notch.on { stroke: var(--ink); stroke-width: 2px; }
 .debate .crack { fill: none; stroke: var(--faint); stroke-width: calc(1px / var(--zoom, 1)); stroke-dasharray: calc(1px / var(--zoom, 1)) calc(3px / var(--zoom, 1)); stroke-linecap: round; pointer-events: visibleStroke; cursor: pointer; transition: stroke var(--enter) ease-out, opacity var(--enter) ease-out; }
-.debate .fault.near .crack { stroke: var(--muted); stroke-dasharray: calc(3px / var(--zoom, 1)); }
-.debate .fault.live .crack { stroke: var(--no); stroke-width: calc(2px / var(--zoom, 1)); stroke-dasharray: none; animation: cracked var(--enter) ease-out; }
-.debate .fault.live.near .crack { stroke-width: calc(3px / var(--zoom, 1)); }
+.debate .fault.live .crack { stroke: var(--no); stroke-dasharray: calc(2px / var(--zoom, 1)) calc(4px / var(--zoom, 1)); }
+.debate .fault.near .crack { stroke: var(--ink); stroke-width: calc(2px / var(--zoom, 1)); stroke-dasharray: calc(4px / var(--zoom, 1)) calc(3px / var(--zoom, 1)); }
+.debate .fault.live.near .crack { stroke: var(--no); stroke-width: calc(3px / var(--zoom, 1)); stroke-dasharray: none; animation: cracked var(--enter) ease-out; }
 .debate .fault.unproved .crack { opacity: 0; }
+.debate .fault.unproved.near .crack { opacity: 1; stroke: var(--faint); }
 .debate .cable { stroke: var(--faint); stroke-width: calc(1px / var(--zoom, 1)); stroke-dasharray: calc(1px / var(--zoom, 1)) calc(3px / var(--zoom, 1)); stroke-linecap: round; pointer-events: visibleStroke; cursor: pointer; transition: stroke var(--enter) ease-out, opacity var(--enter) ease-out; }
 .debate .span.valid .cable { stroke-dasharray: calc(4px / var(--zoom, 1)) calc(3px / var(--zoom, 1)); }
-.debate .span.valid .cable.held { stroke: var(--ink); stroke-width: calc(1.5px / var(--zoom, 1)); stroke-dasharray: none; animation: spanned var(--enter) ease-out; }
+.debate .span.valid .cable.held { stroke: var(--ink); stroke-width: calc(2px / var(--zoom, 1)); stroke-dasharray: none; animation: spanned var(--enter) ease-out; }
 .debate .unborn, .debate .unborn .crack, .debate .unborn .cable { opacity: 0; visibility: hidden; pointer-events: none; }
-.debate .halo { z-index: 2; border: 1px solid var(--muted); border-radius: 50%; pointer-events: none; }
-.debate .halo.conclusion { border: 3px double var(--muted); }
+.debate .halo { z-index: 2; border: 1px solid var(--ink); border-radius: 50%; pointer-events: none; }
+.debate .halo.conclusion { border: 3px double var(--ink); }
 .debate .target { z-index: 2; border: 1px dashed var(--muted); border-radius: 50%; pointer-events: none; }
 .debate .fall { z-index: 5; border-style: solid; border-width: 0 0 8px 8px; border-color: transparent transparent var(--ink) transparent; pointer-events: none; }
-.debate .now { z-index: 5; border-top: 2px solid var(--ink); pointer-events: none; }
+.debate .now { z-index: 2; border: 2px solid var(--ink); border-radius: 50%; pointer-events: none; }
 .debate .school { z-index: 3; display: grid; font-size: 13px; line-height: 16px; white-space: normal; text-align: center; color: var(--muted); text-decoration: underline 1px dashed var(--faint); text-underline-offset: 3px; transition: color var(--enter) ease-out; }
 .debate .school.above { align-content: end; }
 .debate .school.below { align-content: start; }
@@ -61,9 +61,27 @@
 .debate .question.yes::before { content: "✓ "; }
 .debate .question.no::before { content: "¬ "; }
 .debate .question.both::before { content: "⊥ "; color: var(--no); }
-.debate .subject { max-width: 64ch; font-weight: 600; }
-.debate .verdict { max-width: 64ch; min-height: calc(3 * var(--u)); }
-.debate .legend { max-width: 64ch; color: var(--muted); }
+.debate.surface.own > .notes { overflow-y: auto; font-size: clamp(13px, calc(9.76px + .324vw), 18px); line-height: 1.4; }
+.debate .step, .debate .lead, .debate .hint { color: var(--muted); font-size: .85em; line-height: 1.45; }
+.debate .who { font-weight: 600; }
+.debate .account { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; width: 100%; }
+.debate button.sentence { display: grid; grid-template-columns: 2ch minmax(0, 1fr); gap: 0 .5ch; align-items: start; text-align: left; white-space: normal; overflow-wrap: anywhere; font-size: 1em; line-height: 1.4; cursor: pointer; }
+.debate button.sentence:hover .words { text-decoration: underline 1px var(--ink); }
+.debate button.sentence:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.debate .sentence .glyph { text-align: center; }
+.debate .sentence.open, .debate .sentence.unborn { color: var(--muted); }
+.debate .sentence.contradiction .glyph { color: var(--no); }
+.debate .sentence.focus { outline: 1px solid var(--focus); outline-offset: 1px; }
+.debate .means { padding-left: 1ch; border-left: 2px solid var(--ink); }
+.debate .means.contradiction { border-left-color: var(--no); }
+.debate .rests { color: var(--muted); }
+.debate .question, .debate .route { font-size: 1em; line-height: 1.4; }
+.debate .legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 2ch; width: 100%; padding-top: calc(var(--u) / 2); border-top: 1px solid var(--rule); color: var(--muted); font-size: .85em; line-height: 1.4; }
+.debate .entry { display: flex; align-items: center; gap: 1ch; white-space: nowrap; }
+.debate .sample { flex: none; position: relative; box-sizing: border-box; width: 14px; height: 14px; cursor: default; pointer-events: none; }
+.debate .sample.stroke { width: 22px; height: 0; }
+.debate .sample.stroke.heavy { border-top: 3px solid var(--no); }
+.debate .sample.stroke.cable { border-top: 2px solid var(--ink); }
 @keyframes cracked { from { stroke-dasharray: 12; stroke-dashoffset: 12; } to { stroke-dasharray: 12; stroke-dashoffset: 0; } }
 @keyframes spanned { from { stroke-dasharray: 600; stroke-dashoffset: 600; } to { stroke-dasharray: 600; stroke-dashoffset: 0; } }
 @media (prefers-reduced-motion: reduce) {

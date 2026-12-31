@@ -1,4 +1,4 @@
-use praxis_log::{Action, Exit, Log, View, provenance};
+use praxis_log::{Action, Exit, Log, View};
 use praxis_scene::{Applies, Item, Mark, Surface, glyph, item, real, staged};
 use std::collections::{BTreeMap, BTreeSet};
 use std::f64::consts::{FRAC_PI_2, PI, TAU};
@@ -45,35 +45,30 @@ const LANES: [f64; 7] = [0.0, 1.0, -1.0, 2.0, -2.0, 3.0, -3.0];
 
 const BREAK: [f64; 2] = [0.4, 0.6];
 
-const LEGEND: &str = "Each school of the debate stands at a corner of the map, and the chip at \
-                      the map's top-left corner is the student, who wrote the statements and \
-                      stands at no corner. A statement lies \
-                      toward the schools whose ground holds it, and nearer the centre the more \
-                      of them there are: each ring inward is one more school, so the centre is \
-                      the ground that every school stands on, the rim is ground that one school \
-                      holds alone, and below the map lies what no school's ground holds. Where \
-                      two statements would share a place, the later takes the nearest free \
-                      place beside it, and zooming in moves the statements apart under marks \
-                      of one size. A \
-                      school's ground is what its key signs as held, with what follows from that \
-                      by arguments that a machine proved valid. A tick on a statement points to \
-                      each school whose ground holds it, dark while this view trusts that school, \
-                      and a school's name or the student's chip trusts it or stops trusting it. A \
-                      filled disc is held by a trusted school or written by a key that this view \
-                      trusts, a \
-                      ring with a dot follows here by a valid argument, a \
-                      dashed ring is not accepted here, a dotted ring with a bar is set aside, a \
-                      dashed ring half tinted is contested, held by one trusted school and denied \
-                      by another, and a diamond is in a contradiction. A zigzag joins positions \
-                      that a machine proved cannot all be true: dotted while they are not all \
-                      accepted, and a solid red fault line where they are. A zigzag runs straight \
-                      from one position to the other, and bends round the centre of the map \
-                      where neither position lies there. The statement in \
-                      focus, or of the current action, draws each argument that concludes it, a \
-                      line from each premise that breaks where the premise is not accepted here; \
-                      a ring marks each premise and a double ring the conclusion, a notched \
-                      corner marks each statement that would stop being accepted if the focus \
-                      were set aside, and a dashed ring marks a goal.";
+const SAID: [&str; 7] = [
+    "written by",
+    "held by",
+    "denied by",
+    "proved by",
+    "not proved by",
+    "signed by",
+    "refused by",
+];
+
+const LEGEND: [[&str; 2]; 12] = [
+    ["mark accepted", "accepted on a sign"],
+    ["mark accepted derived", "follows by an argument"],
+    ["mark open", "not accepted"],
+    ["mark accepted contested", "held and denied"],
+    ["mark accepted contradiction", "in a contradiction"],
+    ["mark open aside", "set aside"],
+    ["now", "this step"],
+    ["halo", "a premise"],
+    ["halo conclusion", "a conclusion"],
+    ["target", "a goal"],
+    ["stroke heavy", "cannot both be true"],
+    ["stroke cable", "an argument"],
+];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Shape {
@@ -116,17 +111,6 @@ fn shape(view: &View, id: &str) -> Option<Shape> {
             (false, false) => Shape::Not,
         }
     })
-}
-
-fn signed(actions: &[Action]) -> Vec<Signed<'_>> {
-    actions
-        .iter()
-        .map(|action| Signed {
-            claim: &action.claim,
-            key: &action.key,
-            exit: action.exit,
-        })
-        .collect()
 }
 
 fn ordered<'a>(whole: &View, ids: impl IntoIterator<Item = &'a String>) -> Vec<&'a String> {
@@ -253,8 +237,14 @@ fn firsts<'a>(keys: impl Iterator<Item = &'a String>) -> Vec<&'a String> {
 }
 
 fn debated(whole: &View) -> Debate<'_> {
-    let signs: Vec<Signed<'_>> = signed(&whole.actions)
-        .into_iter()
+    let signs: Vec<Signed<'_>> = whole
+        .actions
+        .iter()
+        .map(|action| Signed {
+            claim: &action.claim,
+            key: &action.key,
+            exit: action.exit,
+        })
         .filter(|sign| shape(whole, sign.claim) == Some(Shape::Statement))
         .collect();
     let written: BTreeSet<(&String, &String)> = signs
@@ -477,10 +467,6 @@ fn agreeing(count: usize, one: &'static str, several: &'static str) -> &'static 
     }
 }
 
-fn them(count: usize) -> &'static str {
-    agreeing(count, "it", "them")
-}
-
 fn worded(states: &[&str]) -> String {
     let has = |state: &str| states.contains(&state);
     [
@@ -522,14 +508,12 @@ pub const VIEW: Surface = Surface {
     let schools: &[&String] = &debate.schools;
     let count = schools.len();
     let (placed, sets) = places(&debate);
-    let present = signed(&read.view.actions);
     let disputes = nots(whole);
     let sound = read.upheld();
     let born = |id: &str| read.view.claims.contains_key(id);
     let held = |id: &str| read.accepted.contains(id);
     let aside = |id: &str| read.view.aside.contains(id);
     let trusted = |key: &str| read.view.keys.contains(key);
-    let counts = |sign: &Signed<'_>| read.view.keys.contains(sign.key);
     let always = |_: &Signed<'_>| true;
     let named = |key: &str| (context.named)(key);
     let quoted = |id: &str| format!("“{}”", (context.reading)(id));
@@ -543,35 +527,6 @@ pub const VIEW: Surface = Surface {
     };
     let holders = |id: &str| signers(&debate.signs, schools, id, &|sign| praxis_log::exit(sign.exit, || vec![sign], Vec::new), &always);
     let deniers = |id: &str| signers(&debate.signs, schools, id, &|sign| praxis_log::exit(sign.exit, Vec::new, || vec![sign]), &always);
-    let holding = |id: &str| signers(&present, schools, id, &|sign| praxis_log::exit(sign.exit, || vec![sign], Vec::new), &counts);
-    let denying = |id: &str| signers(&present, schools, id, &|sign| praxis_log::exit(sign.exit, Vec::new, || vec![sign]), &counts);
-    let writing = |id: &str| signers(&present, &debate.writers, id, &|sign| praxis_log::exit(sign.exit, || vec![sign], Vec::new), &counts);
-    let backed = |id: &str| {
-        let (counted, penned) = (holding(id), writing(id));
-        match (counted.is_empty(), penned.is_empty()) {
-            (false, _) => Some((
-                format!(
-                    "{} {}",
-                    names(&counted),
-                    agreeing(counted.len(), "holds", "hold")
-                ),
-                counted.len(),
-            )),
-            (true, false) => Some((format!("{} wrote", names(&penned)), penned.len())),
-            (true, true) => None,
-        }
-    };
-    let proofs = |claim: &str| {
-        listed(
-            &present
-                .iter()
-                .filter(|sign| {
-                    sign.claim.as_str() == claim && praxis_log::exit(sign.exit, || true, || false) && counts(sign)
-                })
-                .map(|sign| format!("{} proved it", named(sign.key)))
-                .collect::<Vec<String>>(),
-        )
-    };
     let focus = (context.id)(&context.state.focus);
     let current: Option<&String> = read.view.actions.last().and_then(|action| {
         whole.claims.get_key_value(&action.claim).map(|(id, _)| id)
@@ -586,8 +541,12 @@ pub const VIEW: Surface = Surface {
         Some(Shape::Argument) => vec![id],
         Some(Shape::Not) | None => Vec::new(),
     });
+    let chosen: Vec<&String> = Vec::new().into_iter().chain(subject).collect();
+    let watched: Vec<&String> = chosen.iter().copied().chain(current).collect();
+    let now: Vec<&String> = Vec::new().into_iter().chain(current).collect();
     let premised: BTreeSet<&String> = spans
         .iter()
+        .chain(&chosen)
         .flat_map(|step| premises(whole, step))
         .collect();
     let concluded: BTreeSet<&String> = spans
@@ -607,13 +566,11 @@ pub const VIEW: Surface = Surface {
                     .collect()
             });
     let live = |not: &str| sound.contains(not);
-    let near = |not: &str| {
-        subject.is_some_and(|id| {
-            id.as_str() == not
-                || premises(whole, not)
-                    .into_iter()
-                    .any(|premise| premise == id)
-        })
+    let near = |not: &String| -> bool {
+        watched.contains(&not)
+            || premises(whole, not)
+                .iter()
+                .any(|premise| watched.contains(premise))
     };
     let fall: BTreeSet<String> = match held(&focus) {
         true => (context.probe)(&format!("aside {}", (context.label)(&focus)))?
@@ -622,262 +579,6 @@ pub const VIEW: Surface = Surface {
             .map(|(id, _)| id.clone())
             .collect(),
         false => BTreeSet::new(),
-    };
-    let reasons = |id: &str| {
-        let (counted, denied, all) = (holding(id), denying(id), holders(id));
-        let untrusted: Vec<&String> = all.iter().copied().filter(|key| !trusted(key)).collect();
-        let waiting: Vec<&String> = all
-            .iter()
-            .copied()
-            .filter(|key| trusted(key) && !counted.contains(key))
-            .collect();
-        listed(
-            &[
-                (!denied.is_empty()).then(|| {
-                    format!(
-                        "{} {} it",
-                        names(&denied),
-                        agreeing(denied.len(), "denies", "deny")
-                    )
-                }),
-                (!untrusted.is_empty()).then(|| {
-                    format!(
-                        "{} {} it, and this view does not trust {}",
-                        names(&untrusted),
-                        agreeing(untrusted.len(), "holds", "hold"),
-                        them(untrusted.len())
-                    )
-                }),
-                (!waiting.is_empty()).then(|| {
-                    format!(
-                        "{} {} it by a sign that does not count at this position",
-                        names(&waiting),
-                        agreeing(waiting.len(), "holds", "hold")
-                    )
-                }),
-                all.is_empty().then(|| "no school holds it".to_owned()),
-            ]
-            .into_iter()
-            .flatten()
-            .collect::<Vec<String>>(),
-        )
-    };
-    let standing = |id: &str| {
-        match (born(id), aside(id), held(id), backed(id)) {
-            (false, ..) => "which is not yet in the log at this position".to_owned(),
-            (true, true, ..) => "which this view sets aside".to_owned(),
-            (true, false, true, Some((said, _))) => format!("which {said}"),
-            (true, false, true, None) => "which follows here by a valid argument".to_owned(),
-            (true, false, false, _) => format!("which is not accepted here: {}", reasons(id)),
-        }
-    };
-    let phrases = |ids: &[&String]| {
-        listed(
-            &ids.iter()
-                .map(|id| format!("{}, {}", quoted(id), standing(id)))
-                .collect::<Vec<String>>(),
-        )
-    };
-    let supported = |id: &str| {
-        let rests = provenance(&read.view, &read.accepted, id).rests;
-        concluding(whole, id).into_iter().find(|step| {
-            rests
-                .iter()
-                .any(|(from, to)| from.as_str() == id && to == *step)
-        })
-    };
-    let failing = |step: &str| {
-        let all = premises(whole, step);
-        let missing: Vec<&String> = all
-            .iter()
-            .copied()
-            .filter(|premise| !held(premise))
-            .collect();
-        match (held(step), missing.is_empty()) {
-            (false, _) => format!(
-                "An argument concludes it from {}, and no trusted machine has proved that \
-                 argument valid at this position.",
-                listed(
-                    &all.iter()
-                        .map(|premise| quoted(premise))
-                        .collect::<Vec<String>>()
-                )
-            ),
-            (true, false) => format!(
-                "It would follow by a valid argument, which fails here at {}.",
-                phrases(&missing)
-            ),
-            (true, true) => {
-                "It would follow by a valid argument from premises that are all accepted here."
-                    .to_owned()
-            }
-        }
-    };
-    let stated = |id: &str| {
-        let states = read.states(id);
-        let has = |state: &str| states.contains(&state);
-        let denied = denying(id);
-        let why = match (born(id), aside(id), held(id), backed(id)) {
-            (false, ..) => "It is not yet in the log at this position.".to_owned(),
-            (true, true, ..) => "This view sets it aside.".to_owned(),
-            (true, false, true, Some((said, size))) => format!(
-                "{} it, and this view trusts {}.",
-                upper(&said),
-                them(size)
-            ),
-            (true, false, true, None) => supported(id).map_or_else(
-                || "It follows here by a valid argument.".to_owned(),
-                |step| {
-                    format!(
-                        "It follows from {}, by a valid argument: {}.",
-                        phrases(&premises(whole, step)),
-                        proofs(step)
-                    )
-                },
-            ),
-            (true, false, false, _) => {
-                std::iter::once(format!("It is not accepted here: {}.", reasons(id)))
-                    .chain(
-                        concluding(whole, id)
-                            .into_iter()
-                            .filter(|step| born(step))
-                            .map(|step| failing(step)),
-                    )
-                    .collect::<Vec<String>>()
-                    .join(" ")
-            }
-        };
-        let contest = has("contested").then(|| {
-            format!(
-                "{} {} it, and this view trusts {} too, so it is contested.",
-                upper(&names(&denied)),
-                agreeing(denied.len(), "denies", "deny"),
-                them(denied.len())
-            )
-        });
-        let clashes: Vec<String> = disputes
-            .iter()
-            .copied()
-            .filter(|not| {
-                held(not)
-                    && premises(whole, not)
-                        .iter()
-                        .any(|premise| premise.as_str() == id)
-            })
-            .filter_map(|not| {
-                let others: Vec<&String> = premises(whole, not)
-                    .into_iter()
-                    .filter(|other| other.as_str() != id)
-                    .collect();
-                match (live(not), held(id)) {
-                    (true, _) => Some(format!(
-                        "It cannot be true together with {}, and all are accepted here, so \
-                         they are in a contradiction.",
-                        phrases(&others)
-                    )),
-                    (false, true) => Some(format!(
-                        "It would be in a contradiction with {}, were this view to accept {} \
-                         too.",
-                        phrases(&others),
-                        them(others.len())
-                    )),
-                    (false, false) => None,
-                }
-            })
-            .collect();
-        let rests = (focus.as_str() == id && held(id)).then(|| {
-            match fall
-                .iter()
-                .filter(|other| shape(whole, other) == Some(Shape::Statement))
-                .count()
-            {
-                0 => "No other statement rests on it here.".to_owned(),
-                lost => format!(
-                    "If it were set aside, {} would stop being accepted here.",
-                    many(lost, "other statement")
-                ),
-            }
-        });
-        std::iter::once(why)
-            .chain(contest)
-            .chain(clashes)
-            .chain(rests)
-            .collect::<Vec<String>>()
-            .join(" ")
-    };
-    let argued = |step: &str| {
-        let all = premises(whole, step);
-        let missing: Vec<&String> = all
-            .iter()
-            .copied()
-            .filter(|premise| !held(premise))
-            .collect();
-        let proof = match (born(step), aside(step), held(step)) {
-            (false, ..) => "It is not yet in the log at this position.".to_owned(),
-            (true, true, _) => "This view sets it aside.".to_owned(),
-            (true, false, true) => format!("It is valid: {}.", proofs(step)),
-            (true, false, false) => {
-                "No trusted machine has proved it valid at this position.".to_owned()
-            }
-        };
-        let carried = match (held(step), missing.is_empty()) {
-            (true, true) => format!(
-                "Its premises are all accepted here, so it carries {} into this view.",
-                conclusion(whole, step).map_or_else(String::new, |to| quoted(to))
-            ),
-            (_, false) => format!("It fails here at {}.", phrases(&missing)),
-            (false, true) => "Its premises are all accepted here, and without a counted proof \
-                              of its validity it carries nothing."
-                .to_owned(),
-        };
-        let carriers: Vec<&String> = schools
-            .iter()
-            .copied()
-            .zip(&debate.grounds)
-            .filter(|(_, ground)| {
-                all.iter()
-                    .all(|premise| ground.contains(premise.as_str()))
-            })
-            .map(|(key, _)| key)
-            .collect();
-        let grounded = match carriers.is_empty() {
-            true => "No one school's ground holds all of its premises.".to_owned(),
-            false => format!(
-                "All of its premises lie in the ground of {}.",
-                names(&carriers)
-            ),
-        };
-        [proof, carried, grounded].join(" ")
-    };
-    let opposed = |not: &str| {
-        let all = premises(whole, not);
-        let missing: Vec<&String> = all
-            .iter()
-            .copied()
-            .filter(|premise| !held(premise))
-            .collect();
-        let proof = match (born(not), aside(not), held(not)) {
-            (false, ..) => "It is not yet in the log at this position.".to_owned(),
-            (true, true, _) => "This view sets it aside.".to_owned(),
-            (true, false, true) => format!("They cannot all be true: {}.", proofs(not)),
-            (true, false, false) => "No trusted machine has proved, at this position, that \
-                                     they cannot all be true."
-                .to_owned(),
-        };
-        let state = match (held(not), missing.is_empty()) {
-            (true, true) => format!(
-                "All are accepted here, so they are in a contradiction, a fault line between {}.",
-                phrases(&all)
-            ),
-            (_, false) => format!(
-                "They are in no contradiction here: {}.",
-                phrases(&missing)
-            ),
-            (false, true) => "All are accepted here, and without a counted proof they are in \
-                              no contradiction."
-                .to_owned(),
-        };
-        [proof, state].join(" ")
     };
     let titled = |id: &str| {
         let (all, against) = (holders(id), deniers(id));
@@ -905,25 +606,471 @@ pub const VIEW: Surface = Surface {
             conclusion(whole, step).map_or_else(String::new, |to| quoted(to))
         )
     };
-    let heading = subject.map_or_else(String::new, |id| match shape(whole, id) {
-        Some(Shape::Statement) => (context.reading)(id),
-        Some(Shape::Argument) => argument(id),
-        Some(Shape::Not) => format!(
-            "These cannot all be true: {}",
-            premises(whole, id)
+    let focused: Vec<&String> = match whole.claims.get_key_value(&focus) {
+        Some((id, _)) => vec![id],
+        None => Vec::new(),
+    };
+    let yes = |action: &Action| -> bool { praxis_log::exit(action.exit, || true, || false) };
+    let counted = |action: &Action| -> bool { read.view.counts.contains(&action.id) };
+    let first: BTreeMap<&String, &Action> = whole
+        .actions
+        .iter()
+        .rev()
+        .map(|action| (&action.claim, action))
+        .collect();
+    let written: BTreeSet<&String> = first.values().map(|action| &action.id).collect();
+    let said = |action: &Action| -> usize {
+        match (
+            written.contains(&action.id),
+            context.machines.contains_key(&action.key),
+            yes(action),
+            whole.claims[&action.claim].premises.is_empty(),
+        ) {
+            (true, ..) => 0,
+            (false, false, true, true) => 1,
+            (false, false, false, true) => 2,
+            (false, true, true, _) => 3,
+            (false, true, false, _) => 4,
+            (false, false, true, false) => 5,
+            (false, false, false, false) => 6,
+        }
+    };
+    let signing = |id: &String, wanted: &dyn Fn(&Action) -> bool| -> Vec<&String> {
+        firsts(
+            read.view
+                .actions
+                .iter()
+                .filter(|action| [id].contains(&&action.claim) && wanted(action))
+                .map(|action| &action.key),
+        )
+    };
+    let kind = |id: &String| -> [&'static str; 2] {
+        match (
+            whole.claims[id].premises.is_empty(),
+            &whole.claims[id].conclusion,
+        ) {
+            (true, _) => ["A statement", "the statement"],
+            (false, Some(_)) => ["An argument", "the argument"],
+            (false, None) => ["A NOT", "the NOT"],
+        }
+    };
+    let within = |set: &str, id: &String| -> bool {
+        match read.view.sets.get(set) {
+            Some(members) => members.contains(id),
+            None => false,
+        }
+    };
+    let lacking = |id: &String| -> Vec<&String> {
+        premises(whole, id)
+            .into_iter()
+            .filter(|premise| !held(premise))
+            .collect()
+    };
+    let basis = |id: &String| -> Vec<&String> {
+        match concluding(whole, id)
+            .into_iter()
+            .filter(|step| {
+                born(step)
+                    && !read
+                        .view
+                        .accept
+                        .iter()
+                        .any(|(claim, _)| [id].contains(&claim))
+            })
+            .min_by_key(|step| (!sound.contains(*step), !held(step)))
+        {
+            Some(step) => vec![step],
+            None => Vec::new(),
+        }
+    };
+    let backing = |claim: &String| -> String {
+        match signing(claim, &|action| {
+            counted(action) && yes(action) && context.machines.contains_key(&action.key)
+        })
+        .as_slice()
+        {
+            [] => format!(
+                "{} signed",
+                names(&signing(claim, &|action| counted(action) && yes(action)))
+            ),
+            machines => format!("{} proved", names(machines)),
+        }
+    };
+    let rivals = |not: &String, id: &String| -> Vec<String> {
+        premises(whole, not)
+            .into_iter()
+            .filter(|other| ![id].contains(other))
+            .map(|other| quoted(other))
+            .collect()
+    };
+    let balked = |id: &String| -> String {
+        match signing(id, &|action| counted(action) && !yes(action)).as_slice() {
+            [] => String::new(),
+            some => format!(" {} ran it and did not prove it.", upper(&names(some))),
+        }
+    };
+    let objected = |missing: &[&String]| -> String {
+        let deniers = firsts(
+            read.view
+                .actions
+                .iter()
+                .filter(|action| {
+                    counted(action) && !yes(action) && missing.contains(&&action.claim)
+                })
+                .map(|action| &action.key),
+        );
+        match (
+            missing.len(),
+            missing
+                .iter()
+                .filter(|premise| {
+                    read.view
+                        .reject
+                        .iter()
+                        .any(|(claim, _)| [**premise].contains(&claim))
+                })
+                .count(),
+        ) {
+            (_, 0) => ".".to_owned(),
+            (1, _) => format!(
+                ", which {} {}.",
+                names(&deniers),
+                agreeing(deniers.len(), "denies", "deny")
+            ),
+            (_, denied) => format!(
+                ", of which {} {} {denied}.",
+                names(&deniers),
+                agreeing(deniers.len(), "denies", "deny")
+            ),
+        }
+    };
+    let affirmed = |id: &String| -> String {
+        let trusting = signing(id, &|action| counted(action) && yes(action));
+        match (
+            within("contradiction", id),
+            within("contested", id),
+            trusting.as_slice(),
+        ) {
+            (true, ..) => match disputes
+                .iter()
+                .copied()
+                .filter(|not| sound.contains(*not) && premises(whole, not).contains(&id))
+                .collect::<Vec<&String>>()
+                .as_slice()
+            {
+                [not, ..] => match rivals(not, id).as_slice() {
+                    [only] => format!(
+                        "A contradiction: this view accepts the statement and {only}, and a NOT \
+                         that {} says that the two cannot both be true.",
+                        backing(not)
+                    ),
+                    more => format!(
+                        "A contradiction: this view accepts the statement with {}, and a NOT \
+                         that {} says that these cannot all be true.",
+                        listed(more),
+                        backing(not)
+                    ),
+                },
+                [] => "A contradiction: this view accepts the statement and every other \
+                       sentence of a NOT over it."
+                    .to_owned(),
+            },
+            (false, true, _) => format!(
+                "Contested: {} {} the statement and {} {} it, and this view trusts each of \
+                 those keys.",
+                names(&trusting),
+                agreeing(trusting.len(), "holds", "hold"),
+                names(&signing(id, &|action| counted(action) && !yes(action))),
+                agreeing(
+                    signing(id, &|action| counted(action) && !yes(action)).len(),
+                    "denies",
+                    "deny"
+                )
+            ),
+            (false, false, []) => match basis(id).as_slice() {
+                [] => "Accepted: this view accepts the statement.".to_owned(),
+                [step, ..] => format!(
+                    "Follows: this view accepts every premise of an argument that {}, and the \
+                     argument concludes the statement.",
+                    backing(step)
+                ),
+            },
+            (false, false, some) => format!(
+                "Accepted: {} {} the statement, and this view trusts {}.",
+                names(some),
+                agreeing(some.len(), "holds", "hold"),
+                agreeing(some.len(), "that key", "those keys")
+            ),
+        }
+    };
+    let pending = |id: &String| -> String {
+        let against = signing(id, &|action| counted(action) && !yes(action));
+        let vouchers = signing(id, &|action| yes(action));
+        match (
+            disputes
+                .iter()
+                .copied()
+                .filter(|not| {
+                    held(not)
+                        && match lacking(not).as_slice() {
+                            [only] => [id].contains(only),
+                            _ => false,
+                        }
+                })
+                .collect::<Vec<&String>>()
+                .as_slice(),
+            against.as_slice(),
+            concluding(whole, id)
                 .into_iter()
-                .map(|premise| quoted(premise))
-                .collect::<Vec<String>>()
-                .join("; ")
-        ),
-        None => String::new(),
-    });
-    let verdict = subject.map_or_else(String::new, |id| match shape(whole, id) {
-        Some(Shape::Statement) => stated(id),
-        Some(Shape::Argument) => argued(id),
-        Some(Shape::Not) => opposed(id),
-        None => String::new(),
-    });
+                .filter(|step| born(step))
+                .min_by_key(|step| !held(step)),
+            vouchers.as_slice(),
+        ) {
+            ([not, ..], ..) => match rivals(not, id).as_slice() {
+                [only] => format!(
+                    "Refuted: this view accepts {only}, and a NOT that {} says that the two \
+                     cannot both be true.",
+                    backing(not)
+                ),
+                more => format!(
+                    "Refuted: this view accepts {}, and a NOT that {} says that these and the \
+                     statement cannot all be true.",
+                    listed(more),
+                    backing(not)
+                ),
+            },
+            ([], [_, ..], ..) => format!(
+                "Denied: {} {} the statement, and no key that this view trusts holds it.",
+                names(&against),
+                agreeing(against.len(), "denies", "deny")
+            ),
+            ([], [], Some(step), _) => {
+                if held(step) {
+                    format!(
+                        "Not accepted: an argument that {} concludes the statement, and this \
+                         view does not accept {} of the argument's {} premises.",
+                        backing(step),
+                        lacking(step).len(),
+                        premises(whole, step).len()
+                    )
+                } else {
+                    "Not accepted: an argument concludes the statement, and no key that this \
+                     view trusts has proved the argument."
+                        .to_owned()
+                }
+            }
+            ([], [], None, []) => "Not accepted: no key has signed the statement.".to_owned(),
+            ([], [], None, some) => format!(
+                "Not accepted: {} signed the statement, and this view does not trust {}.",
+                names(some),
+                agreeing(some.len(), "that key", "those keys")
+            ),
+        }
+    };
+    let meant = |id: &String| -> String {
+        let entry = &whole.claims[id];
+        let [_, the] = kind(id);
+        let total = entry.premises.len();
+        let missing = lacking(id);
+        let every = match total {
+            1 => "its one premise".to_owned(),
+            more => format!("all {more} premises"),
+        };
+        match (
+            born(id),
+            aside(id),
+            entry.premises.is_empty(),
+            &entry.conclusion,
+            held(id),
+        ) {
+            (false, ..) => format!("At this position the log does not hold {the} yet."),
+            (true, true, ..) => format!("Set aside: this view leaves {the} out."),
+            (true, false, true, _, true) => affirmed(id),
+            (true, false, true, _, false) => pending(id),
+            (true, false, false, Some(to), true) => {
+                match (missing.as_slice(), held(to), born(to)) {
+                    ([], true, _) => format!(
+                        "{} the argument, and this view accepts {every}, so it accepts the \
+                         conclusion.",
+                        upper(&backing(id))
+                    ),
+                    ([], false, true) => format!(
+                        "{} the argument, and this view accepts {every} and sets the conclusion \
+                         aside.",
+                        upper(&backing(id))
+                    ),
+                    ([], false, false) => format!(
+                        "{} the argument, and this view accepts {every}, so the conclusion \
+                         follows. At this position the log does not hold the conclusion's \
+                         sentence yet.",
+                        upper(&backing(id))
+                    ),
+                    (some, ..) => format!(
+                        "{} the argument. The conclusion follows once this view accepts every \
+                         premise: here it does not accept {} of the {total}{}",
+                        upper(&backing(id)),
+                        some.len(),
+                        objected(some)
+                    ),
+                }
+            }
+            (true, false, false, None, true) => match (missing.as_slice(), total) {
+                ([], 1) => "A contradiction: this view accepts the sentence, and the NOT says \
+                            that it is not true."
+                    .to_owned(),
+                ([], 2) => "A contradiction: this view accepts both sentences, and they cannot \
+                            both be true."
+                    .to_owned(),
+                ([], _) => format!(
+                    "A contradiction: this view accepts all {total} sentences, and they cannot \
+                     all be true."
+                ),
+                ([only], 1) => format!(
+                    "Refuted: {} the NOT, so {} cannot be true here.",
+                    backing(id),
+                    quoted(only)
+                ),
+                ([only], 2) => format!(
+                    "Refuted: this view accepts the other sentence, so {} cannot be true here.",
+                    quoted(only)
+                ),
+                ([only], _) => format!(
+                    "Refuted: this view accepts the other {} sentences, so {} cannot be true \
+                     here.",
+                    total - 1,
+                    quoted(only)
+                ),
+                (_, 2) => "No contradiction here: this view accepts neither sentence.".to_owned(),
+                (more, _) => format!(
+                    "No contradiction here: this view does not accept {} of the {total} \
+                     sentences.",
+                    more.len()
+                ),
+            },
+            (true, false, false, _, false) => format!(
+                "Stated, not yet proved: no key that this view trusts has signed {the}.{}",
+                balked(id)
+            ),
+        }
+    };
+    let sentence = |id: &String| -> Item {
+        let states = read.states(id);
+        item(
+            "button",
+            &joined(
+                std::iter::once("sentence")
+                    .chain(states.iter().copied())
+                    .chain(focused.contains(&id).then_some("focus")),
+            ),
+        )
+        .key(id)
+        .title(&titled(id))
+        .to(&(context.to)(&format!("focus {}", (context.label)(id))))
+        .with([
+            item("span", "glyph").key("glyph").text(glyph(&states)),
+            item("span", "words")
+                .key("words")
+                .text(&(context.reading)(id)),
+        ])
+    };
+    let account: Vec<Item> = chosen
+        .iter()
+        .copied()
+        .flat_map(|id| {
+            match (
+                whole.claims[id].premises.is_empty(),
+                conclusion(whole, id),
+            ) {
+                (true, _) => std::iter::once((Vec::new(), vec![id]))
+                    .chain(basis(id).into_iter().map(|step| {
+                        (
+                            vec!["which an argument concludes from"],
+                            premises(whole, step),
+                        )
+                    }))
+                    .collect::<Vec<(Vec<&'static str>, Vec<&String>)>>(),
+                (false, Some(to)) => vec![
+                    (vec!["From"], premises(whole, id)),
+                    (vec!["it follows that"], vec![to]),
+                ],
+                (false, None) => vec![(vec!["These cannot all be true:"], premises(whole, id))],
+            }
+        })
+        .flat_map(|(leads, ids)| {
+            leads
+                .into_iter()
+                .map(|words| item("p", "lead").key(words).text(words))
+                .chain(ids.into_iter().map(|id| sentence(id)))
+                .collect::<Vec<Item>>()
+        })
+        .collect();
+    let who: Vec<Item> = chosen
+        .iter()
+        .map(|id| {
+            let [a, _] = kind(id);
+            let signs: Vec<String> = (0..SAID.len())
+                .flat_map(|turn| {
+                    match signing(id, &|action| said(action) == turn).as_slice() {
+                        [] => Vec::new(),
+                        keys => vec![format!("{} {}", SAID[turn], names(keys))],
+                    }
+                })
+                .collect();
+            item("p", "who").key("who").text(
+                &match (
+                    focused.as_slice(),
+                    read.view.actions.last(),
+                    signs.as_slice(),
+                ) {
+                    ([], Some(action), _) => match said(action) {
+                        0 => format!("{a}, {} {}:", SAID[0], named(&action.key)),
+                        turn => format!(
+                            "{a} that {} wrote, {} {}:",
+                            named(&first[&action.claim].key),
+                            SAID[turn],
+                            named(&action.key)
+                        ),
+                    },
+                    (_, _, []) => format!("{a} in focus, outside the log at this position:"),
+                    (_, _, some) => format!("{a} in focus, {}:", some.join("; ")),
+                },
+            )
+        })
+        .collect();
+    let means: Vec<Item> = chosen
+        .iter()
+        .map(|id| {
+            item(
+                "p",
+                match (sound.contains(*id), within("contradiction", id)) {
+                    (false, false) => "means",
+                    _ => "means contradiction",
+                },
+            )
+            .key("means")
+            .text(&meant(id))
+        })
+        .collect();
+    let rests: Vec<Item> = focused
+        .iter()
+        .filter(|id| held(id))
+        .map(|_| {
+            item("p", "rests").key("rests").text(
+                &match debate
+                    .statements
+                    .iter()
+                    .filter(|other| fall.contains(**other))
+                    .count()
+                {
+                    0 => "No other statement rests on it here.".to_owned(),
+                    lost => format!(
+                        "If it were set aside, {} would stop being accepted here.",
+                        many(lost, "other statement")
+                    ),
+                },
+            )
+        })
+        .collect();
     let spokes: Vec<Item> = schools
         .iter()
         .copied()
@@ -1237,12 +1384,7 @@ pub const VIEW: Surface = Surface {
                     "fall",
                     [at[0] + 2.0, at[1] + 2.0, 8.0, 8.0],
                 ),
-                (
-                    current == Some(id),
-                    "now",
-                    "now",
-                    [at[0] - MARK / 2.0, at[1] + MARK / 2.0 + 4.0, MARK, 2.0],
-                ),
+                (now.contains(&id), "now", "now", square(32.0)),
             ]
             .into_iter()
             .filter(|(shown, ..)| *shown)
@@ -1477,12 +1619,46 @@ pub const VIEW: Surface = Surface {
                 .chain([desk])
                 .chain(marks),
         );
-    Ok(staged("debate", field, [
-        item("div", "questions").key("questions").with(questions),
-        item("p", "subject").key("subject").text(&heading),
-        item("p", "verdict").key("verdict").text(&verdict),
-        item("div", "routes").key("routes").with(routes),
-        item("p", "legend").key("legend").text(LEGEND),
-    ]))
+    let headed = |words: &str, among: &[Item]| -> Vec<Item> {
+        match among {
+            [] => Vec::new(),
+            [_, ..] => vec![item("p", "lead").key(words).text(words)],
+        }
+    };
+    let offered = headed("Arguments and NOTs that name it:", &routes);
+    let asked = headed("The goals of this view:", &questions);
+    Ok(staged(
+        "debate",
+        field,
+        [item("p", "step").key("step").text(&format!(
+            "Step {} of {}",
+            read.view.actions.len(),
+            whole.actions.len()
+        ))]
+        .into_iter()
+        .chain(who)
+        .chain([item("div", "account").key("account").with(account)])
+        .chain(means)
+        .chain(rests)
+        .chain(offered)
+        .chain([item("div", "routes").key("routes").with(routes)])
+        .chain(asked)
+        .chain([
+            item("div", "questions").key("questions").with(questions),
+            item("div", "legend")
+                .key("legend")
+                .with(LEGEND.map(|[class, words]| {
+                    item("span", "entry").key(words).with([
+                        item("span", &format!("sample {class}")).key("sample"),
+                        item("span", "words").key("words").text(words),
+                    ])
+                })),
+            item("p", "hint").key("hint").text(
+                "A tick on a statement points to each school that holds it or whose premises \
+                 lead to it. Press a mark or a sentence to read its reasons, and a school's \
+                 name to trust it or stop trusting it.",
+            ),
+        ]),
+    ))
     },
 };
