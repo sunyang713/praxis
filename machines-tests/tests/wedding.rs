@@ -108,7 +108,71 @@ fn the_file_claims_seats_the_ten_guests_and_the_rules_prove_each_link() {
         String::new(),
         "the named view default accepts each claim with premises"
     );
-    [
+    let set = |view: &str, lines: &[&[&str]]| {
+        lines.iter().for_each(|args| {
+            let done = ran(
+                &praxis,
+                &[&["view"][..], &args[..1], &["--view", view], &args[1..]].concat(),
+            );
+            assert_eq!(
+                done.status.code(),
+                Some(0),
+                "praxis view {args:?}: {}",
+                String::from_utf8(done.stderr).unwrap()
+            );
+        })
+    };
+    let reader = |query: &str| {
+        let read = ran(&praxis, &["query", "--view", "reader", query]);
+        assert_eq!(
+            read.status.code(),
+            Some(0),
+            "praxis query --view reader {query}: {}",
+            String::from_utf8(read.stderr).unwrap()
+        );
+        String::from_utf8(read.stdout).unwrap()
+    };
+    let table = [31, 32, 36, 41, 50, 51, 53, 57, 58]
+        .iter()
+        .fold(String::from("px-30"), |set, number| {
+            format!("(union {set} px-{number})")
+        });
+    set("reader", &[
+        &["machine", "machines/rules-of-the-table"][..],
+        &["trust", "machines/rules-of-the-table"],
+        &["trust", "bride", "groom", "mother"],
+    ]);
+    assert_eq!(
+        reader(&format!("(minus {table} accepted)")),
+        String::new(),
+        "a view that trusts the bride, the groom, the mother and the rules of the table accepts \
+         the ten placings of the finished table: the seven that the bride's key signed and the \
+         three that a wish forces"
+    );
+    assert_eq!(
+        reader(&format!(
+            "(minus (intersect (match \"sits in seat\") accepted (minus * (image (converse \
+             premise) *))) {table})"
+        )),
+        String::new(),
+        "that view accepts no other placing, so no refuted placing is accepted"
+    );
+    assert_eq!(
+        reader("contradiction"),
+        String::new(),
+        "that view reads no contradiction"
+    );
+    set("reader", &[&["trust", "uncle"]]);
+    assert_eq!(
+        [
+            reader("(minus (union px-26 px-28) contradiction)"),
+            reader("(minus contradiction (union px-26 px-28))")
+        ],
+        [String::new(), String::new()],
+        "with the uncle trusted as well, the view reads one contradiction, of the feud px-26 \
+         and its denial px-28"
+    );
+    set("uncle", &[
         &["machine", "machines/rules-of-the-table"][..],
         &["trust", "machines/rules-of-the-table"],
         &[
@@ -117,20 +181,7 @@ fn the_file_claims_seats_the_ten_guests_and_the_rules_prove_each_link() {
             "(image (converse premise) *)",
         ],
         &["aside", "px-26"],
-    ]
-    .iter()
-    .for_each(|args| {
-        let set = ran(
-            &praxis,
-            &[&["view"][..], &args[..1], &["--view", "uncle"], &args[1..]].concat(),
-        );
-        assert_eq!(
-            set.status.code(),
-            Some(0),
-            "praxis view {args:?}: {}",
-            String::from_utf8(set.stderr).unwrap()
-        );
-    });
+    ]);
     let again = ran(
         &home.join("strategy.py"),
         &["--key", "planner", "--view", "uncle"],

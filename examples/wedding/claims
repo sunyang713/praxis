@@ -16,16 +16,16 @@ praxis view machine machines/rules-of-the-table
 praxis view trust machines/rules-of-the-table
 praxis view name machines/rules-of-the-table "the rules of the table"
 praxis view assign machines/rules-of-the-table '(image (converse premise) *)'
-praxis claim --key planner "Seat 1 is beside seat 2."
-praxis claim --key planner "Seat 2 is beside seat 3."
-praxis claim --key planner "Seat 3 is beside seat 4."
-praxis claim --key planner "Seat 4 is beside seat 5."
-praxis claim --key planner "Seat 5 is beside seat 6."
-praxis claim --key planner "Seat 6 is beside seat 7."
-praxis claim --key planner "Seat 7 is beside seat 8."
-praxis claim --key planner "Seat 8 is beside seat 9."
-praxis claim --key planner "Seat 9 is beside seat 10."
-praxis claim --key planner "Seat 10 is beside seat 1."
+praxis claim --key bride "Seat 1 is beside seat 2."
+praxis claim --key bride "Seat 2 is beside seat 3."
+praxis claim --key bride "Seat 3 is beside seat 4."
+praxis claim --key bride "Seat 4 is beside seat 5."
+praxis claim --key bride "Seat 5 is beside seat 6."
+praxis claim --key bride "Seat 6 is beside seat 7."
+praxis claim --key bride "Seat 7 is beside seat 8."
+praxis claim --key bride "Seat 8 is beside seat 9."
+praxis claim --key bride "Seat 9 is beside seat 10."
+praxis claim --key bride "Seat 10 is beside seat 1."
 for guest in Ada Ben Carl Dan Eve Fay Gus Hal Ivy Jo; do
   praxis claim --key bride "$guest is a guest."
 done
@@ -37,6 +37,9 @@ praxis claim --key mother "Ben and Carl are not to sit side by side."
 praxis claim --key mother "Carl and Dan are not to sit side by side."
 praxis claim --key mother "Carl and Ivy are not to sit side by side."
 praxis claim --key uncle "Carl and Dan have no quarrel."
-praxis claim --key planner --premise px-26 --premise px-28
+praxis claim --key bride --premise px-26 --premise px-28
 praxis work px-29
 ./strategy.py --key planner
+for placing in px-30 px-31 px-36 px-41 px-50 px-57 px-58; do
+  praxis sign --key bride "$placing" 0
+done
