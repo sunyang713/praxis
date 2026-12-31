@@ -520,6 +520,112 @@ pub const VIEW: Surface = Surface {
                 some => format!(" {} ran it and did not prove it.", listed(some)),
             }
         };
+        let proving: Vec<(&String, &String)> = logged
+            .iter()
+            .copied()
+            .filter(|step| read.accepted.contains(*step))
+            .flat_map(|step| match &end.claims[step].conclusion {
+                Some(conclusion) => vec![(step, conclusion)],
+                None => Vec::new(),
+            })
+            .filter(|(_, conclusion)| !read.accepted.contains(*conclusion))
+            .collect();
+        let reached = |seed: &String| -> BTreeSet<&String> {
+            std::iter::successors(
+                Some(pick(seed).into_iter().collect::<BTreeSet<&String>>()),
+                |held| {
+                    let more: BTreeSet<&String> = held
+                        .iter()
+                        .copied()
+                        .chain(
+                            proving
+                                .iter()
+                                .filter(|(step, _)| {
+                                    end.claims[*step].premises.iter().all(|premise| {
+                                        read.accepted.contains(premise) || held.contains(premise)
+                                    })
+                                })
+                                .map(|(_, conclusion)| *conclusion),
+                        )
+                        .collect();
+                    (more.len() > held.len()).then_some(more)
+                },
+            )
+            .last()
+            .unwrap()
+        };
+        let derived: BTreeSet<&String> =
+            proving.iter().map(|(_, conclusion)| *conclusion).collect();
+        let loose: BTreeSet<&String> = proving
+            .iter()
+            .flat_map(|(step, _)| end.claims[*step].premises.iter())
+            .filter(|premise| !read.accepted.contains(*premise) && !derived.contains(*premise))
+            .collect();
+        let culprits = |lacked: &[&String]| -> Vec<&String> {
+            logged
+                .iter()
+                .copied()
+                .filter(|root| {
+                    loose.contains(*root) && (lacked.len() > 1 || !lacked.contains(root))
+                })
+                .filter(|root| {
+                    let held = reached(root);
+                    lacked.iter().all(|sentence| held.contains(*sentence))
+                })
+                .collect()
+        };
+        let traced = |lacked: &[&String], roots: &[&String]| -> String {
+            let them = match lacked {
+                [_] => "it",
+                _ => "them",
+            };
+            match roots {
+                [] => String::new(),
+                [root] => format!(
+                    " Proved steps conclude {them} from sentences that the view accepts and \
+                     one more, {} {}, which therefore cannot be true here.",
+                    noun(root)[1],
+                    quoted(root)
+                ),
+                more => format!(
+                    " Proved steps conclude {them} from sentences that the view accepts and \
+                     any one of {}, so none of those can be true here.",
+                    listed(
+                        &more
+                            .iter()
+                            .map(|root| quoted(root))
+                            .collect::<Vec<String>>()
+                    )
+                ),
+            }
+        };
+        let denied = |id: &String| -> bool {
+            logged.iter().copied().any(|not| {
+                match (
+                    &end.claims[not].conclusion,
+                    end.claims[not].premises.contains(id),
+                ) {
+                    (None, true) => read.accepted.contains(not) && lacking(not).len() == 1,
+                    (Some(_), _) | (None, false) => false,
+                }
+            })
+        };
+        let clashing = |id: &String| -> bool {
+            let held = reached(id);
+            logged.iter().copied().any(|not| {
+                match (
+                    &end.claims[not].conclusion,
+                    end.claims[not].premises.is_empty(),
+                    read.accepted.contains(not),
+                ) {
+                    (None, false, true) => match lacking(not).as_slice() {
+                        [] => false,
+                        some => some.iter().all(|sentence| held.contains(*sentence)),
+                    },
+                    (Some(_), _, _) | (None, true, _) | (None, false, false) => false,
+                }
+            })
+        };
         let meant = |id: &String| -> String {
             let entry = &end.claims[id];
             let [_, the] = noun(id);
@@ -561,17 +667,7 @@ pub const VIEW: Surface = Surface {
                             ),
                         },
                         (true, _, false) => match (
-                            logged.iter().copied().any(|not| {
-                                match (
-                                    &end.claims[not].conclusion,
-                                    end.claims[not].premises.contains(id),
-                                ) {
-                                    (None, true) => {
-                                        read.accepted.contains(not) && lacking(not).len() == 1
-                                    }
-                                    (Some(_), _) | (None, false) => false,
-                                }
-                            }),
+                            denied(id) || clashing(id),
                             basis.as_slice(),
                             signed(id).as_slice(),
                             (
@@ -581,10 +677,21 @@ pub const VIEW: Surface = Surface {
                                     .any(|(_, concluded)| [id].contains(&concluded)),
                             ),
                         ) {
-                            (true, _, _, _) => format!(
-                                "Refuted: the view accepts every other sentence of a proved NOT \
-                                 over {the}, so {the} cannot be true here."
-                            ),
+                            (true, _, _, _) => {
+                                if denied(id) {
+                                    format!(
+                                        "Refuted: the view accepts every other sentence of a \
+                                         proved NOT over {the}, so {the} cannot be true here."
+                                    )
+                                } else {
+                                    format!(
+                                        "Refuted: from {the} and sentences that the view \
+                                         accepts, proved steps conclude each sentence that the \
+                                         view does not accept of a proved NOT, so {the} cannot \
+                                         be true here."
+                                    )
+                                }
+                            }
                             (false, [step, ..], _, _) => {
                                 match (read.accepted.contains(*step), lacking(step).len()) {
                                     (true, lack) => format!(
@@ -651,33 +758,45 @@ pub const VIEW: Surface = Surface {
                              the step.{}",
                             balked(id)
                         ),
-                        (false, None, true) => match (missing.as_slice(), total) {
-                            ([], _) => format!(
+                        (false, None, true) => match (
+                            missing.as_slice(),
+                            total,
+                            culprits(&missing).as_slice(),
+                        ) {
+                            ([], _, _) => format!(
                                 "A contradiction: the view accepts all {total} sentences, and \
                                  they cannot all be true."
                             ),
-                            ([only], 1) => format!(
+                            ([only], 1, _) => format!(
                                 "Refuted: a proved NOT says that {} {} is not true.",
                                 noun(only)[1],
                                 quoted(only)
                             ),
-                            ([only], 2) => format!(
+                            ([only], 2, roots) => format!(
                                 "Refuted: the view accepts the other sentence, so {} {} cannot \
-                                 be true here.",
+                                 be true here.{}",
                                 noun(only)[1],
-                                quoted(only)
+                                quoted(only),
+                                traced(&missing, roots)
                             ),
-                            ([only], all) => format!(
+                            ([only], all, roots) => format!(
                                 "Refuted: the view accepts the other {} sentences, so {} {} \
-                                 cannot be true here.",
+                                 cannot be true here.{}",
                                 all - 1,
                                 noun(only)[1],
-                                quoted(only)
+                                quoted(only),
+                                traced(&missing, roots)
                             ),
-                            (more, _) => format!(
+                            (more, _, []) => format!(
                                 "No contradiction here: the view does not accept {} of the \
                                  {total} sentences.",
                                 more.len()
+                            ),
+                            (more, _, roots) => format!(
+                                "Refuted: the view does not accept {} of the {total} \
+                                 sentences.{}",
+                                more.len(),
+                                traced(more, roots)
                             ),
                         },
                         (false, None, false) => format!(

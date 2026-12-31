@@ -117,17 +117,18 @@ fn the_rules_of_sudoku_prove_each_kind_of_link_and_no_incorrect_link() {
     );
     assert_eq!(
         exit(
-            "supposition",
-            std::iter::once(holds(1, 4, 4)).chain(leaves()).collect(),
+            "clash",
+            vec![across(1), holds(1, 3, 4), holds(1, 4, 4)],
             Vec::new()
         ),
         0,
-        "the rules prove the NOT of a supposed cell and the statements that refute it"
+        "the rules prove the NOT of a row and two cells of the row that hold one digit"
     );
     assert_eq!(
         exit("refuted", leaves(), vec![lacks(1, 4, 4)]),
         0,
-        "the rules prove the exclusion of a refuted supposition from those statements alone"
+        "the rules prove the exclusion of a refuted digit from the statements that its chain \
+         rests on"
     );
     assert_eq!(
         exit("goal", cells(), vec![goal()]),
@@ -142,6 +143,24 @@ fn the_rules_of_sudoku_prove_each_kind_of_link_and_no_incorrect_link() {
         ),
         0,
         "the rules prove no exclusion from a row that the two cells do not share"
+    );
+    assert_ne!(
+        exit(
+            "clash-of-two-digits",
+            vec![across(1), holds(1, 3, 4), holds(1, 4, 5)],
+            Vec::new()
+        ),
+        0,
+        "the rules prove no NOT of a row and two cells of the row that hold two digits"
+    );
+    assert_ne!(
+        exit(
+            "clash-in-another-row",
+            vec![across(2), holds(1, 3, 4), holds(1, 4, 4)],
+            Vec::new()
+        ),
+        0,
+        "the rules prove no NOT of two cells and a row that the two cells do not share"
     );
     assert_ne!(
         exit(

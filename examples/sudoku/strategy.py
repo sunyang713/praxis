@@ -43,6 +43,7 @@ class Grid(NamedTuple):
     units: tuple
     cells: dict
     lacks: dict
+    depth: dict
 
 
 class Step(NamedTuple):
@@ -59,11 +60,6 @@ class Dead(NamedTuple):
     steps: tuple
     premises: tuple
     said: str
-
-
-class Going(NamedTuple):
-    seen: frozenset
-    supposed: dict
 
 
 class Ended(NamedTuple):
@@ -154,6 +150,7 @@ def read(lines):
             (row, column, digit): label
             for label, (row, column, digit) in of("lacks")
         },
+        depth={},
     )
 
 
@@ -161,12 +158,17 @@ def excluded(grid, at, digit):
     fact = ("lacks", *at, digit)
     return [
         *([(grid.lacks[(*at, digit)], ())] if (*at, digit) in grid.lacks else []),
-        *(
-            (fact, (Step(fact, (unit.label, grid.cells[place][1])),))
-            for unit in grid.units
-            if at in unit.places
-            for place in unit.places
-            if place in grid.cells and grid.cells[place][0] == digit
+        *sorted(
+            (
+                (fact, (Step(fact, (unit.label, ref)),))
+                for unit in grid.units
+                if at in unit.places
+                for place in unit.places
+                if place in grid.cells
+                for held, ref in [grid.cells[place]]
+                if held == digit
+            ),
+            key=lambda out: grid.depth.get(out[1][0].premises[1], 0),
         ),
     ][:1]
 
@@ -234,36 +236,94 @@ def found(grid):
     return [*(end for end in ends if isinstance(end, Dead)), *ends][:1]
 
 
-def after(grid, steps):
-    return grid._replace(
-        cells={
-            **grid.cells,
-            **{
-                (row, column): (digit, fact)
-                for fact, _ in steps
-                for kind, row, column, digit in [fact]
-                if kind == "holds"
+def clash(grid, at, outs):
+    return sorted(
+        (
+            Dead(
+                (
+                    *(step for _, made in rest for step in made),
+                    Step(fact, (grid.ranges[at], *(ref for ref, _ in rest))),
+                ),
+                (label, other, fact),
+                f"row {row}, column {column} and row {at[0]}, column {at[1]} then "
+                f"both hold {digit}, and both are cells of {unit.named}",
+            )
+            for digit, (_, made) in zip(NINE, outs)
+            for step in made
+            for label, other in [step.premises]
+            if isinstance(other, tuple)
+            for _, row, column, _ in [other]
+            for unit in grid.units
+            if unit.label == label
+            for fact in [("holds", *at, digit)]
+            for rest in [[out for taken, out in zip(NINE, outs) if taken != digit]]
+        ),
+        key=lambda dead: grid.depth[dead.premises[1]],
+    )[:1]
+
+
+def chased(grid, steps=()):
+    tight = [
+        (at, outs)
+        for at in sorted(grid.ranges)
+        if at not in grid.cells
+        for outs in [[excluded(grid, at, digit) for digit in NINE]]
+        if sum(map(len, outs)) > 7
+    ]
+    ends = [
+        (steps, dead)
+        for at, outs in tight
+        if all(outs)
+        for dead in clash(grid, at, [pair for out in outs for pair in out])
+    ]
+    forced = [
+        (("holds", *at, digit), at, [pair for out in outs for pair in out])
+        for at, outs in tight
+        for digit, out in zip(NINE, outs)
+        if not out
+    ]
+    if ends or not forced:
+        return ends
+    return chased(
+        grid._replace(
+            cells={
+                **grid.cells,
+                **{at: (fact[3], fact) for fact, at, _ in forced},
             },
-        },
-        lacks={
-            **grid.lacks,
-            **{
-                (row, column, digit): fact
-                for fact, _ in steps
-                for kind, row, column, digit in [fact]
-                if kind == "lacks"
+            depth={
+                **grid.depth,
+                **{fact: 1 + max(grid.depth.values()) for fact, _, _ in forced},
             },
-        },
+        ),
+        (
+            *steps,
+            *(
+                step
+                for fact, at, pairs in forced
+                for step in (
+                    *(step for _, made in pairs for step in made),
+                    Step(fact, (grid.ranges[at], *(ref for ref, _ in pairs))),
+                )
+            ),
+        ),
     )
 
 
-def followed(grid, steps=()):
-    for end in found(grid):
-        taken = (*steps, *end.steps)
-        if isinstance(end, Dead):
-            return [(taken, end)]
-        return followed(after(grid, end.steps), taken)
-    return []
+def refuted(grid, fact):
+    _, row, column, digit = fact
+    return sorted(
+        (
+            ([step for step in by.values() if step.fact in rests], dead)
+            for steps, dead in chased(
+                grid._replace(
+                    cells={**grid.cells, (row, column): (digit, fact)}, depth={fact: 1}
+                )
+            )
+            for by in [{step.fact: step for step in (*steps, *dead.steps)}]
+            for rests in [under(frozenset(dead.premises), by)]
+        ),
+        key=lambda end: len(end[0]),
+    )[:1]
 
 
 def under(refs, by):
@@ -287,8 +347,8 @@ def written(options, steps, ids):
     return reduce(one, steps, (ids, ()))
 
 
-def worked(options, going, claims, said, supposed):
-    if going.seen.issuperset(claims):
+def worked(options, seen, claims, said):
+    if seen.issuperset(claims):
         return Ended(
             1,
             "stuck: an earlier turn wrote each claim of this turn, and no assigned "
@@ -299,10 +359,10 @@ def worked(options, going, claims, said, supposed):
     sys.stdout.write(ran.stdout)
     sys.stdout.flush()
     sys.stderr.write(ran.stderr)
-    return Going(going.seen.union(claims), supposed)
+    return seen.union(claims)
 
 
-def suppose(options, grid, going):
+def suppose(options, grid, seen):
     empty = [at for at in sorted(grid.ranges) if at not in grid.cells]
     left = {
         at: [digit for digit in NINE if not excluded(grid, at, digit)] for at in empty
@@ -312,43 +372,37 @@ def suppose(options, grid, going):
         for at in sorted(empty, key=lambda at: (len(left[at]), at))
         for digit in left[at]
     ]
-    refuted = [
+    ends = [
         *islice(
             (
-                (count, fact, steps, dead)
+                (count, fact, chain, dead)
                 for count, fact in enumerate(facts, 1)
-                for steps, dead in followed(after(grid, (Step(fact, ()),)))
+                for chain, dead in refuted(grid, fact)
             ),
             1,
         )
     ]
-    tried = facts[: refuted[0][0]] if refuted else facts
-    ids = {
-        **going.supposed,
-        **{
-            fact: stated(options, fact) for fact in tried if fact not in going.supposed
-        },
-    }
-    for count, fact, steps, dead in refuted:
+    for count, fact, chain, dead in ends:
         _, row, column, digit = fact
-        by = {step.fact: step for step in steps}
-        rests = under(frozenset(dead.premises), by)
-        chain = [step for step in steps if step.fact in rests]
         leaves = sorted(
-            (ref for ref in rests if isinstance(ref, str)),
+            {
+                ref
+                for premises in (dead.premises, *(step.premises for step in chain))
+                for ref in premises
+                if isinstance(ref, str)
+            },
             key=lambda label: (len(label), label),
         )
-        _, claims = written(options, chain, ids)
-        no = denied(options, [ids[fact], *leaves])
+        known, claims = written(options, chain, {fact: stated(options, fact)})
+        no = denied(options, [known.get(ref, ref) for ref in dead.premises])
         so = implied(options, leaves, stated(options, ("lacks", row, column, digit)))
         return worked(
             options,
-            going,
+            seen,
             (*claims, no, so),
             f"suppose that row {row}, column {column} holds {digit}: {dead.said}, by "
             f"{len(chain)} steps from {len(leaves)} accepted statements, so the cell "
             f"does not hold {digit}; {count - 1} suppositions before it reach no dead end",
-            ids,
         )
     return Ended(
         1,
@@ -358,7 +412,7 @@ def suppose(options, grid, going):
     )
 
 
-def turn(going, options):
+def turn(seen, options):
     accepted = query(options, "accepted")
     goals = [label for label, _ in query(options, "goals")]
     waiting = [goal for goal in goals if goal not in {label for label, _ in accepted}]
@@ -371,16 +425,15 @@ def turn(going, options):
                 1, f"stuck: the accepted statements cannot all be true: {end.said}"
             )
         _, claims = written(options, end.steps, {})
-        return worked(options, going, claims, end.said, going.supposed)
+        return worked(options, seen, claims, end.said)
     if any((row, column) not in grid.cells for row in NINE for column in NINE):
-        return suppose(options, grid, going)
+        return suppose(options, grid, seen)
     for goal in waiting[:1]:
         return worked(
             options,
-            going,
+            seen,
             (implied(options, [ref for _, ref in grid.cells.values()], goal),),
             f"the goal {goal}: from the {len(grid.cells)} cells",
-            going.supposed,
         )
     return Ended(0, "the grid is full, and the view has no goal")
 
@@ -411,7 +464,7 @@ def main(words):
         ended = next(
             state
             for state in accumulate(
-                repeat(options), turn, initial=Going(frozenset(), {})
+                repeat(options), turn, initial=frozenset()
             )
             if isinstance(state, Ended)
         )
