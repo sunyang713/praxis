@@ -106,4 +106,115 @@ fn each_machine_of_a_rule_proves_one_correct_use_of_its_rule_and_no_other_claim(
         0,
         "one drawing, one animal proves no NOT of a statement that names no animal"
     );
+    assert_eq!(
+        exit(
+            "../examples/wedding/machines/rules-of-the-table",
+            "two-guests-in-one-seat",
+            "premise 19\nAda sits in seat 3.premise 19\nBen sits in seat 3."
+        ),
+        0,
+        "the rules of the table prove the NOT of two placings of different guests in one seat"
+    );
+    assert_eq!(
+        exit(
+            "../examples/wedding/machines/rules-of-the-table",
+            "one-guest-in-two-seats",
+            "premise 19\nAda sits in seat 3.premise 19\nAda sits in seat 4."
+        ),
+        0,
+        "the rules of the table prove the NOT of two placings of one guest in different seats"
+    );
+    assert_eq!(
+        exit(
+            "../examples/wedding/machines/rules-of-the-table",
+            "feud-seated-together",
+            "premise 40\nDan and Eve are not to sit side by side.premise 19\nEve sits in seat \
+             3.premise 19\nDan sits in seat 4.premise 24\nSeat 3 is beside seat 4."
+        ),
+        0,
+        "the rules of the table prove the NOT of a feud, a placing of each of its guests, and \
+         the fact of the two seats"
+    );
+    assert_eq!(
+        exit(
+            "../examples/wedding/machines/rules-of-the-table",
+            "feud-and-denial",
+            "premise 40\nDan and Eve are not to sit side by side.premise 28\nEve and Dan have no \
+             quarrel."
+        ),
+        0,
+        "the rules of the table prove the NOT of a feud and the denial for the same two guests"
+    );
+    assert_eq!(
+        exit(
+            "../examples/wedding/machines/rules-of-the-table",
+            "wish-forces-a-seat",
+            "premise 25\nAda is to sit beside Ben.premise 19\nAda sits in seat 3.premise \
+             24\nSeat 2 is beside seat 3.premise 24\nSeat 3 is beside seat 4.premise 19\nGus \
+             sits in seat 2.conclusion 19\nBen sits in seat 4."
+        ),
+        0,
+        "the rules of the table prove that the other guest of a wish sits in the seat that is left"
+    );
+    assert_ne!(
+        exit(
+            "../examples/wedding/machines/rules-of-the-table",
+            "two-guests-in-two-seats",
+            "premise 19\nAda sits in seat 3.premise 19\nBen sits in seat 4."
+        ),
+        0,
+        "the rules of the table prove no NOT of two guests in two seats"
+    );
+    assert_ne!(
+        exit(
+            "../examples/wedding/machines/rules-of-the-table",
+            "feud-seated-apart",
+            "premise 40\nDan and Eve are not to sit side by side.premise 19\nEve sits in seat \
+             3.premise 19\nDan sits in seat 5.premise 24\nSeat 3 is beside seat 4."
+        ),
+        0,
+        "the rules of the table prove no NOT of a feud whose guests sit in seats that the fact \
+         does not name"
+    );
+    assert_ne!(
+        exit(
+            "../examples/wedding/machines/rules-of-the-table",
+            "denial-of-another-feud",
+            "premise 40\nDan and Eve are not to sit side by side.premise 28\nDan and Gus have no \
+             quarrel."
+        ),
+        0,
+        "the rules of the table prove no NOT of a feud and the denial for two other guests"
+    );
+    assert_ne!(
+        exit(
+            "../examples/wedding/machines/rules-of-the-table",
+            "wish-and-the-taken-seat",
+            "premise 25\nAda is to sit beside Ben.premise 19\nAda sits in seat 3.premise \
+             24\nSeat 2 is beside seat 3.premise 24\nSeat 3 is beside seat 4.premise 19\nGus \
+             sits in seat 2.conclusion 19\nBen sits in seat 2."
+        ),
+        0,
+        "the rules of the table prove no placing of the other guest of a wish in the taken seat"
+    );
+    assert_ne!(
+        exit(
+            "../examples/wedding/machines/rules-of-the-table",
+            "wish-and-no-third-guest",
+            "premise 25\nAda is to sit beside Ben.premise 19\nAda sits in seat 3.premise \
+             24\nSeat 2 is beside seat 3.premise 24\nSeat 3 is beside seat 4.premise 19\nBen \
+             sits in seat 2.conclusion 19\nBen sits in seat 4."
+        ),
+        0,
+        "the rules of the table prove no placing from a wish whose own guests fill both placings"
+    );
+    assert_ne!(
+        exit(
+            "../examples/wedding/machines/rules-of-the-table",
+            "placing",
+            "statement 19\nAda sits in seat 3."
+        ),
+        0,
+        "the rules of the table prove no statement without premises"
+    );
 }

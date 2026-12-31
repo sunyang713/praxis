@@ -1,0 +1,127 @@
+#!/usr/bin/env python3
+import re
+import sys
+from itertools import permutations
+
+SAID = (
+    "The rules of the table, which read the premises and the conclusion of one claim, "
+    "each by its whole text, and prove the claim when it has one of five forms. They "
+    "ask no model and no solver, and they read nothing else of the store.\n"
+    "Four forms are NOTs: two placings of different guests in one seat; two placings of "
+    "one guest in different seats; a feud of two guests, a placing of each, and the fact "
+    "that the two seats are beside each other; and a feud of two guests and the denial "
+    "of a quarrel between the same two. One form has a conclusion: from a wish of two "
+    "guests, a placing of one of them, the two facts that name the seats beside that "
+    "seat, and a placing of a third guest in one of those seats, the other guest of the "
+    "wish sits in the seat that is left, since a seat of a round table is beside two "
+    "seats.\n"
+    'They know six forms of sentence: "Seat 3 is beside seat 4.", "Ada is a guest.", '
+    '"Ada is to sit beside Ben.", "Carl and Dan are not to sit side by side.", "Carl '
+    'and Dan have no quarrel.", and "Ada sits in seat 3." They prove no statement '
+    "without premises and no claim with a sentence of another form.\n"
+)
+
+NAME = r"([A-Z][a-z]+)"
+SEAT = r"([1-9][0-9]*)"
+FORMS = {
+    "beside": rf"Seat {SEAT} is beside seat {SEAT}\.",
+    "guest": rf"{NAME} is a guest\.",
+    "wish": rf"{NAME} is to sit beside {NAME}\.",
+    "feud": rf"{NAME} and {NAME} are not to sit side by side\.",
+    "denial": rf"{NAME} and {NAME} have no quarrel\.",
+    "sits": rf"{NAME} sits in seat {SEAT}\.",
+}
+
+
+def shared(of, concluded):
+    (one, here), (other, there) = of["sits"]
+    return (one != other and here == there) or (one == other and here != there)
+
+
+def together(of, concluded):
+    (feud,), (beside,), ((one, here), (other, there)) = (
+        of["feud"],
+        of["beside"],
+        of["sits"],
+    )
+    return (
+        one != other
+        and here != there
+        and set(feud) == {one, other}
+        and set(beside) == {here, there}
+    )
+
+
+def denied(of, concluded):
+    (feud,), (denial,) = of["feud"], of["denial"]
+    return len(set(feud)) == 2 and set(feud) == set(denial)
+
+
+def forced(of, concluded):
+    (wish,), ((guest, left),) = of["wish"], concluded
+    return any(
+        len({host, guest, third}) == 3
+        and set(wish) == {host, guest}
+        and len({at, taken, left}) == 3
+        and sorted(map(frozenset, of["beside"]), key=sorted)
+        == sorted(map(frozenset, ((at, taken), (at, left))), key=sorted)
+        for (host, at), (third, taken) in permutations(of["sits"])
+    )
+
+
+PROOFS = {
+    (("sits", "sits"), ()): shared,
+    (("beside", "feud", "sits", "sits"), ()): together,
+    (("denial", "feud"), ()): denied,
+    (("beside", "beside", "sits", "sits", "wish"), ("sits",)): forced,
+}
+
+
+def records(context):
+    if not context:
+        return []
+    head, _, rest = context.partition(b"\n")
+    word, _, length = head.partition(b" ")
+    size = int(length)
+    return [(word.decode(), rest[:size].decode()), *records(rest[size:])]
+
+
+def read(text):
+    return [
+        (kind, found.groups())
+        for kind, form in FORMS.items()
+        for found in [re.fullmatch(form, text)]
+        if found is not None
+    ]
+
+
+def main(context):
+    sys.stderr.write(SAID)
+    given = [(word, read(text)) for word, text in records(context)]
+    if not all(
+        word in ("premise", "conclusion") and len(forms) == 1 for word, forms in given
+    ):
+        return 1
+    premises = [form for word, (form,) in given if word == "premise"]
+    concluded = [form for word, (form,) in given if word == "conclusion"]
+    shape = (
+        tuple(sorted(kind for kind, _ in premises)),
+        tuple(kind for kind, _ in concluded),
+    )
+    return int(
+        not any(
+            proof(
+                {
+                    kind: [words for known, words in premises if known == kind]
+                    for kind in FORMS
+                },
+                [words for _, words in concluded],
+            )
+            for proof in [PROOFS.get(shape)]
+            if proof is not None
+        )
+    )
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.stdin.buffer.read()))

@@ -8,7 +8,7 @@ WRAPPER = $(if $(sccache),--config 'build.rustc-wrapper="$(sccache)"')
 programs = entails git-commit git-entails oracle smt-decides solver level
 built = $(addprefix target/release/,$(programs))
 
-stores = constitution drone drone-2 duck-rabbit fleet fleet-2 hypotheses hypotheses-2 parcel release schools schools-2 socrates spreadsheet spreadsheet-2 sudoku sudoku-2 tracker tracker-2 wardrobe wardrobe-2
+stores = constitution drone drone-2 duck-rabbit fleet fleet-2 hypotheses hypotheses-2 parcel release schools schools-2 socrates spreadsheet spreadsheet-2 sudoku sudoku-2 tracker tracker-2 wardrobe wardrobe-2 wedding
 
 FORCE:
 
@@ -46,7 +46,7 @@ target/site: all target/pages . FORCE
 	target/release/site target/site https://github.com/sunyang713/praxis/blob/master docs/README.md docs/[0-9]*.md SPEC.md
 	mkdir -p target/site/logs
 	for store in $(stores); do target/release/praxis log --store target/examples/$$store > target/site/logs/$$store.txt || exit 1; done
-	target/pages/examples-wui --site target/site/stores --store target/examples/constitution --store target/examples/drone --store target/examples/drone-2 --store target/examples/duck-rabbit --store target/examples/fleet --store target/examples/fleet-2 --store target/examples/hypotheses --store target/examples/hypotheses-2 --store target/examples/parcel --store target/examples/release --store target/examples/schools --store target/examples/schools-2 --store target/examples/socrates --store target/examples/spreadsheet --store target/examples/spreadsheet-2 --store target/examples/sudoku --store target/examples/sudoku-2 --store target/examples/tracker --store target/examples/tracker-2 --store target/examples/wardrobe --store target/examples/wardrobe-2
+	target/pages/examples-wui --site target/site/stores --store target/examples/constitution --store target/examples/drone --store target/examples/drone-2 --store target/examples/duck-rabbit --store target/examples/fleet --store target/examples/fleet-2 --store target/examples/hypotheses --store target/examples/hypotheses-2 --store target/examples/parcel --store target/examples/release --store target/examples/schools --store target/examples/schools-2 --store target/examples/socrates --store target/examples/spreadsheet --store target/examples/spreadsheet-2 --store target/examples/sudoku --store target/examples/sudoku-2 --store target/examples/tracker --store target/examples/tracker-2 --store target/examples/wardrobe --store target/examples/wardrobe-2 --store target/examples/wedding
 
 install: $(DESTDIR)$(prefix)
 
