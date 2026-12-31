@@ -26,20 +26,25 @@ PRINTED = (
 
 SAID = (
     "The rules of sudoku, which read the premises and the conclusion of one claim as "
-    "constraints on the 81 cells of the puzzle, and prove the claim exactly when no "
-    "filling of the cells makes every premise true and the conclusion false, or for a "
-    "NOT when no filling makes every premise true. They decide that by a complete "
-    "search, and a cell about which the claim says nothing may hold anything at all.\n"
-    "They know six forms of sentence and the goal, each by its whole text: that a cell "
-    'holds a digit, as "The cell at row 1, column 1 of the puzzle holds 8." says; that '
-    "it does not hold a digit; that it holds a digit from 1 to 9; that the nine cells "
-    "of a row, of a column, or of a box of three rows and three columns hold nine "
-    "different digits; and that the 81 cells hold a solution of the puzzle as printed. "
-    "They prove no statement without premises and no claim with a sentence of another "
-    "form.\n"
+    "constraints on the 81 cells of the puzzle, and follow those constraints from "
+    "cell to cell until they give nothing new. They prove the claim when the premises "
+    "and the denial of the conclusion then leave some cell no value, or for a NOT "
+    "when the premises alone do. They guess no digit and search no filling, and a "
+    "cell about which the claim says nothing may hold anything at all.\n"
+    "They know seven forms of sentence and the goal, each by its whole text: that a "
+    'cell holds a digit, as "The cell at row 1, column 1 of the puzzle holds 8." says; '
+    "that it does not hold a digit; that it holds a digit from 1 to 9; that the nine "
+    "cells of a row, of a column, or of a box of three rows and three columns hold "
+    "nine different digits; that if a cell holds a digit, then a cell holds a digit or "
+    'does not hold one, as "If the cell at row 3, column 9 of the puzzle holds 7, then '
+    'the cell at row 3, column 5 of the puzzle does not hold 7." says; and that the 81 '
+    "cells hold a solution of the puzzle as printed. They prove no statement without "
+    "premises and no claim with a sentence of another form.\n"
 )
 
 CELL = r"The cell at row ([1-9]), column ([1-9]) of the puzzle "
+PART = r"the cell at row ([1-9]), column ([1-9]) of the puzzle "
+WHEN = "If " + PART + r"holds ([1-9]), then "
 UNIT = r"The nine cells of {} of the puzzle hold nine different digits\."
 BAND = r"(?=([147]))(?:1 to 3|4 to 6|7 to 9)"
 GOAL = (
@@ -55,6 +60,8 @@ FORMS = {
     "row": UNIT.format("row ([1-9])"),
     "column": UNIT.format("column ([1-9])"),
     "box": UNIT.format(f"the box of rows {BAND} and columns {BAND}"),
+    "if-holds": WHEN + PART + r"holds ([1-9])\.",
+    "if-lacks": WHEN + PART + r"does not hold ([1-9])\.",
     "goal": re.escape(GOAL),
 }
 
@@ -77,6 +84,18 @@ ATOMS = {
     "row": lambda row: (("unit", UNITS[row - 1]),),
     "column": lambda column: (("unit", UNITS[8 + column]),),
     "box": lambda top, left: (("unit", UNITS[17 + top + left // 3]),),
+    "if-holds": lambda row, column, digit, down, across, other: (
+        ("rule", (row, column), BITS[digit - 1], (down, across), BITS[other - 1]),
+    ),
+    "if-lacks": lambda row, column, digit, down, across, other: (
+        (
+            "rule",
+            (row, column),
+            BITS[digit - 1],
+            (down, across),
+            FREE & ~BITS[other - 1],
+        ),
+    ),
     "goal": lambda: (
         *(("mask", (row, column), DIGITS) for row in NINE for column in NINE),
         *(("unit", unit) for unit in UNITS),
@@ -94,20 +113,29 @@ DENIED = {
     "unit": lambda unit: tuple(
         (("same", one, other),) for one, other in combinations(unit, 2)
     ),
+    "rule": lambda first, when, then, mask: (
+        (("mask", first, when), ("mask", then, FREE & ~mask)),
+    ),
 }
 
 TAKEN = {
-    "mask": lambda domains, units, cell, mask: (
+    "mask": lambda domains, units, rules, cell, mask: (
         {**domains, cell: domains.get(cell, FREE) & mask},
         units,
+        rules,
     ),
-    "unit": lambda domains, units, unit: (domains, (*units, unit)),
-    "same": lambda domains, units, kept, gone: (
+    "unit": lambda domains, units, rules, unit: (domains, (*units, unit), rules),
+    "rule": lambda domains, units, rules, *rule: (domains, units, (*rules, rule)),
+    "same": lambda domains, units, rules, kept, gone: (
         {
             **{cell: mask for cell, mask in domains.items() if cell != gone},
             kept: domains.get(kept, FREE) & domains.get(gone, FREE),
         },
         tuple(tuple(kept if cell == gone else cell for cell in unit) for unit in units),
+        tuple(
+            (kept if first == gone else first, when, kept if then == gone else then, mask)
+            for first, when, then, mask in rules
+        ),
     ),
 }
 
@@ -165,45 +193,37 @@ def tightened(domains, unit):
     }
 
 
-def settled(domains, units):
-    after = reduce(tightened, units, domains)
+def ruled(domains, rule):
+    if domains is None:
+        return None
+    first, when, then, mask = rule
+    if not domains.get(first, FREE) & ~when:
+        return {**domains, then: domains.get(then, FREE) & mask}
+    if not domains.get(then, FREE) & mask:
+        return {**domains, first: domains.get(first, FREE) & ~when}
+    return domains
+
+
+def settled(domains, units, rules):
+    after = reduce(ruled, rules, reduce(tightened, units, domains))
     if after is None or not all(after.values()):
         return None
-    return after if after == domains else settled(after, units)
+    return after if after == domains else settled(after, units, rules)
 
 
-def searched(domains, units):
-    after = settled(domains, units)
-    if after is None:
-        return False
-    wide = [
-        (COUNT[mask], cell)
-        for cell, mask in after.items()
-        if not mask & OTHER and COUNT[mask] > 1
-    ]
-    if not wide:
-        return True
-    _, cell = min(wide)
-    return any(
-        searched({**after, cell: bit}, units) for bit in BITS if after[cell] & bit
-    )
-
-
-def possible(domains, units):
-    return all(len(set(unit)) == len(unit) for unit in units) and searched(
-        domains, units
+def closed(domains, units, rules):
+    return (
+        any(len(set(unit)) < len(unit) for unit in units)
+        or settled(domains, units, rules) is None
     )
 
 
 def proved(premises, conclusions):
-    domains, units = reduce(
-        taken, (atom for atoms in premises for atom in atoms), ({}, ())
-    )
-    if not possible(domains, units):
-        return True
-    return bool(conclusions) and not any(
-        possible(*reduce(taken, denial, (base, units)))
-        for base in [settled(domains, units)]
+    held = reduce(taken, (atom for atoms in premises for atom in atoms), ({}, (), ()))
+    if not conclusions:
+        return closed(*held)
+    return all(
+        closed(*reduce(taken, denial, held))
         for atoms in conclusions
         for kind, *rest in atoms
         for denial in DENIED[kind](*rest)

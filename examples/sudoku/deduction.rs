@@ -178,6 +178,70 @@ pub const VIEW: Surface = Surface {
                 })
             }),
         );
+        let proved = |exit: u8| -> bool { praxis_log::exit(exit, || true, || false) };
+        let backed: BTreeSet<&String> = end
+            .conclusion
+            .iter()
+            .map(|(_, conclusion)| conclusion)
+            .chain(
+                context
+                    .whole
+                    .actions
+                    .iter()
+                    .filter(|action| {
+                        proved(action.exit) && context.machines.contains_key(&action.key)
+                    })
+                    .map(|action| &action.claim),
+            )
+            .collect();
+        let supposed: Vec<[usize; 3]> = digits
+            .iter()
+            .filter(|(id, _)| !backed.contains(*id))
+            .map(|(_, numbers)| *numbers)
+            .collect();
+        let given = |first: [usize; 3], then: [usize; 3], list: usize| {
+            (
+                format!(
+                    "If the cell at row {}, column {} of the puzzle holds {}, then the cell at \
+                     row {}, column {} of the puzzle {} {}.",
+                    first[0],
+                    first[1],
+                    first[2],
+                    then[0],
+                    then[1],
+                    ["holds", "does not hold"][list],
+                    then[2]
+                ),
+                (first, then, list),
+            )
+        };
+        let sequels = found(
+            &stated,
+            supposed.iter().flat_map(|first| {
+                triples().flat_map(move |then| [given(*first, then, 0), given(*first, then, 1)])
+            }),
+        );
+        let links = found(
+            &stated,
+            supposed
+                .iter()
+                .copied()
+                .chain(
+                    sequels
+                        .iter()
+                        .filter(|(_, (_, _, list))| *list == 0)
+                        .map(|(_, (_, then, _))| *then),
+                )
+                .collect::<BTreeSet<[usize; 3]>>()
+                .into_iter()
+                .flat_map(|first| {
+                    triples()
+                        .filter(move |[_, _, digit]| *digit == first[2])
+                        .map(move |then| given(first, then, 1))
+                }),
+        );
+        let ifs: BTreeMap<&String, ([usize; 3], [usize; 3], usize)> =
+            sequels.into_iter().chain(links).collect();
         let placed = || digits.iter().chain(&strikes).chain(&ranges);
         let axis = |part: usize| -> Vec<usize> {
             placed()
@@ -191,6 +255,19 @@ pub const VIEW: Surface = Surface {
             WIDE / real(columns.len().max(1)),
             HIGH / real(rows.len().max(1)),
         ];
+        let seat = |[down, across, _]: [usize; 3]| -> Vec<[usize; 2]> {
+            rows.iter()
+                .enumerate()
+                .filter(|(_, row)| **row == down)
+                .flat_map(|(y, _)| {
+                    columns
+                        .iter()
+                        .enumerate()
+                        .filter(move |(_, column)| **column == across)
+                        .map(move |(x, _)| [y, x])
+                })
+                .collect()
+        };
         let spot: BTreeMap<&String, [usize; 2]> = placed()
             .map(|(id, [down, across, _])| {
                 (
@@ -233,6 +310,10 @@ pub const VIEW: Surface = Surface {
                     .iter()
                     .chain(&boxes)
                     .map(|(id, (_, a))| (*id, [*a, "the rule"])),
+            )
+            .chain(
+                ifs.keys()
+                    .map(|id| (*id, ["A conditional", "the conditional"])),
             )
             .collect();
         let goal: Vec<&String> = logged
@@ -429,7 +510,6 @@ pub const VIEW: Surface = Surface {
                 }
             })
             .collect();
-        let proved = |exit: u8| -> bool { praxis_log::exit(exit, || true, || false) };
         let firsts: BTreeMap<&String, &Action> = context
             .whole
             .actions
@@ -831,8 +911,34 @@ pub const VIEW: Surface = Surface {
             ))],
         };
         let cells = |ids: &[&String]| -> BTreeSet<[usize; 2]> {
-            ids.iter().flat_map(|id| spot.get(*id)).copied().collect()
+            ids.iter()
+                .flat_map(|id| spot.get(*id))
+                .copied()
+                .chain(
+                    ids.iter()
+                        .flat_map(|id| ifs.get(*id))
+                        .flat_map(|(first, then, _)| [seat(*first), seat(*then)].concat()),
+                )
+                .collect()
         };
+        let hints: Vec<([usize; 2], usize, usize, &'static str, &String)> = concluded
+            .iter()
+            .chain(&chosen)
+            .chain(&rests)
+            .copied()
+            .filter(|id| born(id))
+            .flat_map(|id| std::iter::repeat(id).zip(ifs.get(id)))
+            .flat_map(|(id, (first, then, list))| {
+                seat(*first)
+                    .into_iter()
+                    .map(move |at| (at, first[2], 0, "if", id))
+                    .chain(
+                        seat(*then)
+                            .into_iter()
+                            .map(move |at| (at, then[2], *list, "then", id)),
+                    )
+            })
+            .collect();
         let subject = cells(
             &chosen
                 .iter()
@@ -861,8 +967,14 @@ pub const VIEW: Surface = Surface {
         };
         let cell = |here: [usize; 2]| -> Item {
             let (marks, outs) = (at(0, here), at(1, here));
+            let halves: BTreeSet<(usize, usize)> = hints
+                .iter()
+                .filter(|hint| hint.0 == here)
+                .map(|hint| (hint.1, hint.2))
+                .collect();
             let keypad = !marks.iter().any(|(id, _)| read.accepted.contains(*id))
-                || outs.iter().any(|(id, _)| told.contains(*id));
+                || outs.iter().any(|(id, _)| told.contains(*id))
+                || !halves.is_empty();
             let big = marks.len();
             let rule: Vec<&String> = ranges
                 .iter()
@@ -947,6 +1059,41 @@ pub const VIEW: Surface = Surface {
                             shown("digit struck", id)
                                 .text(&digit.to_string())
                                 .place(about(slot(size, *digit), [12.0, 11.0]))
+                        }),
+                )
+                .chain(
+                    halves
+                        .iter()
+                        .filter(|(digit, _)| {
+                            !marks.iter().chain(&outs).any(|(_, other)| other == digit)
+                        })
+                        .map(|(digit, list)| {
+                            let mine = || {
+                                hints.iter().filter(move |hint| {
+                                    hint.0 == here && hint.1 == *digit && hint.2 == *list
+                                })
+                            };
+                            let id = mine().map(|hint| hint.4).next().unwrap();
+                            item(
+                                "button",
+                                &["digit", ["keyed", "struck"][*list], "hint"]
+                                    .into_iter()
+                                    .chain(mine().map(|hint| hint.3))
+                                    .chain((!read.accepted.contains(id)).then_some("open"))
+                                    .chain(focused.contains(id).then_some("focus"))
+                                    .collect::<BTreeSet<&str>>()
+                                    .into_iter()
+                                    .collect::<Vec<&str>>()
+                                    .join(" "),
+                            )
+                            .key(&format!("{id} {digit} {list}"))
+                            .title(&titled(id))
+                            .to(&focusing(id))
+                            .text(&digit.to_string())
+                            .place(about(
+                                slot(size, *digit),
+                                [[13.0, 12.0], [12.0, 11.0]][*list],
+                            ))
                         }),
                 ),
             );
@@ -1085,9 +1232,13 @@ pub const VIEW: Surface = Surface {
                     .collect::<Vec<((&String, &String), bool)>>()
             })
             .collect();
-        let rays = wires.iter().flat_map(|((from, to), live)| {
-            let ([down, across], [low, right], [x, y]) =
-                (spot[*from], spot[*to], slot(size, figure[*to]));
+        let ray = |key: &str,
+                   [down, across]: [usize; 2],
+                   [low, right]: [usize; 2],
+                   digit: usize,
+                   live: bool|
+         -> Vec<Item> {
+            let [x, y] = slot(size, digit);
             let (x1, y1, x2, y2) = (
                 (real(across) + 0.5) * size[0],
                 (real(down) + 0.5) * size[1],
@@ -1095,17 +1246,51 @@ pub const VIEW: Surface = Surface {
                 real(low) * size[1] + y,
             );
             let length = (x2 - x1).hypot(y2 - y1);
-            (length > FROM + CLEAR).then(|| {
-                item("line", if *live { "ray live" } else { "ray" })
-                    .key(&format!("{from}>{to}"))
-                    .place([
-                        x1 + (x2 - x1) / length * FROM,
-                        y1 + (y2 - y1) / length * FROM,
-                        x2 - (x2 - x1) / length * CLEAR,
-                        y2 - (y2 - y1) / length * CLEAR,
-                    ])
+            if length > FROM + CLEAR {
+                vec![
+                    item("line", if live { "ray live" } else { "ray" })
+                        .key(key)
+                        .place([
+                            x1 + (x2 - x1) / length * FROM,
+                            y1 + (y2 - y1) / length * FROM,
+                            x2 - (x2 - x1) / length * CLEAR,
+                            y2 - (y2 - y1) / length * CLEAR,
+                        ]),
+                ]
+            } else {
+                Vec::new()
+            }
+        };
+        let rays = wires
+            .iter()
+            .flat_map(|((from, to), live)| {
+                ray(
+                    &format!("{from}>{to}"),
+                    spot[*from],
+                    spot[*to],
+                    figure[*to],
+                    *live,
+                )
             })
-        });
+            .chain(
+                told.iter()
+                    .copied()
+                    .filter(|id| born(id))
+                    .flat_map(|id| std::iter::repeat(id).zip(ifs.get(id)))
+                    .flat_map(|(id, (first, then, _))| {
+                        seat(*first).into_iter().flat_map(move |from| {
+                            seat(*then).into_iter().flat_map(move |to| {
+                                ray(
+                                    &format!("{id}>then"),
+                                    from,
+                                    to,
+                                    then[2],
+                                    read.accepted.contains(id),
+                                )
+                            })
+                        })
+                    }),
+            );
         let field = item("div", "field")
             .key("field")
             .place([0.0, 0.0, WIDE, HIGH])
@@ -1166,6 +1351,19 @@ pub const VIEW: Surface = Surface {
                 ("wire", "", "what rules a digit out"),
                 ("depth", "", "how long the chain is"),
             ]
+            .into_iter()
+            .chain(
+                [
+                    (
+                        "digit keyed hint if",
+                        sample.as_str(),
+                        "the “if” of a conditional",
+                    ),
+                    ("digit keyed hint then", sample.as_str(), "its “then”"),
+                ]
+                .into_iter()
+                .filter(|_| !ifs.is_empty()),
+            )
             .map(|(class, text, words)| {
                 item("span", "entry").key(words).with([
                     item("span", &format!("sample {class}"))
@@ -1174,7 +1372,6 @@ pub const VIEW: Surface = Surface {
                     item("span", "words").key("words").text(words),
                 ])
             })
-            .into_iter()
             .chain(
                 aimed
                     .iter()

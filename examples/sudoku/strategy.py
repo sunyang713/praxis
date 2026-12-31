@@ -10,8 +10,8 @@ from typing import NamedTuple
 NINE = range(1, 10)
 
 FORMS = {
-    "holds": "The cell at row {0}, column {1} of the puzzle holds {2}.",
-    "lacks": "The cell at row {0}, column {1} of the puzzle does not hold {2}.",
+    "holds": "{3}he cell at row {0}, column {1} of the puzzle holds {2}",
+    "lacks": "{3}he cell at row {0}, column {1} of the puzzle does not hold {2}",
 }
 
 LINE = re.compile(r"(\S+) \[[^\]]*\] (.*)")
@@ -44,6 +44,7 @@ class Grid(NamedTuple):
     cells: dict
     lacks: dict
     depth: dict
+    root: tuple
 
 
 class Step(NamedTuple):
@@ -88,8 +89,15 @@ def claimed(options, *words):
 
 
 def stated(options, fact):
-    kind, *numbers = fact
-    return claimed(options, FORMS[kind].format(*numbers))
+    kind, *rest = fact
+    if kind == "if":
+        return claimed(
+            options,
+            "If {}, then {}.".format(
+                *(FORMS[part].format(*numbers, "t") for part, *numbers in rest)
+            ),
+        )
+    return claimed(options, FORMS[kind].format(*rest, "T") + ".")
 
 
 def premised(premises):
@@ -100,10 +108,6 @@ def premised(premises):
 
 def implied(options, premises, conclusion):
     return claimed(options, *premised(premises), "--conclusion", conclusion)
-
-
-def denied(options, premises):
-    return claimed(options, *premised(premises))
 
 
 def read(lines):
@@ -151,24 +155,38 @@ def read(lines):
             for label, (row, column, digit) in of("lacks")
         },
         depth={},
+        root=(),
     )
+
+
+def linked(root, label, ref, fact):
+    if isinstance(ref, str):
+        return (fact, (Step(fact, (label, ref)),))
+    link = ("if", ref, fact)
+    if ref == root:
+        return (link, (Step(link, (label,)),))
+    then = ("if", root, fact)
+    return (then, (Step(link, (label,)), Step(then, (("if", root, ref), link))))
 
 
 def excluded(grid, at, digit):
     fact = ("lacks", *at, digit)
     return [
         *([(grid.lacks[(*at, digit)], ())] if (*at, digit) in grid.lacks else []),
-        *sorted(
-            (
-                (fact, (Step(fact, (unit.label, ref)),))
-                for unit in grid.units
-                if at in unit.places
-                for place in unit.places
-                if place in grid.cells
-                for held, ref in [grid.cells[place]]
-                if held == digit
-            ),
-            key=lambda out: grid.depth.get(out[1][0].premises[1], 0),
+        *(
+            linked(grid.root, label, ref, fact)
+            for label, ref in sorted(
+                (
+                    (unit.label, ref)
+                    for unit in grid.units
+                    if at in unit.places
+                    for place in unit.places
+                    if place in grid.cells
+                    for held, ref in [grid.cells[place]]
+                    if held == digit
+                ),
+                key=lambda pair: grid.depth.get(pair[1], 0),
+            )
         ),
     ][:1]
 
@@ -236,30 +254,22 @@ def found(grid):
     return [*(end for end in ends if isinstance(end, Dead)), *ends][:1]
 
 
-def clash(grid, at, outs):
-    return sorted(
-        (
-            Dead(
-                (
-                    *(step for _, made in rest for step in made),
-                    Step(fact, (grid.ranges[at], *(ref for ref, _ in rest))),
-                ),
-                (label, other, fact),
-                f"row {row}, column {column} and row {at[0]}, column {at[1]} then "
-                f"both hold {digit}, and both are cells of {unit.named}",
-            )
-            for digit, (_, made) in zip(NINE, outs)
-            for step in made
-            for label, other in [step.premises]
-            if isinstance(other, tuple)
-            for _, row, column, _ in [other]
-            for unit in grid.units
-            if unit.label == label
-            for fact in [("holds", *at, digit)]
-            for rest in [[out for taken, out in zip(NINE, outs) if taken != digit]]
-        ),
-        key=lambda dead: grid.depth[dead.premises[1]],
-    )[:1]
+def ended(grid, at, outs):
+    return [
+        Dead(
+            (
+                *(step for _, made in outs for step in made),
+                Step(must, (grid.ranges[at], *(ref for ref, _ in rest))),
+            ),
+            (must, out),
+            f"row {at[0]}, column {at[1]} then holds {digit}, and the view accepts "
+            f"that it does not hold {digit}",
+        )
+        for digit, (out, _) in zip(NINE, outs)
+        if isinstance(out, str) or out[0] == "lacks"
+        for must in [("if", grid.root, ("holds", *at, digit))]
+        for rest in [[pair for taken, pair in zip(NINE, outs) if taken != digit]]
+    ][:1]
 
 
 def chased(grid, steps=()):
@@ -274,7 +284,7 @@ def chased(grid, steps=()):
         (steps, dead)
         for at, outs in tight
         if all(outs)
-        for dead in clash(grid, at, [pair for out in outs for pair in out])
+        for dead in ended(grid, at, [pair for out in outs for pair in out])
     ]
     forced = [
         (("holds", *at, digit), at, [pair for out in outs for pair in out])
@@ -302,7 +312,10 @@ def chased(grid, steps=()):
                 for fact, at, pairs in forced
                 for step in (
                     *(step for _, made in pairs for step in made),
-                    Step(fact, (grid.ranges[at], *(ref for ref, _ in pairs))),
+                    Step(
+                        ("if", grid.root, fact),
+                        (grid.ranges[at], *(ref for ref, _ in pairs)),
+                    ),
                 )
             ),
         ),
@@ -316,7 +329,9 @@ def refuted(grid, fact):
             ([step for step in by.values() if step.fact in rests], dead)
             for steps, dead in chased(
                 grid._replace(
-                    cells={**grid.cells, (row, column): (digit, fact)}, depth={fact: 1}
+                    cells={**grid.cells, (row, column): (digit, fact)},
+                    depth={fact: 1},
+                    root=fact,
                 )
             )
             for by in [{step.fact: step for step in (*steps, *dead.steps)}]
@@ -384,25 +399,18 @@ def suppose(options, grid, seen):
     ]
     for count, fact, chain, dead in ends:
         _, row, column, digit = fact
-        leaves = sorted(
-            {
-                ref
-                for premises in (dead.premises, *(step.premises for step in chain))
-                for ref in premises
-                if isinstance(ref, str)
-            },
-            key=lambda label: (len(label), label),
-        )
-        known, claims = written(options, chain, {fact: stated(options, fact)})
-        no = denied(options, [known.get(ref, ref) for ref in dead.premises])
-        so = implied(options, leaves, stated(options, ("lacks", row, column, digit)))
+        supposed = stated(options, fact)
         return worked(
             options,
             seen,
-            (*claims, no, so),
-            f"suppose that row {row}, column {column} holds {digit}: {dead.said}, by "
-            f"{len(chain)} steps from {len(leaves)} accepted statements, so the cell "
-            f"does not hold {digit}; {count - 1} suppositions before it reach no dead end",
+            written(
+                options,
+                (*chain, Step(("lacks", row, column, digit), dead.premises)),
+                {},
+            )[1],
+            f"suppose that row {row}, column {column} holds {digit}, the statement "
+            f"{supposed}: {dead.said}, by {len(chain)} steps, so the cell does not "
+            f"hold {digit}; {count - 1} suppositions before it reach no dead end",
         )
     return Ended(
         1,

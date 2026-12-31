@@ -42,6 +42,18 @@ fn the_rules_of_sudoku_prove_each_kind_of_link_and_no_incorrect_link() {
     let across = |row: usize| {
         format!(" 65\nThe nine cells of row {row} of the puzzle hold nine different digits.")
     };
+    let given = |[row, column, digit]: [usize; 3],
+                 [down, over, other]: [usize; 3],
+                 length: usize,
+                 verb: &str| {
+        format!(
+            " {length}\nIf the cell at row {row}, column {column} of the puzzle holds {digit}, \
+             then the cell at row {down}, column {over} of the puzzle {verb} {other}."
+        )
+    };
+    let then_holds = |first: [usize; 3], then: [usize; 3]| given(first, then, 109, "holds");
+    let then_lacks =
+        |first: [usize; 3], then: [usize; 3]| given(first, then, 117, "does not hold");
     let goal = || {
         " 264\nThe 81 cells of the puzzle hold a solution of it: each cell holds one digit from 1 \
          to 9, the nine cells of each row, each column, and each box of three rows and three \
@@ -69,12 +81,6 @@ fn the_rules_of_sudoku_prove_each_kind_of_link_and_no_incorrect_link() {
                 .map(move |(digit, column)| holds(row, column, *digit))
         })
         .collect()
-    };
-    let leaves = || -> Vec<String> {
-        [across(1), ranged(1, 3)]
-            .into_iter()
-            .chain([1, 2, 3, 5, 6, 7, 8, 9].map(|digit| lacks(1, 3, digit)))
-            .collect()
     };
     assert_eq!(
         exit(
@@ -125,10 +131,49 @@ fn the_rules_of_sudoku_prove_each_kind_of_link_and_no_incorrect_link() {
         "the rules prove the NOT of a row and two cells of the row that hold one digit"
     );
     assert_eq!(
-        exit("refuted", leaves(), vec![lacks(1, 4, 4)]),
+        exit(
+            "conditional",
+            vec![across(3)],
+            vec![then_lacks([3, 9, 7], [3, 5, 7])]
+        ),
         0,
-        "the rules prove the exclusion of a refuted digit from the statements that its chain \
-         rests on"
+        "the rules prove from a row that if one of its cells holds a digit, then another of \
+         its cells does not hold that digit"
+    );
+    assert_eq!(
+        exit(
+            "syllogism",
+            vec![
+                then_holds([7, 1, 2], [7, 5, 7]),
+                then_lacks([7, 5, 7], [7, 3, 7])
+            ],
+            vec![then_lacks([7, 1, 2], [7, 3, 7])]
+        ),
+        0,
+        "the rules prove a conditional from two conditionals that share their middle sentence"
+    );
+    assert_eq!(
+        exit(
+            "digit-under-an-antecedent",
+            std::iter::once(ranged(7, 5))
+                .chain([1, 3, 4, 5, 6, 8, 9].map(|digit| lacks(7, 5, digit)))
+                .chain([then_lacks([7, 1, 2], [7, 5, 2])])
+                .collect(),
+            vec![then_holds([7, 1, 2], [7, 5, 7])]
+        ),
+        0,
+        "the rules prove that under an antecedent a cell holds its ninth digit, from its nine \
+         digits, seven exclusions, and an eighth exclusion under that antecedent"
+    );
+    assert_eq!(
+        exit(
+            "modus-tollens",
+            vec![then_holds([7, 1, 2], [2, 8, 1]), lacks(2, 8, 1)],
+            vec![lacks(7, 1, 2)]
+        ),
+        0,
+        "the rules prove the denial of an antecedent from a conditional and the denial of its \
+         consequent"
     );
     assert_eq!(
         exit("goal", cells(), vec![goal()]),
@@ -170,6 +215,55 @@ fn the_rules_of_sudoku_prove_each_kind_of_link_and_no_incorrect_link() {
         ),
         0,
         "the rules prove no goal from 80 cells, since the cell left out may hold anything"
+    );
+    assert_ne!(
+        exit(
+            "conditional-of-another-row",
+            vec![across(2)],
+            vec![then_lacks([3, 9, 7], [3, 5, 7])]
+        ),
+        0,
+        "the rules prove no conditional from a row that its two cells do not share"
+    );
+    assert_ne!(
+        exit(
+            "syllogism-of-two-middles",
+            vec![
+                then_holds([7, 1, 2], [7, 5, 7]),
+                then_lacks([7, 5, 8], [7, 3, 8])
+            ],
+            vec![then_lacks([7, 1, 2], [7, 3, 8])]
+        ),
+        0,
+        "the rules prove no conditional from two conditionals whose middle sentences differ"
+    );
+    assert_ne!(
+        exit(
+            "consequent-affirmed",
+            vec![then_holds([7, 1, 2], [2, 8, 1]), holds(2, 8, 1)],
+            vec![holds(7, 1, 2)]
+        ),
+        0,
+        "the rules prove no antecedent from a conditional and its consequent"
+    );
+    assert_ne!(
+        exit(
+            "guess",
+            [1, 2]
+                .into_iter()
+                .flat_map(|column| {
+                    std::iter::once(ranged(1, column))
+                        .chain([3, 4, 5, 6, 7, 8, 9].map(|digit| lacks(1, column, digit)))
+                })
+                .chain([1, 2].into_iter().flat_map(|first| {
+                    [1, 2].map(|then| then_holds([1, 1, first], [1, 2, then]))
+                }))
+                .collect(),
+            Vec::new()
+        ),
+        0,
+        "the rules prove no NOT that only a guess of a digit decides, since they search no \
+         filling"
     );
     assert_ne!(
         exit(
