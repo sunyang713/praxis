@@ -12,3 +12,5 @@ pub mod airframe;
 pub mod dispatch;
 #[path = "../tracker/approach.rs"]
 pub mod approach;
+#[path = "../wedding/seating.rs"]
+pub mod seating;

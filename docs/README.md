@@ -77,7 +77,7 @@ Each demo is a read-only example store. The site's application opens a store on 
 
 - 41 [The wardrobe](41-wardrobe.md): what to wear on each day of a week, decided from two forecasters' readings, twelve garments, a calendar, a laundry day, and the wearer's rules, each piece forced or chosen with a wish by z3 one at a time; <a href="../stores/?store=wardrobe">the published store</a> and <a href="../stores/?store=wardrobe-2">the second wardrobe</a>, a cellist's week in July.
 
-- 42 [The wedding table](42-wedding.md): one round table of ten seats, filled from what five people say about ten guests by a Python script that supposes a placing and refutes it, each refutation proved by a machine that computes, with a feud that one key states and another denies; <a href="../stores/?store=wedding">the published store</a>, which has no page of its own yet.
+- 42 [The wedding table](42-wedding.md): one round table of ten seats, filled from what five people say about ten guests by a Python script that supposes a placing and refutes it, each refutation proved by a machine that computes, with a feud that one key states and another denies; <a href="../stores/?store=wedding">the published store</a>, which opens on its seating, the table from above.
 
 ## Words
 

@@ -22,6 +22,7 @@ fn main() -> std::process::ExitCode {
             praxis_examples::airframe::VIEW,
             praxis_examples::dispatch::VIEW,
             praxis_examples::approach::VIEW,
+            praxis_examples::seating::VIEW,
         ],
         &[],
     )
