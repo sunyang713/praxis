@@ -5,7 +5,7 @@ case $claim in
   "statement "*) ;;
   *) exit 1 ;;
 esac
-reach='; A van can reach a place from where it is at a time when the straight distance from there to the place is at most its range at that time.
+reach='; A van can reach a place from where it is at a time exactly when the straight distance from there to the place is at most its range at that time.
 (declare-sort Vehicle 0)
 (declare-sort Place 0)
 (declare-fun at (Vehicle Int) Place)

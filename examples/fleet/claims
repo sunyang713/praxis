@@ -78,7 +78,7 @@ praxis view trust machines/map
 praxis view name machines/map "the district map"
 praxis view assign machines/map '(union (union (union (union (union (union (union (union (union (union (union px-1 px-2) px-3) px-4) px-5) px-6) px-7) px-8) px-9) px-10) px-11) px-12)'
 praxis work px-1 px-2 px-3 px-4 px-5 px-6 px-7 px-8 px-9 px-10 px-11 px-12
-praxis claim --key planner "; A van can reach a place from where it is at a time when the straight distance from there to the place is at most its range at that time.
+praxis claim --key planner "; A van can reach a place from where it is at a time exactly when the straight distance from there to the place is at most its range at that time.
 (declare-sort Vehicle 0)
 (declare-sort Place 0)
 (declare-fun at (Vehicle Int) Place)
@@ -532,7 +532,7 @@ praxis claim --key planner "; From where it is at 07:30 on 6 April 2027, the van
 (declare-fun reaches (Vehicle Place Int) Bool)
 (assert (= (reaches wren quarry 450) true))"
 praxis claim --key planner --premise px-13 --premise px-78 --premise px-9 --premise px-10 --premise px-11 --premise px-12 --premise px-79 --conclusion px-89
-praxis claim --key planner --premise px-13 --premise px-81 --premise px-5 --premise px-6 --premise px-11 --premise px-12 --premise px-79 --conclusion px-89
+praxis claim --key planner --premise px-13 --premise px-81 --premise px-5 --premise px-6 --premise px-11 --premise px-12 --premise px-79 --premise px-89
 praxis work px-88 px-90 px-91
 praxis claim --key planner "; The delivery to the quarry on 6 April 2027 is covered.
 (declare-sort Place 0)

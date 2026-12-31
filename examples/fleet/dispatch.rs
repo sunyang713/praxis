@@ -1,27 +1,443 @@
 use praxis_log::{Claim, Exit, provenance};
-use praxis_scene::{Applies, Context, Item, Mark, Relations, Surface, item, real, staged};
+use praxis_scene::{Applies, Context, Item, Mark, Relations, Surface, glyph, item, real, staged};
 use std::collections::{BTreeMap, BTreeSet};
 
 pub const VIEW: Surface = Surface {
     name: "dispatch",
     sheet: include_str!("dispatch.css"),
     applies: |relations| {
-        if NEEDED
-            .iter()
-            .all(|name| relations.get(*name).is_some_and(|pairs| !pairs.is_empty()))
-        {
+        if NEEDED.iter().all(|name| match relations.get(*name) {
+            Some(pairs) => !pairs.is_empty(),
+            None => false,
+        }) {
             Applies::Yes
         } else {
             Applies::No
         }
     },
     draw: |context| match Map::new(context) {
-        Ok(map) => Ok(staged("dispatch", map.field(), [
-            map.clock(),
-            map.legend(),
-            item("p", "caption").key("caption").text(&map.caption()),
-            item("p", "key").key("key").text(LEGEND),
-        ])),
+        Ok(map) => {
+            let read = context.read;
+            let claims = &context.end.view.claims;
+            let focal = BTreeSet::from([map.focus.clone()]);
+            let turn: BTreeSet<String> = read
+                .view
+                .actions
+                .iter()
+                .rev()
+                .take(1)
+                .map(|action| action.claim.clone())
+                .collect();
+            let chosen: Vec<&str> = [&focal, &turn]
+                .into_iter()
+                .flat_map(|wanted| {
+                    map.ordered
+                        .iter()
+                        .copied()
+                        .filter(move |id| wanted.contains(*id))
+                })
+                .take(1)
+                .collect();
+            let held: BTreeSet<String> = chosen.iter().map(|id| (*id).to_owned()).collect();
+            let focused = chosen.iter().any(|id| focal.contains(*id));
+            let basis: Vec<&str> = match map.subject {
+                Some(Subject {
+                    step: Some(step), ..
+                }) => vec![step],
+                Some(Subject { step: None, .. }) | None => Vec::new(),
+            };
+            let kinds = [
+                (Fact::East, ["A coordinate of a place", "the coordinate"]),
+                (Fact::North, ["A coordinate of a place", "the coordinate"]),
+                (Fact::At, ["A report of a position", "the report"]),
+                (Fact::Range, ["A report of range", "the report"]),
+                (Fact::Aboard, ["A report of a load aboard", "the report"]),
+                (Fact::State, ["A report of a vehicle's state", "the report"]),
+                (Fact::Capacity, ["A vehicle's capacity", "the capacity"]),
+                (Fact::Due, ["A time of maintenance", "the time of maintenance"]),
+                (Fact::Load, ["A delivery's load", "the load"]),
+                (Fact::Closes, ["A delivery's window", "the window"]),
+                (Fact::Assigned, ["An assignment", "the assignment"]),
+                (Fact::Reaches, ["A reach", "the reach"]),
+                (Fact::Covered, ["A cover of a delivery", "the cover"]),
+                (Fact::Feasible, ["The plan", "the plan"]),
+            ];
+            let kind = |id: &str| -> [&'static str; 2] {
+                [map.fact(id)]
+                    .into_iter()
+                    .flatten()
+                    .flat_map(|said| {
+                        kinds
+                            .iter()
+                            .filter(move |(fact, _)| *fact == said.fact)
+                            .map(|(_, words)| *words)
+                    })
+                    .chain(
+                        [map.rules.get(id)]
+                            .into_iter()
+                            .flatten()
+                            .map(|_| ["A rule", "the rule"]),
+                    )
+                    .chain([
+                        match (claims[id].premises.is_empty(), &claims[id].conclusion) {
+                            (true, _) => ["A statement", "the statement"],
+                            (false, Some(_)) => ["A step", "the step"],
+                            (false, None) => ["A NOT", "the NOT"],
+                        },
+                    ])
+                    .next()
+                    .unwrap()
+            };
+            let line = |id: &str| -> Item {
+                map.shown("button", "line", id).with([
+                    item("span", "verdict")
+                        .key("verdict")
+                        .text(glyph(&read.states(id))),
+                    item("span", "words")
+                        .key("words")
+                        .text(&(context.reading)(id)),
+                ])
+            };
+            let parts: Vec<(Vec<&str>, Vec<&str>)> = chosen
+                .iter()
+                .copied()
+                .flat_map(
+                    |id| match (claims[id].premises.is_empty(), map.conclusion_of(id)) {
+                        (false, Some(conclusion)) => vec![
+                            (vec!["From"], map.premises_of(id)),
+                            (vec!["it follows that"], vec![conclusion]),
+                        ],
+                        (false, None) => {
+                            vec![(vec!["These cannot all be true:"], map.premises_of(id))]
+                        }
+                        (true, _) => std::iter::once((Vec::new(), vec![id]))
+                            .chain(basis.iter().copied().map(|step| {
+                                (vec!["which a step concludes from"], map.premises_of(step))
+                            }))
+                            .collect(),
+                    },
+                )
+                .collect();
+            let account: Vec<Item> = parts
+                .iter()
+                .flat_map(|(leads, ids)| {
+                    leads
+                        .iter()
+                        .copied()
+                        .map(|text| item("p", "lead").key(text).text(text))
+                        .chain(ids.iter().copied().map(|id| line(id)))
+                })
+                .collect();
+            let provers = |id: &str| -> Vec<String> { map.sources(&read.view.accept, id) };
+            let doubters = |id: &str| -> Vec<String> { map.sources(&read.view.reject, id) };
+            let lacking = |id: &str| -> Vec<&str> {
+                map.premises_of(id)
+                    .into_iter()
+                    .filter(|premise| !read.accepted.contains(*premise))
+                    .collect()
+            };
+            let hands: Vec<String> = read
+                .view
+                .actions
+                .iter()
+                .filter(|action| {
+                    held.contains(&action.claim)
+                        && !read.view.keys.contains(&action.key)
+                        && praxis_log::exit(action.exit, || true, || false)
+                })
+                .map(|action| (context.named)(&action.key))
+                .collect::<BTreeSet<String>>()
+                .into_iter()
+                .collect();
+            let upheld = read.upheld();
+            let settled = |id: &str| -> String {
+                let [_, the] = kind(id);
+                match (read.accepted.contains(id), provers(id).as_slice()) {
+                    (false, _) => match (
+                        map.ordered.iter().copied().any(|not| {
+                            read.accepted.contains(not)
+                                && match (map.conclusion_of(not), lacking(not).as_slice()) {
+                                    (None, [only]) => [id].contains(only),
+                                    (None, _) | (Some(_), _) => false,
+                                }
+                        }),
+                        basis.as_slice(),
+                        basis.iter().any(|step| read.accepted.contains(*step)),
+                        basis
+                            .iter()
+                            .copied()
+                            .chain([id])
+                            .take(1)
+                            .flat_map(|on| doubters(on))
+                            .collect::<Vec<String>>()
+                            .as_slice(),
+                    ) {
+                        (true, ..) => format!(
+                            "Refuted here: the view accepts every other sentence of a proved NOT \
+                             over {the}, so {the} cannot be true in this view."
+                        ),
+                        (false, [step, ..], true, _) => format!(
+                            "Not yet accepted: a proved step concludes {the}, and the view does \
+                             not accept {} of the {} of that step.",
+                            lacking(*step).len(),
+                            counted(claims[*step].premises.len(), "premise")
+                        ),
+                        (false, [_, ..], false, some @ [_, ..]) => format!(
+                            "Not accepted: a step concludes {the}, and {} ran on the step and \
+                             did not prove it.",
+                            listed(some)
+                        ),
+                        (false, [_, ..], false, []) => format!(
+                            "Not yet accepted: a step concludes {the}, and no key that this view \
+                             trusts has signed the step."
+                        ),
+                        (false, [], _, some @ [_, ..]) => format!(
+                            "Not accepted: {} ran on {the} and did not prove it, and no key that \
+                             this view trusts signed it.",
+                            listed(some)
+                        ),
+                        (false, [], _, []) => format!(
+                            "Proposed, not yet accepted: no key that this view trusts signed \
+                             {the}. It has the sign of {}.",
+                            listed(&hands)
+                        ),
+                    },
+                    (true, some @ [_, ..]) => format!(
+                        "Accepted: the view counts the sign of {} on {the}, so the dispatch \
+                         counts {the}.",
+                        listed(some)
+                    ),
+                    (true, []) => format!(
+                        "Derived: {} proved a step that concludes {the}, and the view accepts \
+                         every premise of that step, so the dispatch counts {the}.",
+                        listed(
+                            &basis
+                                .iter()
+                                .copied()
+                                .flat_map(|step| provers(step))
+                                .collect::<Vec<String>>()
+                        )
+                    ),
+                }
+            };
+            let followed = |id: &str| -> String {
+                let total = counted(claims[id].premises.len(), "premise");
+                match (
+                    read.accepted.contains(id),
+                    lacking(id).len(),
+                    [map.conclusion_of(id)]
+                        .into_iter()
+                        .flatten()
+                        .any(|conclusion| read.accepted.contains(conclusion)),
+                    doubters(id).as_slice(),
+                ) {
+                    (true, 0, true, _) => format!(
+                        "It holds here: {} proved the step, and the view accepts the {total} \
+                         of the step, so the dispatch counts the conclusion.",
+                        listed(&provers(id))
+                    ),
+                    (true, 0, false, _) => format!(
+                        "Proved by {}, and the view accepts the {total} of the step. The view \
+                         does not hold the conclusion: it is set aside, or its sentence is not \
+                         in the log at this position.",
+                        listed(&provers(id))
+                    ),
+                    (true, lack, _, _) => format!(
+                        "Proved by {}. The conclusion follows once the view accepts every \
+                         premise: here it does not accept {lack} of the {total}.",
+                        listed(&provers(id))
+                    ),
+                    (false, _, _, some @ [_, ..]) => format!(
+                        "Not proved: {} ran on the step and did not prove it, so the dispatch \
+                         gains nothing from the step.",
+                        listed(some)
+                    ),
+                    (false, _, _, []) => "Proposed, not yet proved: no key that this view \
+                                          trusts has signed the step."
+                        .to_owned(),
+                }
+            };
+            let barred = |id: &str| -> String {
+                let total = counted(claims[id].premises.len(), "sentence");
+                match (
+                    read.accepted.contains(id),
+                    lacking(id).as_slice(),
+                    doubters(id).as_slice(),
+                ) {
+                    (true, [], _) => format!(
+                        "A conflict: {} proved that the {total} of this NOT cannot all be true, \
+                         and the view accepts every one of them. The dispatch as this view \
+                         reads it is in a contradiction.",
+                        listed(&provers(id))
+                    ),
+                    (true, [only], _) => format!(
+                        "Refuted: {} proved that the {total} of this NOT cannot all be true, \
+                         and the view accepts all but one, so “{}” cannot be true in this view.",
+                        listed(&provers(id)),
+                        (context.reading)(*only)
+                    ),
+                    (true, more, _) => format!(
+                        "No conflict here: {} proved that the {total} of this NOT cannot all be \
+                         true, and the view does not accept {} of them.",
+                        listed(&provers(id)),
+                        more.len()
+                    ),
+                    (false, _, some @ [_, ..]) => format!(
+                        "Not proved: {} ran on the NOT and did not prove it.",
+                        listed(some)
+                    ),
+                    (false, _, []) => "Claimed, not yet proved: no key that this view trusts \
+                                       has signed the NOT."
+                        .to_owned(),
+                }
+            };
+            let who = chosen.iter().copied().map(|id| {
+                let [a, _] = kind(id);
+                let author: Vec<String> = context
+                    .whole
+                    .actions
+                    .iter()
+                    .filter(|action| held.contains(&action.claim))
+                    .take(1)
+                    .map(|action| (context.named)(&action.key))
+                    .collect();
+                let last: Vec<String> = read
+                    .view
+                    .actions
+                    .iter()
+                    .rev()
+                    .take(1)
+                    .map(|action| {
+                        format!(
+                            "{} {}",
+                            praxis_log::exit(
+                                action.exit,
+                                || {
+                                    if context.machines.contains_key(&action.key) {
+                                        "proved by"
+                                    } else {
+                                        "signed by"
+                                    }
+                                },
+                                || "not proved by",
+                            ),
+                            (context.named)(&action.key)
+                        )
+                    })
+                    .collect();
+                item("p", "who").key("who").text(&match (
+                    focused,
+                    read.view
+                        .actions
+                        .iter()
+                        .filter(|action| held.contains(&action.claim))
+                        .count(),
+                ) {
+                    (true, _) => format!("{a} in focus, written by {}:", author.join("")),
+                    (false, 1) => format!("{a}, written by {}:", author.join("")),
+                    (false, _) => format!(
+                        "{a} that {} wrote, {}:",
+                        author.join(""),
+                        last.join("")
+                    ),
+                })
+            });
+            let means = chosen.iter().copied().map(|id| {
+                let [_, the] = kind(id);
+                let states = read.states(id);
+                let has = |state: &str| -> bool { states.contains(&state) };
+                item(
+                    "p",
+                    if has("contradiction") || upheld.contains(id) {
+                        "means contradiction"
+                    } else {
+                        "means"
+                    },
+                )
+                .key("means")
+                .text(&match (
+                    has("unborn"),
+                    has("aside"),
+                    has("contradiction"),
+                    has("contested"),
+                    claims[id].premises.is_empty(),
+                    map.conclusion_of(id),
+                ) {
+                    (true, ..) => format!("At this position the log does not hold {the} yet."),
+                    (false, true, ..) => {
+                        format!("Set aside: this view leaves {the} out of the dispatch.")
+                    }
+                    (false, false, true, ..) => format!(
+                        "In a conflict: the view accepts {the} and every other sentence of a \
+                         proved NOT over it, and they cannot all be true."
+                    ),
+                    (false, false, false, true, ..) => format!(
+                        "Contested: {} signed {the}, and {} ran on it and did not prove it. The \
+                         view trusts each of these keys, so the dispatch keeps {the} and marks \
+                         the doubt.",
+                        listed(&provers(id)),
+                        listed(&doubters(id))
+                    ),
+                    (false, false, false, false, true, _) => settled(id),
+                    (false, false, false, false, false, Some(_)) => followed(id),
+                    (false, false, false, false, false, None) => barred(id),
+                })
+            });
+            let would = chosen
+                .iter()
+                .copied()
+                .filter(|id| focused && read.accepted.contains(*id))
+                .map(|_| {
+                    item("p", "lead").key("would").text(&format!(
+                        "Setting it aside would stop {} being accepted; each has a notched \
+                         corner on the map.",
+                        counted(map.fall.len(), "other claim")
+                    ))
+                });
+            let marks = item("div", "legend").key("legend").with(
+                [
+                    ["glyph accepted", "a vehicle, reported"],
+                    ["glyph open", "not accepted yet"],
+                    ["glyph contested", "contested"],
+                    ["handle accepted", "a vehicle sent"],
+                    ["pin accepted", "it can reach"],
+                    ["cover accepted derived", "covered"],
+                    ["conflict accepted", "cannot all be true"],
+                    ["glyph accepted premise", "in this step"],
+                ]
+                .into_iter()
+                .map(|[class, words]| {
+                    item("span", "entry").key(words).with([
+                        item("span", &format!("sample {class}")).key("sample"),
+                        item("span", "words").key("words").text(words),
+                    ])
+                }),
+            );
+            Ok(staged(
+                "dispatch",
+                map.field(),
+                [
+                    map.clock(),
+                    map.legend(),
+                    item("p", "step").key("step").text(&format!(
+                        "Step {} of {}",
+                        read.view.actions.len(),
+                        context.whole.actions.len()
+                    )),
+                ]
+                .into_iter()
+                .chain(who)
+                .chain([item("div", "account").key("account").with(account)])
+                .chain(means)
+                .chain(would)
+                .chain([
+                    marks,
+                    item("p", "hint")
+                        .key("hint")
+                        .text("Press a mark or a sentence to read its reasons."),
+                ]),
+            ))
+        }
         Err(refusal) => Err(refusal),
     },
 };
@@ -75,22 +491,6 @@ const LEAD: f64 = 5.0;
 const SPARE: f64 = 2.0;
 
 const RECALL: (f64, f64) = (260.0, 72.0);
-
-const LEGEND: &str = "The map is drawn from the coordinates that the store states: each place is a \
-                      cross of its two coordinates, and the first mark of the rules is the plan, solid \
-                      when it is feasible. A disc beside a place is a vehicle last reported there, filled when \
-                      a trusted source proved the report, hollow and dashed while none has, and a \
-                      dashed ghost with a half tint when two sources disagree; the small dots are \
-                      its earlier reports. A ring is a vehicle's range from where it reported it, and \
-                      zooming out shows each ring whole. Zooming in moves the places apart \
-                      under marks of one size. \
-                      A line from a place to a delivery is the dispatcher sending a vehicle, with a \
-                      diamond to press, and the dot near the delivery says that the vehicle can \
-                      reach it. A square round a place is its delivery covered, and a ring marked \
-                      with the sign of a conflict round a place holds claims that cannot all be \
-                      true, in red when they are all accepted. The words after the plan's mark are the \
-                      rules. A notched corner marks what would stop being accepted if the claim in \
-                      focus were set aside.";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Fact {
@@ -1853,263 +2253,5 @@ impl<'a> Map<'a> {
                         .map(|word| self.shown("button", "rule", id).text(word))
                 })),
         )
-    }
-
-    fn caption(&self) -> String {
-        self.subject.map_or_else(String::new, |subject| {
-            let said = match (self.logged(subject.claim), subject.step) {
-                (None, _) => format!(
-                    "{}: not in the log at this position.",
-                    capitalised(&self.phrase(subject.claim))
-                ),
-                (Some(_), Some(step)) if step == subject.claim => self.conflicted(step),
-                (Some(_), Some(step)) => self.derived(subject.claim, step),
-                (Some(_), None) => self.reported(subject.claim),
-            };
-            format!("{said}{}", self.lost())
-        })
-    }
-
-    fn reported(&self, claim: &str) -> String {
-        let read = self.context.read;
-        let proved = self.sources(&read.view.accept, claim);
-        let doubted = self.sources(&read.view.reject, claim);
-        let aside = read.view.aside.contains(claim);
-        let others: Vec<String> = self
-            .fact(claim)
-            .filter(|said| said.fact == Fact::At)
-            .map_or_else(Vec::new, |said| {
-                self.of(Fact::At, said.arg(0))
-                    .into_iter()
-                    .filter(|other| {
-                        *other != claim
-                            && self.logged(other).is_some()
-                            && self.time(other) == said.time()
-                    })
-                    .filter_map(|other| {
-                        let by = self.sources(&read.view.accept, other);
-                        let who = if by.is_empty() {
-                            "another report".to_owned()
-                        } else {
-                            listed(&by)
-                        };
-                        Some(format!(
-                            "{} {} {} at {}.",
-                            capitalised(&who),
-                            if by.len() > 1 { "place" } else { "places" },
-                            called(said.arg(0)),
-                            the(self.fact(other)?.value)
-                        ))
-                    })
-                    .collect()
-            });
-        std::iter::once(self.said(claim))
-            .chain((!proved.is_empty()).then(|| format!("Proved by {}.", listed(&proved))))
-            .chain(
-                (!doubted.is_empty())
-                    .then(|| format!("{} did not prove it.", capitalised(&listed(&doubted)))),
-            )
-            .chain(others)
-            .chain(aside.then(|| "This view sets it aside.".to_owned()))
-            .chain(
-                (proved.is_empty() && !aside)
-                    .then(|| "No trusted source has proved it here.".to_owned()),
-            )
-            .collect::<Vec<String>>()
-            .join(" ")
-    }
-
-    fn derived(&self, claim: &str, step: &str) -> String {
-        let read = self.context.read;
-        let premises = self.premises_of(step);
-        let found = |fact: Fact| {
-            premises
-                .iter()
-                .filter_map(|premise| self.fact(premise))
-                .find(|said| said.fact == fact)
-        };
-        let because = match self.fact(claim).map(|said| (said.fact, said)) {
-            Some((Fact::Reaches, said)) => {
-                found(Fact::At)
-                    .zip(found(Fact::Range))
-                    .map(|(at, range)| {
-                        format!(
-                            " From {} at {}, {} lies within its {} km of range.",
-                            the(at.value),
-                            hhmm(at.arg(1)),
-                            the(said.arg(1)),
-                            amount(range.value)
-                        )
-                    })
-            }
-            Some((Fact::Covered, _)) => found(Fact::Assigned).map(|sent| {
-                let parts: Vec<String> = [
-                    Some(format!(
-                        "{} is sent with it at {}",
-                        called(sent.arg(0)),
-                        hhmm(sent.arg(2))
-                    )),
-                    found(Fact::Reaches).map(|_| "can reach it".to_owned()),
-                    found(Fact::Load)
-                        .map(|load| format!("has room for its {} kg", amount(load.value))),
-                    found(Fact::Closes)
-                        .map(|closes| format!("gets there before {}", hhmm(closes.value))),
-                    found(Fact::Due)
-                        .map(|_| "does not fall due for maintenance before then".to_owned()),
-                ]
-                .into_iter()
-                .flatten()
-                .collect();
-                format!(" {}.", capitalised(&listed(&parts)))
-            }),
-            Some((Fact::Feasible, _)) => {
-                let covered: Vec<String> = premises
-                    .iter()
-                    .filter_map(|premise| self.fact(premise))
-                    .filter(|said| said.fact == Fact::Covered)
-                    .map(|said| the(said.arg(0)))
-                    .collect();
-                (!covered.is_empty()).then(|| {
-                    format!(
-                        " The deliveries to {} are each covered.",
-                        listed(&covered)
-                    )
-                })
-            }
-            Some((
-                Fact::East
-                | Fact::North
-                | Fact::At
-                | Fact::Range
-                | Fact::Aboard
-                | Fact::State
-                | Fact::Capacity
-                | Fact::Due
-                | Fact::Load
-                | Fact::Closes
-                | Fact::Assigned,
-                _,
-            ))
-            | None => None,
-        }
-        .unwrap_or_else(|| format!(" It follows from {}.", counted(premises.len(), "statement")));
-        let proved = self.sources(&read.view.accept, step);
-        let missing = premises
-            .iter()
-            .filter(|premise| !read.accepted.contains(**premise))
-            .count();
-        let how = match (read.upheld().contains(step), read.accepted.contains(step)) {
-            (true, _) => format!(
-                "{because} {} proved it from {}, each accepted here.",
-                capitalised(&listed(&proved)),
-                counted(premises.len(), "statement")
-            ),
-            (false, true) => format!(
-                " {} proved that it follows from {}, but {missing} of them {} not accepted here.",
-                capitalised(&listed(&proved)),
-                counted(premises.len(), "statement"),
-                if missing == 1 { "is" } else { "are" }
-            ),
-            (false, false) => format!(
-                " A derivation of it from {} is in the log, and no trusted machine has proved the \
-                 derivation yet.",
-                counted(premises.len(), "statement")
-            ),
-        };
-        let others = self
-            .ordered
-            .iter()
-            .filter(|other| {
-                **other != step
-                    && self.logged(other).is_some()
-                    && self.conclusion_of(other) == Some(claim)
-                    && !read.accepted.contains(**other)
-            })
-            .count();
-        let elsewhere = match others {
-            0 => String::new(),
-            1 => " One other derivation of it is not proved here.".to_owned(),
-            count => format!(" {count} other derivations of it are not proved here."),
-        };
-        format!("{}{how}{elsewhere}", self.said(claim))
-    }
-
-    fn conflicted(&self, not: &str) -> String {
-        let read = self.context.read;
-        let parts: Vec<String> = self
-            .premises_of(not)
-            .iter()
-            .map(|premise| self.phrase(premise))
-            .collect();
-        let proved = self.sources(&read.view.accept, not);
-        let (claimed, verdict) = match (read.accepted.contains(not), read.upheld().contains(not)) {
-            (true, true) => (
-                "these cannot all be true",
-                "Every one of them is accepted here, so they are in a conflict.",
-            ),
-            (true, false) => (
-                "these cannot all be true",
-                "Not all of them are accepted here, so they are in no conflict.",
-            ),
-            (false, _) => (
-                "not yet proved that these cannot all be true",
-                "No trusted machine has proved it here.",
-            ),
-        };
-        let by = if proved.is_empty() {
-            String::new()
-        } else {
-            format!(", as {} proved", listed(&proved))
-        };
-        format!(
-            "{}: {claimed}{by}. {verdict}",
-            capitalised(&listed(&parts))
-        )
-    }
-
-    fn lost(&self) -> String {
-        let fallen = |fact: Fact| -> Vec<&'a str> {
-            self.ordered
-                .iter()
-                .copied()
-                .filter(|id| {
-                    self.fall.contains(*id)
-                        && self.fact(id).is_some_and(|said| said.fact == fact)
-                })
-                .collect()
-        };
-        let covered: Vec<String> = fallen(Fact::Covered)
-            .into_iter()
-            .filter_map(|id| self.fact(id))
-            .map(|said| the(said.arg(0)))
-            .collect();
-        let plans = fallen(Fact::Feasible).len();
-        let rest = self.fall.len().saturating_sub(covered.len() + plans);
-        let parts: Vec<String> = [
-            (!covered.is_empty()).then(|| {
-                format!(
-                    "the {} to {} would stop being covered",
-                    if covered.len() == 1 {
-                        "delivery"
-                    } else {
-                        "deliveries"
-                    },
-                    listed(&covered)
-                )
-            }),
-            (plans > 0).then(|| "the plan would stop being feasible".to_owned()),
-            (rest > 0).then(|| format!("{} would stop being accepted", counted(rest, "other claim"))),
-        ]
-        .into_iter()
-        .flatten()
-        .collect();
-        match (
-            self.context.read.accepted.contains(&self.focus),
-            parts.is_empty(),
-        ) {
-            (false, _) => String::new(),
-            (true, true) => " If it were set aside, no other claim would stop being accepted.".to_owned(),
-            (true, false) => format!(" If it were set aside, {}.", listed(&parts)),
-        }
     }
 }
