@@ -1,0 +1,277 @@
+#!/usr/bin/env python3
+import re
+import sys
+from itertools import permutations
+
+SAID = (
+    "The rules of inference, which read the premises and the conclusion of one claim, "
+    "each by its whole text, and prove the claim when it is one use of one rule. They "
+    "ask no model and no solver, and they read nothing else of the store.\n"
+    "They know seven forms of sentence. Four are of the members of a kind: \"Every free "
+    "act is avoidable.\", \"No determined act is free.\", \"Some actual act is free.\", "
+    "and \"Some free act is not avoidable.\" Two are of one named thing: \"The act of "
+    "Frankfurt's case is responsible.\" and \"The act of Frankfurt's case is not "
+    "avoidable.\" One is conditional, and each of its two parts is a sentence of the "
+    "first six forms: \"If every free act is avoidable, then every responsible act is "
+    "avoidable.\" The denial of \"Every free act is avoidable.\" is \"Some free act is "
+    "not avoidable.\", the denial of \"No determined act is free.\" is \"Some determined "
+    "act is free.\", and the denial of a sentence of one named thing is the other "
+    "sentence of that thing.\n"
+    "Five rules have a conclusion: a syllogism of one of 24 moods, of which nine hold "
+    "only where a kind has a member, so that a third premise states a member or the "
+    "middle term names one thing; a conditional proof, which concludes a conditional "
+    "sentence from the premises that give its second part by a syllogism once its first "
+    "part is added to them; a hypothetical syllogism, from two conditional sentences of "
+    "which one ends where the other begins; modus ponens, from a conditional sentence "
+    "and its first part to its second part; and modus tollens, from a conditional "
+    "sentence and the denial of its second part to the denial of its first part. Two "
+    "rules are NOTs: a sentence with its denial, and a conditional sentence with its "
+    "first part and the denial of its second part. They prove no statement without "
+    "premises, no claim with a sentence of another form, and no claim whose sentences "
+    "name two kinds.\n"
+)
+
+TERM = r"((?!not\b)[a-z]+(?:-[a-z]+)*)"
+NOUN = r"([a-z]+)"
+NAME = r"((?:(?! is )[A-Za-z' ])+)"
+
+
+def kind(subject, noun, predicate):
+    return (noun, subject, predicate)
+
+
+def thing(noun, name, predicate):
+    return (noun, ("the", name), predicate)
+
+
+SENTENCES = (
+    ("A", rf"Every {TERM} {NOUN} is {TERM}\.", kind),
+    ("E", rf"No {TERM} {NOUN} is {TERM}\.", kind),
+    ("I", rf"Some {TERM} {NOUN} is {TERM}\.", kind),
+    ("O", rf"Some {TERM} {NOUN} is not {TERM}\.", kind),
+    ("A", rf"The {NOUN} of {NAME} is {TERM}\.", thing),
+    ("E", rf"The {NOUN} of {NAME} is not {TERM}\.", thing),
+)
+CONDITIONAL = r"If ([a-z][^,]*), then ([a-z][^,]*)\."
+DENIED = {
+    ("A", False): "O",
+    ("O", False): "A",
+    ("E", False): "I",
+    ("I", False): "E",
+    ("A", True): "E",
+    ("E", True): "A",
+}
+MOODS = (
+    ("Barbara", "AMP", "ASM", "A", ""),
+    ("Celarent", "EMP", "ASM", "E", ""),
+    ("Darii", "AMP", "ISM", "I", ""),
+    ("Ferio", "EMP", "ISM", "O", ""),
+    ("Cesare", "EPM", "ASM", "E", ""),
+    ("Camestres", "APM", "ESM", "E", ""),
+    ("Festino", "EPM", "ISM", "O", ""),
+    ("Baroco", "APM", "OSM", "O", ""),
+    ("Disamis", "IMP", "AMS", "I", ""),
+    ("Datisi", "AMP", "IMS", "I", ""),
+    ("Bocardo", "OMP", "AMS", "O", ""),
+    ("Ferison", "EMP", "IMS", "O", ""),
+    ("Calemes", "APM", "EMS", "E", ""),
+    ("Dimatis", "IPM", "AMS", "I", ""),
+    ("Fresison", "EPM", "IMS", "O", ""),
+    ("Barbari", "AMP", "ASM", "I", "S"),
+    ("Celaront", "EMP", "ASM", "O", "S"),
+    ("Cesaro", "EPM", "ASM", "O", "S"),
+    ("Camestros", "APM", "ESM", "O", "S"),
+    ("Darapti", "AMP", "AMS", "I", "M"),
+    ("Felapton", "EMP", "AMS", "O", "M"),
+    ("Calemos", "APM", "EMS", "O", "S"),
+    ("Bamalip", "APM", "AMS", "I", "P"),
+    ("Fesapo", "EPM", "AMS", "O", "M"),
+)
+
+
+def records(context):
+    if not context:
+        return []
+    head, _, rest = context.partition(b"\n")
+    word, _, length = head.partition(b" ")
+    size = int(length)
+    return [(word.decode(), rest[:size].decode()), *records(rest[size:])]
+
+
+def atoms(text):
+    return [
+        (form, *built(*found.groups()))
+        for form, pattern, built in SENTENCES
+        for found in [re.fullmatch(pattern, text)]
+        if found is not None
+    ]
+
+
+def raised(part):
+    return part[:1].upper() + part[1:] + "."
+
+
+def read(text):
+    return [("atom", atom) for atom in atoms(text)] + [
+        ("if", first, second)
+        for found in [re.fullmatch(CONDITIONAL, text)]
+        if found is not None
+        for first in atoms(raised(found.group(1)))
+        for second in atoms(raised(found.group(2)))
+    ]
+
+
+def singular(term):
+    return isinstance(term, tuple)
+
+
+def denial(atom):
+    form, noun, subject, predicate = atom
+    return (DENIED[form, singular(subject)], noun, subject, predicate)
+
+
+def witness(atom, term):
+    form, _, subject, predicate = atom
+    return (
+        (form == "I" and term in (subject, predicate))
+        or (form == "O" and term == subject)
+        or (form == "A" and singular(subject) and term == predicate)
+    )
+
+
+def stated(term, rest):
+    if term is None or singular(term):
+        return not rest
+    return len(rest) == 1 and witness(rest[0], term)
+
+
+def fits(pattern, atom, terms):
+    form, _, subject, predicate = atom
+    return (form, subject, predicate) == (
+        pattern[0],
+        terms[pattern[1]],
+        terms[pattern[2]],
+    )
+
+
+def syllogisms(premises, concluded):
+    form, _, subject, predicate = concluded
+    return [
+        name
+        for name, first, second, last, needed in MOODS
+        if last == form
+        for major, minor, *rest in permutations(premises)
+        for terms in [
+            {
+                "S": subject,
+                "P": predicate,
+                "M": major[2] if first[1] == "M" else major[3],
+            }
+        ]
+        if len(set(terms.values())) == 3
+        and fits(first, major, terms)
+        and fits(second, minor, terms)
+        and stated(terms.get(needed), rest)
+    ]
+
+
+def opposed(plain, hooks, concluded):
+    one, other = plain
+    return ["a sentence with its denial"] if one == denial(other) else []
+
+
+def refused(plain, hooks, concluded):
+    ((first, second),) = hooks
+    return (
+        ["a conditional sentence with its first part and the denial of its second part"]
+        if [first, denial(second)] in (plain, plain[::-1])
+        else []
+    )
+
+
+def syllogism(plain, hooks, concluded):
+    _, sought = concluded
+    return [f"the syllogism {name}" for name in syllogisms(plain, sought)]
+
+
+def supposed(plain, hooks, concluded):
+    _, first, second = concluded
+    return [
+        f"a conditional proof by the syllogism {name}"
+        for name in syllogisms([*plain, first], second)
+    ]
+
+
+def chained(plain, hooks, concluded):
+    _, first, last = concluded
+    return [
+        "a hypothetical syllogism"
+        for (one, middle), (again, other) in permutations(hooks)
+        if (one, middle, other) == (first, again, last)
+    ]
+
+
+def detached(plain, hooks, concluded):
+    ((first, second),) = hooks
+    (given,) = plain
+    _, sought = concluded
+    return [
+        name
+        for name, needed, drawn in (
+            ("modus ponens", first, second),
+            ("modus tollens", denial(second), denial(first)),
+        )
+        if (given, sought) == (needed, drawn)
+    ]
+
+
+PROOFS = {
+    (2, 0, "none"): opposed,
+    (2, 1, "none"): refused,
+    (2, 0, "atom"): syllogism,
+    (3, 0, "atom"): syllogism,
+    (1, 0, "if"): supposed,
+    (2, 0, "if"): supposed,
+    (0, 2, "if"): chained,
+    (1, 1, "atom"): detached,
+}
+
+
+def main(context):
+    sys.stderr.write(SAID)
+    given = [(word, read(text)) for word, text in records(context)]
+    sound = all(
+        word in ("premise", "conclusion") and len(readings) == 1
+        for word, readings in given
+    )
+    premises = [readings[0] for word, readings in given if sound and word == "premise"]
+    concluded = [
+        readings[0] for word, readings in given if sound and word == "conclusion"
+    ]
+    nouns = {atom[1] for reading in [*premises, *concluded] for atom in reading[1:]}
+    proof = PROOFS.get(
+        (
+            sum(reading[0] == "atom" for reading in premises),
+            sum(reading[0] == "if" for reading in premises),
+            concluded[0][0] if concluded else "none",
+        )
+    )
+    uses = (
+        proof(
+            [reading[1] for reading in premises if reading[0] == "atom"],
+            [reading[1:] for reading in premises if reading[0] == "if"],
+            concluded[0] if concluded else None,
+        )
+        if len(nouns) == 1 and len(concluded) < 2 and proof is not None
+        else []
+    )
+    sys.stderr.write(
+        f"This claim is one use of {uses[0]}.\n"
+        if uses
+        else "This claim is one use of no rule.\n"
+    )
+    return int(not uses)
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.stdin.buffer.read()))

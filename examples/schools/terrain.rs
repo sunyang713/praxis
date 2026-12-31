@@ -3,8 +3,6 @@ use praxis_scene::{Applies, Item, Mark, Surface, glyph, item, real, staged};
 use std::collections::{BTreeMap, BTreeSet};
 use std::f64::consts::{FRAC_PI_2, PI, TAU};
 
-const VOCABULARY: [&str; 2] = ["Case", "actual"];
-
 const WIDE: f64 = 350.0;
 
 const HIGH: f64 = 220.0;
@@ -57,7 +55,7 @@ const SAID: [&str; 7] = [
 
 const LEGEND: [[&str; 2]; 12] = [
     ["mark accepted", "accepted on a sign"],
-    ["mark accepted derived", "follows by an argument"],
+    ["mark accepted derived", "follows by a step"],
     ["mark open", "not accepted"],
     ["mark accepted contested", "held and denied"],
     ["mark accepted contradiction", "in a contradiction"],
@@ -67,7 +65,7 @@ const LEGEND: [[&str; 2]; 12] = [
     ["halo conclusion", "a conclusion"],
     ["target", "a goal"],
     ["stroke heavy", "cannot both be true"],
-    ["stroke cable", "an argument"],
+    ["stroke cable", "a step"],
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -255,15 +253,23 @@ fn debated(whole: &View) -> Debate<'_> {
         .into_iter()
         .collect();
     let every = firsts(signs.iter().map(|sign| sign.key));
-    let signing = firsts(
-        signs
-            .iter()
-            .filter(|sign| !written.contains(&(sign.claim, sign.key)))
-            .map(|sign| sign.key),
-    );
-    let schools: Vec<&String> = match signing.is_empty() {
+    let arguing: BTreeSet<&String> = whole
+        .actions
+        .iter()
+        .rev()
+        .filter(|action| shape(whole, &action.claim) != Some(Shape::Statement))
+        .map(|action| (&action.claim, &action.key))
+        .collect::<BTreeMap<&String, &String>>()
+        .into_values()
+        .collect();
+    let holding: Vec<&String> = every
+        .iter()
+        .copied()
+        .filter(|key| !arguing.contains(key))
+        .collect();
+    let schools: Vec<&String> = match holding.is_empty() {
         true => every.clone(),
-        false => signing,
+        false => holding,
     };
     let writers: Vec<&String> = every
         .into_iter()
@@ -474,7 +480,7 @@ fn worded(states: &[&str]) -> String {
         (has("contradiction"), "In a contradiction here."),
         (has("aside"), "Set aside here."),
         (has("contested"), "Contested here."),
-        (has("derived"), "Follows here by a valid argument."),
+        (has("derived"), "Follows here by a proved step."),
         (
             has("accepted") && !has("derived"),
             "Accepted here on a trusted sign.",
@@ -490,18 +496,7 @@ fn worded(states: &[&str]) -> String {
 pub const VIEW: Surface = Surface {
     name: "terrain",
     sheet: include_str!("terrain.css"),
-    applies: |relations| {
-        let declared: BTreeSet<&str> = relations
-            .get("declares")
-            .into_iter()
-            .flatten()
-            .map(|(_, symbol)| symbol.as_str())
-            .collect();
-        match VOCABULARY.iter().all(|word| declared.contains(word)) {
-            true => Applies::Yes,
-            false => Applies::No,
-        }
-    },
+    applies: |_| Applies::No,
     draw: |context| {
     let (whole, read) = (context.whole, context.read);
     let debate = debated(whole);
@@ -601,7 +596,7 @@ pub const VIEW: Surface = Surface {
     };
     let argument = |step: &str| {
         format!(
-            "An argument from {} to {}",
+            "A step from {} to {}",
             many(premises(whole, step).len(), "premise"),
             conclusion(whole, step).map_or_else(String::new, |to| quoted(to))
         )
@@ -650,7 +645,7 @@ pub const VIEW: Surface = Surface {
             &whole.claims[id].conclusion,
         ) {
             (true, _) => ["A statement", "the statement"],
-            (false, Some(_)) => ["An argument", "the argument"],
+            (false, Some(_)) => ["A step", "the step"],
             (false, None) => ["A NOT", "the NOT"],
         }
     };
@@ -790,8 +785,8 @@ pub const VIEW: Surface = Surface {
             (false, false, []) => match basis(id).as_slice() {
                 [] => "Accepted: this view accepts the statement.".to_owned(),
                 [step, ..] => format!(
-                    "Follows: this view accepts every premise of an argument that {}, and the \
-                     argument concludes the statement.",
+                    "Follows: this view accepts every premise of a step that {}, and the step \
+                     concludes the statement.",
                     backing(step)
                 ),
             },
@@ -847,15 +842,15 @@ pub const VIEW: Surface = Surface {
             ([], [], Some(step), _) => {
                 if held(step) {
                     format!(
-                        "Not accepted: an argument that {} concludes the statement, and this \
-                         view does not accept {} of the argument's {} premises.",
+                        "Not accepted: a step that {} concludes the statement, and this view \
+                         does not accept {} of the step's {} premises.",
                         backing(step),
                         lacking(step).len(),
                         premises(whole, step).len()
                     )
                 } else {
-                    "Not accepted: an argument concludes the statement, and no key that this \
-                     view trusts has proved the argument."
+                    "Not accepted: a step concludes the statement, and no key that this view \
+                     trusts has proved the step."
                         .to_owned()
                 }
             }
@@ -889,17 +884,17 @@ pub const VIEW: Surface = Surface {
             (true, false, true, _, false) => pending(id),
             (true, false, false, Some(to), true) => match (missing.as_slice(), held(to)) {
                 ([], true) => format!(
-                    "{} the argument, and this view accepts {every}, so it accepts the \
+                    "{} the step, and this view accepts {every}, so it accepts the \
                      conclusion.",
                     upper(&backing(id))
                 ),
                 ([], false) => format!(
-                    "{} the argument, and this view accepts {every} and sets the conclusion \
+                    "{} the step, and this view accepts {every} and sets the conclusion \
                      aside.",
                     upper(&backing(id))
                 ),
                 (some, _) => format!(
-                    "{} the argument. The conclusion follows once this view accepts every \
+                    "{} the step. The conclusion follows once this view accepts every \
                      premise: here it does not accept {} of the {total}{}",
                     upper(&backing(id)),
                     some.len(),
@@ -976,7 +971,7 @@ pub const VIEW: Surface = Surface {
                 (true, _) => std::iter::once((Vec::new(), vec![id]))
                     .chain(basis(id).into_iter().map(|step| {
                         (
-                            vec!["which an argument concludes from"],
+                            vec!["which a step concludes from"],
                             premises(whole, step),
                         )
                     }))
@@ -1423,7 +1418,7 @@ pub const VIEW: Surface = Surface {
             .text(&name)
             .title(&format!(
                 "{}: it holds {} and denies {}, and its ground, with what follows from it by \
-                 valid arguments, holds {}. This view {}; press to {}.",
+                 proved steps, holds {}. This view {}; press to {}.",
                 upper(&name),
                 many(signed_as(&|byte| praxis_log::exit(byte, || true, || false)), "statement"),
                 many(signed_as(&|byte| praxis_log::exit(byte, || false, || true)), "statement"),
@@ -1463,9 +1458,8 @@ pub const VIEW: Surface = Surface {
                 many(wrote, "statement")
             )))
             .title(&format!(
-                "{}: it wrote {}, and each school holds or denies what it wrote. A key that \
-                 wrote statements and is no school stands at no corner of the map. This view \
-                 {}; press to {}.",
+                "{}: it wrote {}, and it wrote a step or a NOT, so it is no school and stands \
+                 at no corner of the map. This view {}; press to {}.",
                 upper(&name),
                 many(wrote, "statement"),
                 match on {
@@ -1617,7 +1611,7 @@ pub const VIEW: Surface = Surface {
             [_, ..] => vec![item("p", "lead").key(words).text(words)],
         }
     };
-    let offered = headed("Arguments and NOTs that name it:", &routes);
+    let offered = headed("Steps and NOTs that name it:", &routes);
     let asked = headed("The goals of this view:", &questions);
     Ok(staged(
         "debate",
