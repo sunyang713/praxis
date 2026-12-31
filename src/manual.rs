@@ -91,7 +91,8 @@ pub const COMMANDS: [(&str, &str, &str); 21] = [
          names the store's own view. at names the position in the log, and without it the page \
          shows the end of the log and follows it. order=log reads the actions in the log's \
          order, and without it the page reads them in the order of derivation, each premise \
-         before the claims that rest on it. add and drop \
+         before the claims that rest on it and each conclusion directly before the first claim \
+         that concludes it, so each position is a state that a log can have. add and drop \
          change the keys trusted, as key:KEY. aside and restore \
          change the claims set aside. goal and ungoal change the goals. focus names the claim in \
          focus. q holds a query. hood=1 lifts the hood. A change of the trust, of the claims set \

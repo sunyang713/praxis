@@ -581,20 +581,33 @@ impl World {
             .enumerate()
             .map(|(rank, id)| (id, rank))
             .collect();
+        let concluded: BTreeMap<String, usize> = self
+            .whole
+            .conclusion
+            .iter()
+            .map(|(step, conclusion)| match ranks.get(step) {
+                Some(rank) => (conclusion.clone(), *rank),
+                None => (conclusion.clone(), usize::MAX),
+            })
+            .collect::<BTreeSet<(String, usize)>>()
+            .into_iter()
+            .rev()
+            .collect();
         Ok(Rc::new(
             self.ordered
                 .iter()
                 .enumerate()
                 .map(|(index, action)| {
                     (
-                        (
-                            ranks.get(&action.claim).copied().unwrap_or(usize::MAX),
-                            index,
-                        ),
+                        match (concluded.get(&action.claim), ranks.get(&action.claim)) {
+                            (Some(rank), _) => (*rank, 0, index),
+                            (None, Some(rank)) => (*rank, 1, index),
+                            (None, None) => (usize::MAX, 1, index),
+                        },
                         action.clone(),
                     )
                 })
-                .collect::<BTreeMap<(usize, usize), Action>>()
+                .collect::<BTreeMap<(usize, usize, usize), Action>>()
                 .into_values()
                 .collect(),
         ))
