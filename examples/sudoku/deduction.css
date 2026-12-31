@@ -1,7 +1,7 @@
 .puzzle button, .puzzle button:hover { height: auto; padding: 0; box-shadow: none; text-align: center; }
 .puzzle button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-.puzzle.surface.own { grid-template-columns: minmax(0, min(40ch, 22vw)) minmax(0, 1fr); }
-.puzzle .marks { display: flex; flex-wrap: wrap; gap: 4px 1ch; }
+.puzzle.surface.own { grid-template-columns: minmax(0, min(42vw, 640px)) minmax(0, 1fr); }
+.puzzle.surface.own > .notes { overflow-y: auto; font-size: clamp(12px, calc(8.11px + .389vw), 18px); line-height: 1.35; }
 .puzzle button.chip { position: relative; padding: 0 .75ch; line-height: 18px; background: none; border: 1px solid var(--muted); transition: border-color var(--enter) ease-out; }
 .puzzle button.chip:hover { text-decoration: underline 1px var(--ink); }
 .puzzle button.chip.derived { border-left-width: 4px; }
@@ -20,7 +20,7 @@
 .puzzle .thin { stroke: var(--rule); stroke-width: calc(1px / var(--zoom, 1)); }
 .puzzle .gauge { stroke: var(--muted); stroke-width: calc(2px / var(--zoom, 1)); }
 .puzzle .hit { stroke: transparent; stroke-width: calc(8px / var(--zoom, 1)); pointer-events: stroke; cursor: pointer; }
-.puzzle .edge, .puzzle .seam { pointer-events: visibleStroke; cursor: pointer; transition: stroke var(--enter) ease-out, stroke-width var(--enter) ease-out; }
+.puzzle .edge, .puzzle .seam, .puzzle .frame { pointer-events: visibleStroke; cursor: pointer; transition: stroke var(--enter) ease-out, stroke-width var(--enter) ease-out; }
 .puzzle .edge { stroke: var(--muted); stroke-width: calc(1px / var(--zoom, 1)); }
 .puzzle .seam { stroke: var(--ink); stroke-width: calc(2px / var(--zoom, 1)); }
 .puzzle .edge.open, .puzzle .seam.open { stroke: var(--faint); stroke-dasharray: calc(4px / var(--zoom, 1)) calc(3px / var(--zoom, 1)); }
@@ -28,14 +28,28 @@
 .puzzle .edge.contested, .puzzle .seam.contested { stroke: var(--mixed); stroke-width: calc(2px / var(--zoom, 1)); stroke-dasharray: calc(6px / var(--zoom, 1)) calc(3px / var(--zoom, 1)); }
 .puzzle .edge.contradiction, .puzzle .seam.contradiction { stroke: var(--no); stroke-width: calc(2px / var(--zoom, 1)); stroke-dasharray: none; }
 .puzzle .edge.fall { stroke-dasharray: calc(8px / var(--zoom, 1)) calc(4px / var(--zoom, 1)); }
-.puzzle .edge.now, .puzzle .seam.now, .puzzle .seam.premise { stroke-width: calc(3px / var(--zoom, 1)); }
-.puzzle .edge.focus, .puzzle .seam.focus { stroke: var(--focus); }
-.puzzle .cell { position: absolute; }
+.puzzle .edge.unborn, .puzzle .seam.unborn { stroke: var(--rule); stroke-dasharray: calc(1px / var(--zoom, 1)) calc(3px / var(--zoom, 1)); }
+.puzzle .edge.now, .puzzle .seam.now, .puzzle .seam.premise, .puzzle .edge.concluded { stroke-width: calc(3px / var(--zoom, 1)); }
+.puzzle .frame { stroke: var(--ink); stroke-width: calc(4px / var(--zoom, 1)); stroke-linecap: square; }
+.puzzle .frame.open { stroke: var(--faint); stroke-linecap: butt; stroke-dasharray: calc(6px / var(--zoom, 1)) calc(4px / var(--zoom, 1)); }
+.puzzle .frame.aside { stroke: var(--faint); stroke-linecap: butt; stroke-dasharray: calc(1px / var(--zoom, 1)) calc(4px / var(--zoom, 1)); }
+.puzzle .frame.contested { stroke: var(--mixed); stroke-linecap: butt; stroke-dasharray: calc(8px / var(--zoom, 1)) calc(4px / var(--zoom, 1)); }
+.puzzle .frame.contradiction { stroke: var(--no); stroke-dasharray: none; }
+.puzzle .frame.unborn { visibility: hidden; }
+.puzzle .edge.focus, .puzzle .seam.focus, .puzzle .frame.focus { stroke: var(--focus); }
+.puzzle .cell { position: absolute; cursor: pointer; }
 .puzzle .face { position: absolute; transform: scale(calc(1 / var(--zoom, 1))); pointer-events: none; }
-.puzzle .inner { position: absolute; left: calc(50% - 50% * var(--zoom, 1)); top: calc(50% - 50% * var(--zoom, 1)); width: calc(100% * var(--zoom, 1)); height: calc(100% * var(--zoom, 1)); }
-.puzzle .cell.focus .inner { outline: 1px solid var(--focus); outline-offset: -2px; }
+.puzzle .inner, .puzzle .ruled { position: absolute; left: calc(50% - 50% * var(--zoom, 1)); top: calc(50% - 50% * var(--zoom, 1)); width: calc(100% * var(--zoom, 1)); height: calc(100% * var(--zoom, 1)); }
+.puzzle .cell.unborn .ruled { outline: 1px dotted var(--rule); outline-offset: -8px; }
+.puzzle .cell.open .ruled { outline: 1px dashed var(--faint); outline-offset: -8px; }
+.puzzle .cell.aside .ruled { outline: 1px dotted var(--faint); outline-offset: -8px; }
+.puzzle .cell.contested .ruled { outline: 2px dashed var(--mixed); outline-offset: -8px; }
+.puzzle .cell.contradiction .ruled { outline: 2px solid var(--no); outline-offset: -8px; }
+.puzzle .cell.premise .inner { outline: 1px solid var(--ink); outline-offset: -5px; }
+.puzzle .cell.subject .inner { outline: 2px solid var(--ink); outline-offset: -5px; }
+.puzzle .cell.subject.focus .inner { outline-color: var(--focus); }
 .puzzle .inner::after { content: ""; position: absolute; right: 5px; top: 32%; bottom: 32%; border-right: 2px solid var(--ink); opacity: 0; transition: opacity var(--enter) ease-out; }
-.puzzle .cell.now .inner::after { opacity: 1; }
+.puzzle .cell.now:not(.subject) .inner::after { opacity: 1; }
 .puzzle .cell.fall .inner::before { content: ""; position: absolute; right: 1px; bottom: 1px; border-style: solid; border-width: 0 0 8px 8px; border-color: transparent transparent var(--ink) transparent; }
 .puzzle .digit { position: absolute; z-index: 3; display: grid; place-items: center; transform: scale(calc(1 / var(--zoom, 1))); background: var(--paper); font-size: 24px; line-height: 1; font-weight: 700; cursor: pointer; transition: left var(--enter) ease-out, top var(--enter) ease-out, width var(--enter) ease-out, height var(--enter) ease-out, font-size var(--enter) ease-out, color var(--enter) ease-out, opacity var(--enter) ease-out, visibility var(--enter); }
 .puzzle .digit:hover { box-shadow: inset 0 -2px var(--ink); }
@@ -46,19 +60,40 @@
 .puzzle .digit.contradiction { color: var(--no); -webkit-text-stroke: 0; outline: 2px solid var(--no); outline-offset: -2px; background-image: none; }
 .puzzle .digit.unborn { opacity: 0; visibility: hidden; pointer-events: none; }
 .puzzle .digit.keyed { font-size: 13px; }
+.puzzle .digit.keyed.open { -webkit-text-stroke-width: .7px; }
 .puzzle .digit.struck { font-size: 11px; font-weight: 400; color: var(--muted); -webkit-text-stroke: 0; text-decoration: line-through 1.5px var(--ink); }
-.puzzle .digit.struck.far { text-decoration-style: dotted; }
-.puzzle .digit.premise::before { content: ""; position: absolute; inset: -1px; border: 1px solid var(--muted); border-radius: 10px; pointer-events: none; }
-.puzzle .digit.premise.far::before { border-style: dashed; }
-.puzzle .pip { position: absolute; z-index: 3; transform: scale(calc(1 / var(--zoom, 1))); border: 2.5px solid var(--muted); border-radius: 50%; pointer-events: none; }
-.puzzle .out { position: absolute; z-index: 3; display: grid; place-items: center; transform: scale(calc(1 / var(--zoom, 1))); background: var(--paper); color: var(--muted); font-size: 11px; line-height: 1; text-decoration: line-through 1.5px var(--ink); }
-.puzzle .out.far { text-decoration-style: dotted; }
+.puzzle .digit.struck.open { text-decoration: line-through 1.5px dashed var(--faint); }
+.puzzle .digit.struck.aside { text-decoration: line-through 1.5px dotted var(--faint); }
+.puzzle .digit.struck.contradiction { color: var(--no); text-decoration: line-through 1.5px var(--no); }
+.puzzle .digit.keyed.now, .puzzle .digit.struck.now, .puzzle .digit.keyed.concluded, .puzzle .digit.struck.concluded { outline: 1.5px solid var(--ink); outline-offset: 0; }
+.puzzle .digit.keyed.focus, .puzzle .digit.struck.focus { outline: 1.5px solid var(--focus); outline-offset: 0; }
 .puzzle .rays { z-index: 2; overflow: visible; pointer-events: none; }
-.puzzle .ray { fill: none; stroke: var(--faint); stroke-width: calc(1px / var(--zoom, 1)); stroke-linecap: round; stroke-dasharray: 600; animation: drawn var(--enter) ease-out; transition: stroke var(--enter) ease-out, stroke-width var(--enter) ease-out, opacity var(--enter) ease-out; }
-.puzzle .ray.live { stroke: var(--ink); stroke-width: calc(1.5px / var(--zoom, 1)); }
+.puzzle .ray { fill: none; stroke: var(--faint); stroke-width: calc(1px / var(--zoom, 1)); stroke-linecap: butt; stroke-dasharray: calc(3px / var(--zoom, 1)) calc(3px / var(--zoom, 1)); transition: stroke var(--enter) ease-out, stroke-width var(--enter) ease-out, opacity var(--enter) ease-out; }
+.puzzle .ray.live { stroke: var(--ink); stroke-width: calc(1.5px / var(--zoom, 1)); stroke-linecap: round; stroke-dasharray: 600; animation: drawn var(--enter) ease-out; }
 .puzzle .leaving { transition-duration: var(--leave); transition-timing-function: ease-in; }
-.puzzle .caption { max-width: 64ch; min-height: calc(3 * var(--u)); }
-.puzzle .legend { max-width: 64ch; color: var(--muted); }
+.puzzle .step, .puzzle .lead, .puzzle .hint { color: var(--muted); font-size: .85em; line-height: 1.4; }
+.puzzle .who { font-weight: 600; }
+.puzzle .account { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; width: 100%; }
+.puzzle button.line { display: grid; grid-template-columns: 2ch minmax(0, 1fr); gap: 0 .5ch; align-items: start; background: none; text-align: left; white-space: normal; overflow-wrap: anywhere; font-size: 1em; line-height: 1.35; cursor: pointer; }
+.puzzle button.line:hover .words { text-decoration: underline 1px var(--ink); }
+.puzzle .line .glyph { text-align: center; }
+.puzzle .line.open, .puzzle .line.unborn { color: var(--muted); }
+.puzzle .line.contradiction .glyph { color: var(--no); }
+.puzzle .line.focus { outline: 1px solid var(--focus); outline-offset: 1px; }
+.puzzle .means, .puzzle .toll { padding-left: 1ch; border-left: 2px solid var(--ink); }
+.puzzle .means.contradiction { border-left-color: var(--no); }
+.puzzle .toll { border-left-style: dotted; }
+.puzzle .legend { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 2ch; width: 100%; padding-top: calc(var(--u) / 2); border-top: 1px solid var(--rule); color: var(--muted); font-size: .85em; line-height: 1.4; }
+.puzzle .entry { display: flex; align-items: center; gap: 1ch; white-space: nowrap; }
+.puzzle .sample { flex: none; position: static; transform: none; color: var(--ink); cursor: default; pointer-events: none; }
+.puzzle .sample.digit { width: 14px; height: 20px; font-size: 18px; }
+.puzzle .sample.digit.struck { width: 12px; height: 13px; font-size: 11px; }
+.puzzle .sample.cell { width: 18px; height: 15px; }
+.puzzle .sample.cell.subject { outline: 2px solid var(--ink); outline-offset: -2px; }
+.puzzle .sample.cell.premise { outline: 1px solid var(--ink); outline-offset: -2px; }
+.puzzle .sample.band { width: 22px; height: 11px; border: 3px solid var(--ink); }
+.puzzle .sample.wire { width: 18px; height: 0; border-top: 2px solid var(--ink); }
+.puzzle .sample.depth { width: 0; height: 14px; border-left: 2px solid var(--muted); }
 @keyframes drawn { from { stroke-dashoffset: 600; } to { stroke-dashoffset: 0; } }
 @media (prefers-reduced-motion: reduce) {
   .puzzle .ray { animation: none; }

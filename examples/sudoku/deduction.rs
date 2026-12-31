@@ -1,164 +1,59 @@
-use praxis_log::{View, provenance};
-use praxis_scene::{Applies, Context, Item, Mark, Surface, item, real, staged};
+use praxis_log::Action;
+use praxis_scene::{Applies, Item, Mark, Surface, glyph, item, real, staged};
 use std::collections::{BTreeMap, BTreeSet};
 
 const REACH: usize = 9;
 
-const WIDE: f64 = 368.0;
+const KEYS: usize = 3;
+
+const WIDE: f64 = 264.0;
 
 const HIGH: f64 = 221.0;
 
-const FROM: f64 = 10.0;
+const FROM: f64 = 9.0;
 
-const CLEAR: f64 = 5.0;
-
-const OUT: [f64; 2] = [12.0, 11.0];
-
-const DOT: f64 = 5.0;
-
-const INSET: f64 = 3.2;
+const CLEAR: f64 = 4.5;
 
 const GAUGE: f64 = 6.6;
 
-const LEGEND: &str = "A bold digit is proved by a machine, and a regular digit is derived, with a bar \
-                      as tall as the chain of steps beneath it. A hollow digit is written and not \
-                      yet accepted, and a struck digit is set aside. The dots of an empty cell are \
-                      the digits that its row, column, and box still allow. The cell in focus, or \
-                      the cell of the current action, opens into its digits: a line runs from each \
-                      premise in its row, column, or box to the digit that the premise rules out, \
-                      a ring marks each premise, a dashed ring a premise beyond them, and a dotted \
-                      strike a digit that the rule rules out through those. The box lines are the \
-                      rule and the board's outer edge is the goal, and the two buttons above this \
-                      text name them. A bar at a cell's right marks the cell of the current action, \
-                      and a notched corner marks a cell that would stop being accepted if the focus \
-                      were set aside. Zooming in moves the cells apart under digits of one size.";
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-struct Spot {
-    down: usize,
-    across: usize,
-}
-
-#[derive(Clone, Copy)]
-enum Unit {
-    Row,
-    Column,
-    Box,
-}
-
-impl Unit {
-    fn word(self) -> &'static str {
-        match self {
-            Self::Row => "row",
-            Self::Column => "column",
-            Self::Box => "box",
-        }
-    }
-}
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Role {
-    Focus,
-    Now,
-}
-
-struct Board<'a> {
-    rows: Vec<String>,
-    columns: Vec<String>,
-    side: usize,
-    digit: BTreeMap<&'a String, String>,
-    spot: BTreeMap<&'a String, Spot>,
-    held: BTreeMap<Spot, Vec<&'a String>>,
-}
-
-struct Subject<'a> {
-    claim: &'a String,
-    step: Option<&'a String>,
-    role: Role,
-}
-
-#[derive(Clone, Copy)]
-struct Opened<'a> {
-    claim: &'a String,
-    at: Spot,
-    digit: usize,
-}
-
-fn root(count: usize) -> usize {
-    (1..=count)
-        .find(|side| side * side >= count)
-        .filter(|side| side * side == count)
-        .unwrap_or(0)
-}
-
-fn placed<'a>(stated: &BTreeMap<String, &'a String>) -> Vec<(&'a String, [usize; 3])> {
-    (1..=REACH)
-        .flat_map(|down| {
-            (1..=REACH)
-                .flat_map(move |across| (1..=REACH).map(move |digit| [down, across, digit]))
-        })
-        .flat_map(|[down, across, digit]| {
-            match stated.get(&format!(
-                "The cell at row {down}, column {across} of the puzzle holds {digit}."
-            )) {
-                Some(id) => vec![(*id, [down, across, digit])],
-                None => Vec::new(),
-            }
+fn found<'a, T>(
+    stated: &BTreeMap<String, &'a String>,
+    tries: impl Iterator<Item = (String, T)>,
+) -> Vec<(&'a String, T)> {
+    tries
+        .flat_map(|(sentence, what)| match stated.get(&sentence) {
+            Some(id) => vec![(*id, what)],
+            None => Vec::new(),
         })
         .collect()
 }
 
-fn number(value: &str, side: usize) -> Option<usize> {
-    value
-        .parse::<usize>()
-        .ok()
-        .filter(|digit| (1..=side * side).contains(digit))
+fn triples() -> impl Iterator<Item = [usize; 3]> {
+    (1..=REACH).flat_map(|down| {
+        (1..=REACH).flat_map(move |across| (1..=REACH).map(move |digit| [down, across, digit]))
+    })
 }
 
-fn unit(side: usize, one: Spot, other: Spot) -> Option<Unit> {
-    let boxed = side > 0
-        && one.down / side == other.down / side
-        && one.across / side == other.across / side;
-    match (one.down == other.down, one.across == other.across, boxed) {
-        (true, true, _) | (false, false, false) => None,
-        (true, false, _) => Some(Unit::Row),
-        (false, true, _) => Some(Unit::Column),
-        (false, false, true) => Some(Unit::Box),
-    }
+fn spans() -> impl Iterator<Item = [usize; 2]> {
+    (1..=REACH).flat_map(|low| (low..=REACH).map(move |high| [low, high]))
 }
 
-fn corner([across, down]: [f64; 2], at: Spot) -> [f64; 2] {
-    [real(at.across) * across, real(at.down) * down]
+fn holds([down, across, digit]: [usize; 3]) -> String {
+    format!("The cell at row {down}, column {across} of the puzzle holds {digit}.")
 }
 
-fn slot([across, down]: [f64; 2], side: usize, digit: usize) -> [f64; 2] {
-    let width = side.max(1);
-    let index = digit.saturating_sub(1);
+fn slot([wide, high]: [f64; 2], digit: usize) -> [f64; 2] {
     let share = |place: usize, spread: f64| -> f64 {
-        0.5 + (real(place) - real(width - 1) / 2.0) * spread / real(width)
+        0.5 + (real(place) - real(KEYS - 1) / 2.0) * spread / real(KEYS)
     };
     [
-        across * share(index % width, 0.75),
-        down * share(index / width, 0.9),
+        wide * share(digit.saturating_sub(1) % KEYS, 0.75),
+        high * share(digit.saturating_sub(1) / KEYS, 0.8),
     ]
 }
 
 fn about([x, y]: [f64; 2], [wide, high]: [f64; 2]) -> [f64; 4] {
     [x - wide / 2.0, y - high / 2.0, wide, high]
-}
-
-fn ray(from: [f64; 2], to: [f64; 2]) -> Option<[f64; 4]> {
-    let [across, down] = [to[0] - from[0], to[1] - from[1]];
-    let length = across.hypot(down);
-    (length > FROM + CLEAR).then(|| {
-        let [x, y] = [across / length, down / length];
-        [
-            from[0] + x * FROM,
-            from[1] + y * FROM,
-            to[0] - x * CLEAR,
-            to[1] - y * CLEAR,
-        ]
-    })
 }
 
 fn listed(words: &[String]) -> String {
@@ -170,492 +65,719 @@ fn listed(words: &[String]) -> String {
     }
 }
 
-fn counted(count: usize, noun: &str) -> String {
-    format!("{count} {noun}{}", if count == 1 { "" } else { "s" })
+fn every(count: usize) -> String {
+    match count {
+        1 => "the one premise".to_owned(),
+        2 => "both premises".to_owned(),
+        more => format!("all {more} premises"),
+    }
 }
 
-fn capitalised(text: &str) -> String {
-    text.chars().next().map_or_else(String::new, |first| {
-        first.to_uppercase().chain(text.chars().skip(1)).collect()
-    })
-}
-
-fn worded(states: &[&str]) -> String {
-    let has = |state: &str| states.contains(&state);
-    [
-        (has("unborn"), "Not in the log at this position."),
-        (has("contradiction"), "In a contradiction."),
-        (has("aside"), "Set aside."),
-        (has("contested"), "Contested."),
-        (has("derived"), "Derived."),
-        (has("accepted") && !has("derived"), "Accepted."),
-        (has("open") && !has("aside"), "Not yet accepted."),
-    ]
-    .into_iter()
-    .filter_map(|(holds, words)| holds.then_some(words))
-    .collect::<Vec<&str>>()
-    .join(" ")
-}
-
-fn statement<'a>(end: &'a View, id: &'a String) -> &'a String {
-    end.claims
-        .get(id)
-        .filter(|entry| !entry.premises.is_empty())
-        .and_then(|entry| entry.conclusion.as_ref())
-        .and_then(|concluded| end.claims.get_key_value(concluded))
-        .map_or(id, |(concluded, _)| concluded)
-}
-
-fn subject<'a>(context: &Context<'a>) -> Option<Subject<'a>> {
-    let (end, read) = (&context.end.view, &context.read.view);
-    let focus = (context.id)(&context.state.focus);
-    let now = read.actions.last().map(|action| action.claim.clone());
-    let (chosen, role) = end
-        .claims
-        .get_key_value(&focus)
-        .map(|(id, _)| (id, Role::Focus))
-        .or_else(|| {
-            now.and_then(|claim| {
-                end.claims
-                    .get_key_value(&claim)
-                    .map(|(id, _)| (id, Role::Now))
-            })
-        })?;
-    let claim = statement(end, chosen);
-    let named = (chosen != claim)
-        .then_some(chosen)
-        .filter(|step| read.claims.contains_key(*step));
-    let concluding: Vec<&String> = end
-        .conclusion
-        .iter()
-        .filter(|(step, concluded)| concluded == claim && read.claims.contains_key(step))
-        .map(|(step, _)| step)
-        .collect();
-    let number = |id: &String| context.whole.numbers.get(id).copied().unwrap_or(usize::MAX);
-    let step = named.or_else(|| match concluding.as_slice() {
-        [] => None,
-        [only] => Some(*only),
-        several => {
-            let supporting: BTreeSet<String> = provenance(read, &context.read.accepted, claim)
-                .rests
-                .into_iter()
-                .filter(|(from, _)| from == claim)
-                .map(|(_, to)| to)
-                .collect();
-            several
-                .iter()
-                .copied()
-                .min_by_key(|step| (!supporting.contains(*step), number(step)))
-        }
-    });
-    Some(Subject { claim, step, role })
+fn those(names: &[String]) -> &'static str {
+    match names {
+        [_] => "that key",
+        _ => "those keys",
+    }
 }
 
 pub const VIEW: Surface = Surface {
     name: "deduction",
     sheet: include_str!("deduction.css"),
     applies: |relations| match relations.get("statement") {
-        Some(pairs) => match placed(&pairs.iter().map(|(id, text)| (text.clone(), id)).collect())
+        Some(pairs) => {
+            match found(
+                &pairs.iter().map(|(id, text)| (text.clone(), id)).collect(),
+                triples().map(|numbers| (holds(numbers), ())),
+            )
             .as_slice()
-        {
-            [] => Applies::No,
-            _ => Applies::Yes,
-        },
+            {
+                [] => Applies::No,
+                _ => Applies::Yes,
+            }
+        }
         None => Applies::No,
     },
     draw: |context| {
-    let (end, read) = (&context.end.view, context.read);
-    let placed = placed(
-        &end.claims
+        let end = &context.end.view;
+        let read = context.read;
+        let logged: Vec<&String> = end
+            .order
             .iter()
-            .filter(|(_, entry)| entry.premises.is_empty())
-            .map(|(id, entry)| (String::from_utf8_lossy(&entry.statement).into_owned(), id))
-            .collect(),
-    );
-    let axis = |of: fn(&[usize; 3]) -> usize| -> Vec<usize> {
-        placed
-            .iter()
-            .map(|(_, numbers)| of(numbers))
-            .collect::<BTreeSet<usize>>()
-            .into_iter()
-            .collect()
-    };
-    let (down, across) = (axis(|[row, _, _]| *row), axis(|[_, column, _]| *column));
-    let spot: BTreeMap<&String, Spot> = placed
-        .iter()
-        .map(|(id, [row, column, _])| {
-            (
-                *id,
-                Spot {
-                    down: down.iter().position(|value| value == row).unwrap(),
-                    across: across.iter().position(|value| value == column).unwrap(),
-                },
-            )
-        })
-        .collect();
-    let held = spot
-        .values()
-        .copied()
-        .collect::<BTreeSet<Spot>>()
-        .into_iter()
-        .map(|at| {
-            (
-                at,
-                end.order
-                    .iter()
-                    .filter(|id| spot.get(*id) == Some(&at))
-                    .collect(),
-            )
-        })
-        .collect();
-    let side = if down.len() == across.len() {
-        root(down.len())
-    } else {
-        0
-    };
-    let board = Board {
-        rows: down.iter().map(ToString::to_string).collect(),
-        columns: across.iter().map(ToString::to_string).collect(),
-        side,
-        digit: placed
-            .iter()
-            .map(|(id, [_, _, digit])| (*id, digit.to_string()))
-            .collect(),
-        spot,
-        held,
-    };
-    let side = board.side;
-    let digits = side * side;
-    let size = [
-        WIDE / real(board.columns.len().max(1)),
-        HIGH / real(board.rows.len().max(1)),
-    ];
-    let subject = subject(context);
-    let here = subject
-        .as_ref()
-        .and_then(|subject| board.spot.get(subject.claim).copied());
-    let step = subject.as_ref().and_then(|subject| subject.step);
-    let premises: BTreeSet<&String> = step
-        .and_then(|step| end.claims.get(step))
-        .map_or_else(BTreeSet::new, |entry| entry.premises.iter().collect());
-    let concluding: BTreeMap<&String, &String> = end
-        .conclusion
-        .iter()
-        .map(|(step, concluded)| (concluded, step))
-        .collect();
-    let premises: BTreeSet<&String> = premises
-        .iter()
-        .flat_map(|premise| {
-            match (
-                board.spot.contains_key(*premise),
-                concluding.get(*premise),
-            ) {
-                (false, Some(step)) => match end.claims.get(*step) {
-                    Some(entry) => entry.premises.iter().collect::<Vec<&String>>(),
-                    None => vec![*premise],
-                },
-                (true, _) | (false, None) => vec![*premise],
-            }
-        })
-        .collect();
-    let reach = |premise: &String| -> Option<Unit> {
-        here.zip(board.spot.get(premise).copied())
-            .and_then(|(at, there)| unit(side, at, there))
-    };
-    let near: Vec<(&String, Unit)> = premises
-        .iter()
-        .filter_map(|premise| Some((*premise, reach(premise)?)))
-        .collect();
-    let cells_used = premises
-        .iter()
-        .filter(|premise| board.spot.contains_key(**premise))
-        .count();
-    let opened: Option<Opened> = subject
-        .as_ref()
-        .filter(|_| step.is_some())
-        .and_then(|subject| {
-            Some(Opened {
-                claim: subject.claim,
-                at: here?,
-                digit: number(board.digit.get(subject.claim)?, side)?,
-            })
-        });
-    let direct: BTreeMap<usize, (&String, Unit)> = near
-        .iter()
-        .filter_map(|(premise, way)| {
-            Some((number(board.digit.get(*premise)?, side)?, (*premise, *way)))
-        })
-        .collect();
-    let live = step.is_some_and(|step| {
-        read.accepted.contains(step)
-            && end
-                .claims
-                .get(step)
-                .is_some_and(|entry| entry.premises.is_subset(&read.accepted))
-    });
-    let focus = (context.id)(&context.state.focus);
-    let fall: BTreeSet<String> = if read.accepted.contains(&focus) {
-        (context.probe)(&format!("aside {}", (context.label)(&focus)))
-            .unwrap()
-            .iter()
-            .filter(|(id, mark)| **mark == Mark::Unaccepted && **id != focus)
-            .map(|(id, _)| id.clone())
-            .collect()
-    } else {
-        BTreeSet::new()
-    };
-    let now = read.view.actions.last().and_then(|action| {
-        end.claims
-            .get_key_value(&action.claim)
-            .map(|(id, _)| statement(end, id))
-    });
-    let current = now.and_then(|id| board.spot.get(id).copied());
-    let taken: Vec<(Spot, usize)> = board
-        .spot
-        .iter()
-        .filter(|(id, _)| read.accepted.contains(**id))
-        .filter_map(|(id, at)| Some((*at, number(board.digit.get(*id)?, side)?)))
-        .collect();
-    let left = |at: Spot| -> Vec<usize> {
-        let ruled: BTreeSet<usize> = taken
-            .iter()
-            .filter(|(there, _)| unit(side, at, *there).is_some())
-            .map(|(_, digit)| *digit)
+            .filter(|id| end.claims.contains_key(*id))
             .collect();
-        (1..=digits)
-            .filter(|digit| !ruled.contains(digit))
-            .collect()
-    };
-    let deepest = board
-        .spot
-        .keys()
-        .filter_map(|id| context.depths.get(*id))
-        .max()
-        .copied()
-        .unwrap_or(0)
-        .max(1);
-    let named = |at: Spot| -> String {
-        format!(
-            "row {}, column {}",
-            board.rows.get(at.down).map_or("", |value| value.as_str()),
-            board
-                .columns
-                .get(at.across)
-                .map_or("", |value| value.as_str())
-        )
-    };
-    let titled = |id: &String| -> String {
-        let states = read.states(id);
-        let proved: Vec<String> = read
-            .view
-            .accept
+        let stated: BTreeMap<String, &String> = logged
             .iter()
-            .filter(|(claim, _)| claim == id)
-            .map(|(_, machine)| (context.named)(machine))
-            .collect();
-        let how = match (states.contains(&"derived"), proved.is_empty()) {
-            (true, _) => format!(
-                " It ends a chain of {} beneath it.",
-                counted(context.depths.get(id).copied().unwrap_or(0) / 2, "step")
-            ),
-            (false, false) => format!(" Proved by {}.", listed(&proved)),
-            (false, true) => String::new(),
-        };
-        format!("{} {}{how}", (context.reading)(id), worded(&states))
-    };
-    let ruled = |other: usize| -> (&'static str, String) {
-        match direct.get(&other) {
-            Some((premise, way)) => (
-                "direct",
-                format!(
-                    "{other} is ruled out here by the {other} at {}, in the same {}",
-                    board
-                        .spot
-                        .get(*premise)
-                        .map_or_else(String::new, |at| named(*at)),
-                    way.word()
-                ),
-            ),
-            None => (
-                "far",
-                format!(
-                    "{other} is ruled out here by the rule, through premises beyond this \
-                     cell's row, column, and box"
-                ),
-            ),
-        }
-    };
-    let born = |id: &String| read.view.claims.contains_key(id);
-    let figure = |id: &String| -> Vec<usize> {
-        match board.digit.get(id) {
-            Some(digit) => match number(digit, side) {
-                Some(digit) => vec![digit],
-                None => Vec::new(),
-            },
-            None => Vec::new(),
-        }
-    };
-    let stated: BTreeSet<usize> = match opened {
-        Some(opened) => board
-            .spot
-            .iter()
-            .filter(|(id, at)| **at == opened.at && born(id))
-            .flat_map(|(id, _)| figure(id))
-            .collect(),
-        None => BTreeSet::new(),
-    };
-    let glyph = |id: &String, index: usize, count: usize| -> Item {
-        let open: Vec<(bool, usize)> = match opened {
-            Some(opened) => figure(id)
-                .into_iter()
-                .filter(|_| board.spot.get(id) == Some(&opened.at) && born(id))
-                .map(|digit| (opened.claim == id, digit))
-                .collect(),
-            None => Vec::new(),
-        };
-        let (place, kinds, said) = match open.as_slice() {
-            [(true, digit), ..] => (
-                about(slot(size, side, *digit), [14.0, 13.0]),
-                vec!["keyed"],
-                String::new(),
-            ),
-            [(false, digit), ..] => {
-                let (kind, title) = ruled(*digit);
+            .copied()
+            .filter(|id| end.claims[*id].premises.is_empty())
+            .map(|id| {
                 (
-                    about(slot(size, side, *digit), OUT),
-                    vec!["struck", kind],
-                    format!(" {title}."),
+                    String::from_utf8_lossy(&end.claims[id].statement).into_owned(),
+                    id,
                 )
-            }
-            [] => (
-                about(
+            })
+            .collect();
+        let digits = found(&stated, triples().map(|numbers| (holds(numbers), numbers)));
+        let strikes = found(
+            &stated,
+            triples().map(|[down, across, digit]| {
+                (
+                    format!(
+                        "The cell at row {down}, column {across} of the puzzle does not hold \
+                         {digit}."
+                    ),
+                    [down, across, digit],
+                )
+            }),
+        );
+        let ranges = found(
+            &stated,
+            triples()
+                .filter(|[_, _, digit]| *digit == 1)
+                .map(|[down, across, _]| {
+                    (
+                        format!(
+                            "The cell at row {down}, column {across} of the puzzle holds a digit \
+                             from 1 to 9."
+                        ),
+                        [down, across, 0],
+                    )
+                }),
+        );
+        let lanes = found(
+            &stated,
+            (1..=REACH)
+                .map(|row| {
+                    (
+                        format!(
+                            "The nine cells of row {row} of the puzzle hold nine different digits."
+                        ),
+                        ([row, row, 1, REACH], "A rule of a row"),
+                    )
+                })
+                .chain((1..=REACH).map(|column| {
+                    (
+                        format!(
+                            "The nine cells of column {column} of the puzzle hold nine different \
+                             digits."
+                        ),
+                        ([1, REACH, column, column], "A rule of a column"),
+                    )
+                })),
+        );
+        let boxes = found(
+            &stated,
+            spans().flat_map(|[top, bottom]| {
+                spans().map(move |[left, right]| {
+                    (
+                        format!(
+                            "The nine cells of the box of rows {top} to {bottom} and columns \
+                             {left} to {right} of the puzzle hold nine different digits."
+                        ),
+                        ([top, bottom, left, right], "A rule of a box"),
+                    )
+                })
+            }),
+        );
+        let placed = || digits.iter().chain(&strikes).chain(&ranges);
+        let axis = |part: usize| -> Vec<usize> {
+            placed()
+                .map(|(_, numbers)| numbers[part])
+                .collect::<BTreeSet<usize>>()
+                .into_iter()
+                .collect()
+        };
+        let (rows, columns) = (axis(0), axis(1));
+        let size = [
+            WIDE / real(columns.len().max(1)),
+            HIGH / real(rows.len().max(1)),
+        ];
+        let spot: BTreeMap<&String, [usize; 2]> = placed()
+            .map(|(id, [down, across, _])| {
+                (
+                    *id,
                     [
-                        size[0] / 2.0
-                            + (real(index) - real(count.max(1) - 1) / 2.0)
-                                * ((size[0] * 0.75 - 9.5) / real(count.max(2) - 1)).min(14.4),
-                        size[1] / 2.0,
+                        rows.iter().position(|row| row == down).unwrap(),
+                        columns.iter().position(|column| column == across).unwrap(),
                     ],
-                    [18.0, 28.0],
-                ),
-                Vec::new(),
-                String::new(),
-            ),
-        };
-        let ring = match (premises.contains(id), here.is_some(), reach(id).is_some()) {
-            (false, ..) => None,
-            (true, true, false) => Some("premise far"),
-            (true, ..) => Some("premise"),
-        };
-        let classes = std::iter::once("digit")
-            .chain(read.states(id))
-            .chain(ring)
-            .chain(kinds)
-            .collect::<Vec<&str>>()
-            .join(" ");
-        item("button", &classes)
-            .key(id)
-            .text(board.digit.get(id).map_or("", |digit| digit.as_str()))
-            .title(&format!("{}{said}", titled(id)))
-            .to(&(context.to)(&format!("focus {}", (context.label)(id))))
-            .place(place)
-    };
-    let gauge = |at: Spot| -> Vec<Item> {
-        match board
-            .spot
+                )
+            })
+            .collect();
+        let figure: BTreeMap<&String, usize> = strikes
             .iter()
-            .filter(|(id, there)| **there == at && read.states(id).contains(&"derived"))
-            .filter_map(|(id, _)| context.depths.get(*id))
-            .max()
-        {
-            Some(depth) => {
-                let [x, y] = corner(size, at);
-                let foot = y + size[1] - GAUGE / 2.0;
-                vec![
-                    item("line", "gauge")
-                        .key(&format!("gauge {} {}", at.down, at.across))
-                        .place([
-                            x + INSET,
-                            foot,
-                            x + INSET,
-                            foot - (size[1] - GAUGE) * real(*depth) / real(deepest),
-                        ]),
-                ]
+            .map(|(id, numbers)| (*id, numbers[2]))
+            .collect();
+        let cellular: BTreeSet<&String> = digits.iter().map(|(id, _)| *id).collect();
+        let ruling: BTreeSet<&String> = lanes.iter().chain(&boxes).map(|(id, _)| *id).collect();
+        let pick = |id: &String| -> Vec<&String> {
+            match end.claims.get_key_value(id) {
+                Some((key, _)) => vec![key],
+                None => Vec::new(),
             }
-            None => Vec::new(),
-        }
-    };
-    let pips = |open: &[usize]| -> Vec<Item> {
-        open.iter()
-            .map(|digit| {
-                item("span", "pip")
-                    .key(&format!("pip {digit}"))
-                    .place(about(slot(size, side, *digit), [DOT, DOT]))
-            })
-            .collect()
-    };
-    let outs = |opened: Opened| -> Vec<Item> {
-        (1..=digits)
-            .filter(|other| *other != opened.digit && !stated.contains(other))
-            .map(|other| {
-                let (kind, title) = ruled(other);
-                item("span", &format!("out {kind}"))
-                    .key(&format!("out {other}"))
-                    .text(&other.to_string())
-                    .title(&title)
-                    .place(about(slot(size, side, other), OUT))
-            })
-            .collect()
-    };
-    let cell = |at: Spot| -> Item {
-        let ids: Vec<&String> = board.held.get(&at).cloned().unwrap_or_default();
-        let born = ids.iter().any(|id| read.view.claims.contains_key(*id));
-        let open: Vec<usize> = if born { Vec::new() } else { left(at) };
-        let focused = subject
-            .as_ref()
-            .is_some_and(|subject| subject.role == Role::Focus);
-        let classes = [
-            Some("cell"),
-            (here == Some(at)).then_some("subject"),
-            (here == Some(at) && focused).then_some("focus"),
-            (current == Some(at)).then_some("now"),
-            ids.iter().any(|id| fall.contains(*id)).then_some("fall"),
-        ]
-        .into_iter()
-        .flatten()
-        .collect::<Vec<&str>>()
-        .join(" ");
-        let shown: Vec<String> = open.iter().map(ToString::to_string).collect();
-        let title = match (born, digits, shown.is_empty()) {
-            (true, ..) => format!("The cell at {}", named(at)),
-            (false, 0, _) => format!(
-                "The cell at {}: no digit of it is in the log at this position",
-                named(at)
-            ),
-            (false, _, true) => format!(
-                "The cell at {}: no digit of it is in the log at this position, and its row, \
-                 column, and box leave no digit",
-                named(at)
-            ),
-            (false, _, false) => format!(
-                "The cell at {}: no digit of it is in the log at this position, and its row, \
-                 column, and box leave {}",
-                named(at),
-                listed(&shown)
-            ),
         };
-        item("div", &classes)
-            .key(&format!(
-                "cell {} {}",
-                board.rows.get(at.down).map_or("", |value| value.as_str()),
-                board
-                    .columns
-                    .get(at.across)
-                    .map_or("", |value| value.as_str())
-            ))
-            .title(&title)
+        let asked: BTreeSet<String> = (context.query)("goals").unwrap().into_iter().collect();
+        let kinds: BTreeMap<&String, [&'static str; 2]> = digits
+            .iter()
+            .map(|(id, _)| (*id, ["A digit of a cell", "the digit"]))
+            .chain(
+                strikes
+                    .iter()
+                    .map(|(id, _)| (*id, ["An exclusion", "the exclusion"])),
+            )
+            .chain(
+                ranges
+                    .iter()
+                    .map(|(id, _)| (*id, ["A rule of one cell", "the rule"])),
+            )
+            .chain(
+                lanes
+                    .iter()
+                    .chain(&boxes)
+                    .map(|(id, (_, a))| (*id, [*a, "the rule"])),
+            )
+            .collect();
+        let goal: Vec<&String> = logged
+            .iter()
+            .copied()
+            .filter(|id| asked.contains(*id) && !kinds.contains_key(*id))
+            .take(1)
+            .collect();
+        let noun = |id: &String| -> [&'static str; 2] {
+            let entry = &end.claims[id];
+            match (
+                kinds.get(id),
+                goal.contains(&id),
+                entry.premises.is_empty(),
+                &entry.conclusion,
+            ) {
+                (Some(known), _, _, _) => *known,
+                (None, true, _, _) => ["The goal", "the goal"],
+                (None, false, true, _) => ["A statement", "the statement"],
+                (None, false, false, Some(_)) => ["A step", "the step"],
+                (None, false, false, None) => ["A NOT", "the NOT"],
+            }
+        };
+        let focus = (context.id)(&context.state.focus);
+        let focused: BTreeSet<&String> = pick(&focus).into_iter().collect();
+        let current: BTreeSet<&String> = read
+            .view
+            .actions
+            .iter()
+            .rev()
+            .take(1)
+            .flat_map(|action| pick(&action.claim))
+            .collect();
+        let chosen: Vec<&String> = focused.iter().chain(&current).copied().take(1).collect();
+        let born = |id: &String| -> bool { read.view.claims.contains_key(id) };
+        let upheld = read.upheld();
+        let vouched: BTreeSet<&String> =
+            read.view.accept.iter().map(|(claim, _)| claim).collect();
+        let within = |id: &String| -> Vec<&String> {
+            logged
+                .iter()
+                .copied()
+                .filter(|premise| end.claims[id].premises.contains(*premise))
+                .collect()
+        };
+        let concluding: BTreeSet<(&String, &String)> = read
+            .view
+            .conclusion
+            .iter()
+            .map(|(step, conclusion)| (conclusion, step))
+            .collect();
+        let best = |id: &String| -> Vec<&String> {
+            let all: Vec<&String> = logged
+                .iter()
+                .copied()
+                .filter(|step| concluding.contains(&(id, *step)))
+                .collect();
+            all.iter()
+                .copied()
+                .filter(|step| upheld.contains(*step))
+                .chain(
+                    all.iter()
+                        .copied()
+                        .filter(|step| read.accepted.contains(*step)),
+                )
+                .chain(all.iter().copied())
+                .take(1)
+                .collect()
+        };
+        let basis: Vec<&String> = chosen
+            .iter()
+            .flat_map(|id| {
+                match (
+                    end.claims[*id].premises.is_empty(),
+                    vouched.contains(*id),
+                ) {
+                    (false, _) => vec![*id],
+                    (true, false) => best(id),
+                    (true, true) => Vec::new(),
+                }
+            })
+            .collect();
+        let rests: Vec<&String> = basis.iter().flat_map(|step| within(step)).collect();
+        let concluded: Vec<&String> = chosen
+            .iter()
+            .flat_map(|id| &end.claims[*id].conclusion)
+            .flat_map(|id| pick(id))
+            .collect();
+        let told: BTreeSet<&String> = chosen
+            .iter()
+            .chain(&rests)
+            .chain(&concluded)
+            .copied()
+            .collect();
+        let premised: BTreeSet<&String> = rests.iter().copied().collect();
+        let fall: BTreeSet<String> = focused
+            .iter()
+            .filter(|id| read.accepted.contains(**id))
+            .flat_map(|id| {
+                (context.probe)(&format!("aside {}", (context.label)(id)))
+                    .unwrap()
+                    .iter()
+                    .filter(|(other, mark)| {
+                        matches!(**mark, Mark::Unaccepted) && !focused.contains(*other)
+                    })
+                    .map(|(other, _)| other.clone())
+                    .collect::<Vec<String>>()
+            })
+            .collect();
+        let flags = |id: &String| -> Vec<&'static str> {
+            [
+                premised.contains(id).then_some("premise"),
+                concluded.contains(&id).then_some("concluded"),
+                focused.contains(id).then_some("focus"),
+                current.contains(id).then_some("now"),
+                fall.contains(id).then_some("fall"),
+            ]
+            .into_iter()
+            .flatten()
+            .collect()
+        };
+        let classes = |base: &str, id: &String| -> String {
+            std::iter::once(base)
+                .chain(read.states(id))
+                .chain(flags(id))
+                .collect::<Vec<&str>>()
+                .join(" ")
+        };
+        let quoted = |id: &String| -> String { format!("“{}”", (context.reading)(id)) };
+        let titled = |id: &String| -> String {
+            format!(
+                "{} Here it is {}.",
+                (context.reading)(id),
+                read.states(id)
+                    .into_iter()
+                    .map(|state| match state {
+                        "unborn" => "outside the log at this position",
+                        "contradiction" => "in a contradiction",
+                        "aside" => "set aside",
+                        "contested" => "contested",
+                        "derived" => "derived",
+                        "accepted" => "accepted",
+                        "open" => "not yet accepted",
+                        _ => "in a state that the page does not name",
+                    })
+                    .collect::<Vec<&str>>()
+                    .join(" and ")
+            )
+        };
+        let focusing =
+            |id: &String| -> String { (context.to)(&format!("focus {}", (context.label)(id))) };
+        let shown = |base: &str, id: &String| -> Item {
+            item("button", &classes(base, id))
+                .key(id)
+                .title(&titled(id))
+                .to(&focusing(id))
+        };
+        let line = |id: &String| -> Item {
+            shown("line", id).with([
+                item("span", "glyph")
+                    .key("glyph")
+                    .text(glyph(&read.states(id))),
+                item("span", "words")
+                    .key("words")
+                    .text(&(context.reading)(id)),
+            ])
+        };
+        let lead = |key: &str, text: &str| -> Item { item("p", "lead").key(key).text(text) };
+        let account: Vec<Item> = chosen
+            .iter()
+            .flat_map(|id| {
+                let entry = &end.claims[*id];
+                let from = rests.iter().map(|premise| line(premise));
+                match (
+                    entry.premises.is_empty(),
+                    &entry.conclusion,
+                    basis.as_slice(),
+                ) {
+                    (true, _, []) => vec![line(id)],
+                    (true, _, [_, ..]) => std::iter::once(line(id))
+                        .chain([lead("by", "which a step concludes from")])
+                        .chain(from)
+                        .collect(),
+                    (false, Some(_), _) => std::iter::once(lead("from", "From"))
+                        .chain(from)
+                        .chain([lead("so", "it follows that")])
+                        .chain(concluded.iter().map(|held| line(held)))
+                        .collect(),
+                    (false, None, _) => {
+                        std::iter::once(lead("not", "These cannot all be true:"))
+                            .chain(from)
+                            .collect()
+                    }
+                }
+            })
+            .collect();
+        let proved = |exit: u8| -> bool { praxis_log::exit(exit, || true, || false) };
+        let firsts: BTreeMap<&String, &Action> = context
+            .whole
+            .actions
+            .iter()
+            .rev()
+            .map(|action| (&action.claim, action))
+            .collect();
+        let signed = |id: &String| -> Vec<String> {
+            read.view
+                .actions
+                .iter()
+                .filter(|action| proved(action.exit) && [id].contains(&&action.claim))
+                .map(|action| (context.named)(&action.key))
+                .fold(Vec::new(), |held: Vec<String>, name| {
+                    if held.contains(&name) {
+                        held
+                    } else {
+                        held.into_iter().chain([name]).collect()
+                    }
+                })
+        };
+        let keyed = |pairs: &BTreeSet<(String, String)>, id: &String| -> Vec<String> {
+            pairs
+                .iter()
+                .filter(|(claim, _)| [id].contains(&claim))
+                .map(|(_, key)| (context.named)(key))
+                .collect()
+        };
+        let who: Vec<Item> = chosen
+            .iter()
+            .map(|id| {
+                let [a, _] = noun(id);
+                item("p", "who").key("who").text(
+                    &match (
+                        focused.contains(*id),
+                        read.view.actions.last(),
+                        signed(id).as_slice(),
+                    ) {
+                        (false, Some(action), _) => {
+                            match (
+                                firsts.get(&action.claim),
+                                firsts
+                                    .values()
+                                    .any(|first| [&first.id].contains(&&action.id)),
+                            ) {
+                                (Some(first), false) => format!(
+                                    "{a} that {} wrote, {} {}:",
+                                    (context.named)(&first.key),
+                                    match (
+                                        proved(action.exit),
+                                        context.machines.contains_key(&action.key),
+                                    ) {
+                                        (true, true) => "proved by",
+                                        (true, false) => "signed by",
+                                        (false, _) => "not proved by",
+                                    },
+                                    (context.named)(&action.key)
+                                ),
+                                (Some(_), true) | (None, _) => format!(
+                                    "{a}, written by {}:",
+                                    (context.named)(&action.key)
+                                ),
+                            }
+                        }
+                        (true, _, []) | (false, None, []) => format!("{a} in focus:"),
+                        (true, _, some) | (false, None, some) => {
+                            format!("{a} in focus, signed by {}:", listed(some))
+                        }
+                    },
+                )
+            })
+            .collect();
+        let member = |set: &str, id: &String| -> bool {
+            match read.view.sets.get(set) {
+                Some(members) => members.contains(id),
+                None => false,
+            }
+        };
+        let lacking = |id: &String| -> Vec<&String> {
+            within(id)
+                .into_iter()
+                .filter(|premise| !read.accepted.contains(*premise))
+                .collect()
+        };
+        let balked = |id: &String| -> String {
+            match keyed(&read.view.reject, id).as_slice() {
+                [] => String::new(),
+                some => format!(" {} ran it and did not prove it.", listed(some)),
+            }
+        };
+        let meant = |id: &String| -> String {
+            let entry = &end.claims[id];
+            let [_, the] = noun(id);
+            let total = entry.premises.len();
+            let missing = lacking(id);
+            match (
+                born(id),
+                read.view.aside.contains(id),
+                member("contested", id),
+                read.accepted.contains(id),
+            ) {
+                (true, false, false, held) => {
+                    match (entry.premises.is_empty(), &entry.conclusion, held) {
+                        (true, _, true) => match (
+                            member("contradiction", id),
+                            keyed(&read.view.accept, id).as_slice(),
+                            basis.as_slice(),
+                        ) {
+                            (true, _, _) => format!(
+                                "In a contradiction: the view accepts {the} and every other \
+                                 sentence of a proved NOT over it."
+                            ),
+                            (false, [], [step, ..]) => format!(
+                                "Forced: the view accepts {} of a step that {} proved, and the \
+                                 step concludes {the}.",
+                                every(end.claims[*step].premises.len()),
+                                match keyed(&read.view.accept, step).as_slice() {
+                                    [] => "a trusted key".to_owned(),
+                                    some => listed(some),
+                                }
+                            ),
+                            (false, [], []) => {
+                                format!("Accepted: the view accepts {the} by derivation.")
+                            }
+                            (false, some, _) => format!(
+                                "Accepted: {} signed {the}, and this view trusts {}.",
+                                listed(some),
+                                those(some)
+                            ),
+                        },
+                        (true, _, false) => match (
+                            logged.iter().copied().any(|not| {
+                                match (
+                                    &end.claims[not].conclusion,
+                                    end.claims[not].premises.contains(id),
+                                ) {
+                                    (None, true) => {
+                                        read.accepted.contains(not) && lacking(not).len() == 1
+                                    }
+                                    (Some(_), _) | (None, false) => false,
+                                }
+                            }),
+                            basis.as_slice(),
+                            signed(id).as_slice(),
+                            (
+                                end.accept.iter().any(|(claim, _)| [id].contains(&claim)),
+                                end.conclusion
+                                    .iter()
+                                    .any(|(_, concluded)| [id].contains(&concluded)),
+                            ),
+                        ) {
+                            (true, _, _, _) => format!(
+                                "Refuted: the view accepts every other sentence of a proved NOT \
+                                 over {the}, so {the} cannot be true here."
+                            ),
+                            (false, [step, ..], _, _) => {
+                                match (read.accepted.contains(*step), lacking(step).len()) {
+                                    (true, lack) => format!(
+                                        "Not yet accepted: a proved step concludes {the}, and \
+                                         the view does not accept {lack} of the step's {} \
+                                         premises.",
+                                        end.claims[*step].premises.len()
+                                    ),
+                                    (false, _) => format!(
+                                        "Not yet accepted: a step concludes {the}, and no key \
+                                         that this view trusts has proved the step."
+                                    ),
+                                }
+                            }
+                            (false, [], [], _) => {
+                                format!("Not accepted: no key has signed {the}.")
+                            }
+                            (false, [], some, (true, _)) => format!(
+                                "Not yet accepted: {} signed {the}, and this view does not \
+                                 trust {}. A key that this view trusts signs {the} later in \
+                                 the log.",
+                                listed(some),
+                                those(some)
+                            ),
+                            (false, [], some, (false, true)) => format!(
+                                "Not yet accepted: {} signed {the}, this view does not trust \
+                                 {}, and at this position no step concludes {the}.",
+                                listed(some),
+                                those(some)
+                            ),
+                            (false, [], some, (false, false)) => format!(
+                                "Supposed, not accepted: {} signed {the}, this view does not \
+                                 trust {}, and no step of the log concludes {the}.",
+                                listed(some),
+                                those(some)
+                            ),
+                        },
+                        (false, Some(conclusion), true) => match (
+                            missing.len(),
+                            read.accepted.contains(conclusion),
+                            born(conclusion),
+                        ) {
+                            (0, true, _) => format!(
+                                "Forced: the view accepts {}, so it accepts the conclusion.",
+                                every(total)
+                            ),
+                            (0, false, true) => format!(
+                                "Proved: the view accepts {}, and it sets the conclusion aside.",
+                                every(total)
+                            ),
+                            (0, false, false) => format!(
+                                "Proved: the view accepts {}, so the conclusion follows. At \
+                                 this position the log does not hold the conclusion's sentence \
+                                 yet.",
+                                every(total)
+                            ),
+                            (lack, _, _) => format!(
+                                "Proved. The conclusion follows once the view accepts every \
+                                 premise: here it does not accept {lack} of the {total}."
+                            ),
+                        },
+                        (false, Some(_), false) => format!(
+                            "Proposed, not yet proved: no key that this view trusts has signed \
+                             the step.{}",
+                            balked(id)
+                        ),
+                        (false, None, true) => match (missing.as_slice(), total) {
+                            ([], _) => format!(
+                                "A contradiction: the view accepts all {total} sentences, and \
+                                 they cannot all be true."
+                            ),
+                            ([only], 1) => format!(
+                                "Refuted: a proved NOT says that {} {} is not true.",
+                                noun(only)[1],
+                                quoted(only)
+                            ),
+                            ([only], 2) => format!(
+                                "Refuted: the view accepts the other sentence, so {} {} cannot \
+                                 be true here.",
+                                noun(only)[1],
+                                quoted(only)
+                            ),
+                            ([only], all) => format!(
+                                "Refuted: the view accepts the other {} sentences, so {} {} \
+                                 cannot be true here.",
+                                all - 1,
+                                noun(only)[1],
+                                quoted(only)
+                            ),
+                            (more, _) => format!(
+                                "No contradiction here: the view does not accept {} of the \
+                                 {total} sentences.",
+                                more.len()
+                            ),
+                        },
+                        (false, None, false) => format!(
+                            "Claimed, not yet proved: no key that this view trusts has signed \
+                             the NOT.{}",
+                            balked(id)
+                        ),
+                    }
+                }
+                (false, _, _, _) => {
+                    format!("At this position the log does not hold {the} yet.")
+                }
+                (true, true, _, _) => format!("Set aside: this view leaves {the} out."),
+                (true, false, true, _) => format!(
+                    "Contested: one key that this view trusts signed {the}, and another ran it \
+                     and did not prove it."
+                ),
+            }
+        };
+        let toll: Vec<Item> = match [
+            match fall.iter().filter(|id| cellular.contains(*id)).count() {
+                0 => Vec::new(),
+                1 => vec!["1 digit".to_owned()],
+                more => vec![format!("{more} digits")],
+            },
+            goal.iter()
+                .filter(|id| fall.contains(**id))
+                .map(|_| "the goal".to_owned())
+                .collect(),
+        ]
+        .concat()
+        .as_slice()
+        {
+            [] => Vec::new(),
+            some => vec![item("p", "toll").key("toll").text(&format!(
+                "If the claim in focus were set aside, {} would stop being accepted. A notched \
+                 corner marks the cell of each such digit.",
+                listed(some)
+            ))],
+        };
+        let cells = |ids: &[&String]| -> BTreeSet<[usize; 2]> {
+            ids.iter().flat_map(|id| spot.get(*id)).copied().collect()
+        };
+        let subject = cells(
+            &chosen
+                .iter()
+                .chain(&concluded)
+                .copied()
+                .collect::<Vec<&String>>(),
+        );
+        let under = cells(&rests);
+        let acting = cells(
+            &current
+                .iter()
+                .copied()
+                .chain(current.iter().flat_map(|id| &end.claims[*id].conclusion))
+                .collect::<Vec<&String>>(),
+        );
+        let at = |list: usize, here: [usize; 2]| -> Vec<(&String, usize)> {
+            [&digits, &strikes][list]
+                .iter()
+                .filter(|(id, _)| {
+                    spot[*id] == here
+                        && born(id)
+                        && (read.accepted.contains(*id) || told.contains(*id))
+                })
+                .map(|(id, numbers)| (*id, numbers[2]))
+                .collect()
+        };
+        let cell = |here: [usize; 2]| -> Item {
+            let (marks, outs) = (at(0, here), at(1, here));
+            let keypad = !marks.iter().any(|(id, _)| read.accepted.contains(*id))
+                || outs.iter().any(|(id, _)| told.contains(*id));
+            let big = marks.len();
+            let rule: Vec<&String> = ranges
+                .iter()
+                .filter(|(id, _)| spot[*id] == here)
+                .map(|(id, _)| *id)
+                .take(1)
+                .collect();
+            let drawn = item(
+                "div",
+                &std::iter::once("cell")
+                    .chain(rule.iter().flat_map(|id| read.states(id)))
+                    .chain(subject.contains(&here).then_some("subject"))
+                    .chain((subject.contains(&here) && !focused.is_empty()).then_some("focus"))
+                    .chain((under.contains(&here) && !subject.contains(&here)).then_some("premise"))
+                    .chain(acting.contains(&here).then_some("now"))
+                    .chain(
+                        digits
+                            .iter()
+                            .any(|(id, _)| spot[*id] == here && fall.contains(*id))
+                            .then_some("fall"),
+                    )
+                    .collect::<Vec<&str>>()
+                    .join(" "),
+            )
             .place([
-                corner(size, at)[0],
-                corner(size, at)[1],
+                real(here[1]) * size[0],
+                real(here[0]) * size[1],
                 size[0],
                 size[1],
             ])
@@ -664,350 +786,337 @@ pub const VIEW: Surface = Surface {
                     item("span", "face")
                         .key("face")
                         .place([0.0, 0.0, size[0], size[1]])
-                        .with([item("span", "inner").key("inner")]),
+                        .with([
+                            item("span", "inner").key("inner"),
+                            item("span", "ruled").key("ruled"),
+                        ]),
                 )
                 .chain(
-                    ids.iter()
+                    marks
+                        .iter()
+                        .filter(|(id, digit)| {
+                            !keypad
+                                || told.contains(*id)
+                                || !outs.iter().any(|(_, other)| other == digit)
+                        })
                         .enumerate()
-                        .map(|(index, id)| glyph(id, index, ids.len())),
+                        .map(|(index, (id, digit))| {
+                            shown(if keypad { "digit keyed" } else { "digit" }, id)
+                                .text(&digit.to_string())
+                                .place(if keypad {
+                                    about(slot(size, *digit), [13.0, 12.0])
+                                } else {
+                                    about(
+                                        [
+                                            size[0] / 2.0
+                                                + (real(index) - real(big.max(1) - 1) / 2.0)
+                                                    * ((size[0] * 0.75 - 9.5)
+                                                        / real(big.max(2) - 1))
+                                                    .min(14.4),
+                                            size[1] / 2.0,
+                                        ],
+                                        match big {
+                                            1 => [34.0, 34.0],
+                                            _ => [18.0, 28.0],
+                                        },
+                                    )
+                                })
+                        }),
                 )
-                .chain(pips(&open))
                 .chain(
-                    opened
-                        .filter(|opened| opened.at == at)
-                        .map_or_else(Vec::new, &outs),
+                    outs.iter()
+                        .filter(|(_, digit)| {
+                            keypad
+                                && !marks
+                                    .iter()
+                                    .any(|(id, other)| other == digit && told.contains(*id))
+                        })
+                        .map(|(id, digit)| {
+                            shown("digit struck", id)
+                                .text(&digit.to_string())
+                                .place(about(slot(size, *digit), [12.0, 11.0]))
+                        }),
                 ),
-            )
-    };
-    let spots: Vec<Spot> = (0..board.rows.len())
-        .flat_map(|down| (0..board.columns.len()).map(move |across| Spot { down, across }))
-        .collect();
-    let cells: Vec<Item> = spots.iter().copied().map(&cell).collect();
-    let rays: Vec<Item> = match opened {
-        Some(opened) => {
-            let [x, y] = corner(size, opened.at);
-            near.iter()
-                .flat_map(|(premise, way)| match board.spot.get(*premise) {
-                    Some(there) => {
-                        let [across, down] = corner(size, *there);
-                        let [left, top] = match figure(premise).as_slice() {
-                            [digit, ..] => slot(size, side, *digit),
-                            [] => [size[0] / 2.0, size[1] / 2.0],
-                        };
-                        match ray(
-                            [across + size[0] / 2.0, down + size[1] / 2.0],
-                            [x + left, y + top],
-                        ) {
-                            Some(ends) => vec![
-                                item(
-                                    "line",
-                                    &format!(
-                                        "ray {}{}",
-                                        way.word(),
-                                        if live { " live" } else { "" }
-                                    ),
-                                )
-                                .key(&format!("{premise}>{}", opened.claim))
-                                .place(ends),
-                            ],
-                            None => Vec::new(),
-                        }
-                    }
-                    None => Vec::new(),
-                })
-                .collect()
-        }
-        None => Vec::new(),
-    };
-    let bare = |id: &String| -> bool {
-        !board.spot.contains_key(id)
-            && end
-                .claims
-                .get(id)
-                .is_some_and(|entry| entry.premises.is_empty())
-    };
-    let supposed: BTreeSet<&String> = end.premise.iter().map(|(_, premise)| premise).collect();
-    let ended: BTreeSet<&String> = end
-        .conclusion
-        .iter()
-        .map(|(_, concluded)| concluded)
-        .collect();
-    let rules: Vec<&String> = end
-        .order
-        .iter()
-        .filter(|id| bare(id) && supposed.contains(*id) && !ended.contains(*id))
-        .collect();
-    let rule: Option<&String> = match rules
-        .iter()
-        .filter(|id| premises.contains(**id))
-        .chain(&rules)
-        .next()
-    {
-        Some(id) => Some(*id),
-        None => None,
-    };
-    let goals = (context.query)("goals").unwrap();
-    let goal: Option<&String> = end
-        .order
-        .iter()
-        .find(|id| goals.contains(*id) && !board.spot.contains_key(*id));
-    let framed = |id: &String, kind: &'static str| -> String {
-        std::iter::once(kind)
-            .chain(read.states(id))
-            .chain(
+            );
+            match rule.as_slice() {
+                [id, ..] => drawn.key(id).title(&titled(id)).to(&focusing(id)),
+                [] => drawn
+                    .key(&format!("cell {} {}", rows[here[0]], columns[here[1]]))
+                    .title(&format!(
+                        "The cell at row {}, column {}.",
+                        rows[here[0]], columns[here[1]]
+                    )),
+            }
+        };
+        let spots: Vec<[usize; 2]> = (0..rows.len())
+            .flat_map(|down| (0..columns.len()).map(move |across| [down, across]))
+            .collect();
+        let deepest = digits
+            .iter()
+            .flat_map(|(id, _)| context.depths.get(*id))
+            .fold(1, |deep, depth| deep.max(*depth));
+        let gauges = spots.iter().flat_map(|here| {
+            let depth = digits
+                .iter()
+                .filter(|(id, _)| spot[*id] == *here && read.states(id).contains(&"derived"))
+                .flat_map(|(id, _)| context.depths.get(*id))
+                .fold(0, |deep, other| deep.max(*other));
+            let foot = real(here[0] + 1) * size[1] - GAUGE / 2.0;
+            let x = real(here[1]) * size[0] + 3.2;
+            (depth > 0).then(|| {
+                item("line", "gauge")
+                    .key(&format!("gauge {} {}", here[0], here[1]))
+                    .place([
+                        x,
+                        foot,
+                        x,
+                        foot - (size[1] - GAUGE) * real(depth) / real(deepest),
+                    ])
+            })
+        });
+        let cut = |axis: &[usize], low: usize, high: usize| -> [usize; 2] {
+            [
+                axis.iter().filter(|number| **number < low).count(),
+                axis.iter().filter(|number| **number <= high).count(),
+            ]
+        };
+        let frames = lanes
+            .iter()
+            .chain(&boxes)
+            .filter(|(id, _)| told.contains(*id))
+            .flat_map(|(id, ([top, bottom, left, right], _))| {
+                let ([y1, y2], [x1, x2]) = (
+                    cut(&rows, *top, *bottom).map(|index| real(index) * size[1]),
+                    cut(&columns, *left, *right).map(|index| real(index) * size[0]),
+                );
                 [
-                    premises.contains(id).then_some("premise"),
-                    (focus == *id).then_some("focus"),
-                    fall.contains(id).then_some("fall"),
-                    (now == Some(id)).then_some("now"),
+                    [x1, y1, x2, y1],
+                    [x2, y1, x2, y2],
+                    [x1, y2, x2, y2],
+                    [x1, y1, x1, y2],
                 ]
                 .into_iter()
-                .flatten(),
-            )
-            .collect::<Vec<&str>>()
-            .join(" ")
-    };
-    let focusing =
-        |id: &String| -> String { (context.to)(&format!("focus {}", (context.label)(id))) };
-    let ruling: Vec<(&String, String)> = match rule {
-        Some(id) => vec![(
-            id,
-            format!(
-                "The rule{}: {} {}",
-                match rules.as_slice() {
-                    [_] => "",
-                    _ => ", of which this is one statement",
-                },
-                (context.reading)(id),
-                worded(&read.states(id))
-            ),
-        )],
-        None => Vec::new(),
-    };
-    let aiming: Vec<(&String, String)> = match goal {
-        Some(id) => vec![(
-            id,
-            format!(
-                "The goal: {} {}",
-                (context.reading)(id),
-                worded(&read.states(id))
-            ),
-        )],
-        None => Vec::new(),
-    };
-    let lines: Vec<Item> = [
-        ("down", board.columns.len(), [size[0], 0.0, 0.0, HIGH]),
-        ("across", board.rows.len(), [0.0, size[1], WIDE, 0.0]),
-    ]
-    .into_iter()
-    .flat_map(|(word, last, [right, below, wide, high])| {
-        (0..=last).map(move |count| {
-            (
-                format!("{word} {count}"),
-                count == 0 || count == last,
-                side > 0 && count % side == 0,
-                [
-                    real(count) * right,
-                    real(count) * below,
-                    real(count) * right + wide,
-                    real(count) * below + high,
-                ],
-            )
-        })
-    })
-    .flat_map(|(key, outer, boxed, place)| {
-        let (kind, shown): (&'static str, &[(&String, String)]) = match (outer, boxed) {
-            (true, _) => ("edge", aiming.as_slice()),
-            (false, true) => ("seam", ruling.as_slice()),
-            (false, false) => ("thin", &[]),
-        };
-        match shown {
-            [(id, title), ..] => vec![
-                item("line", &framed(id, kind))
-                    .key(&key)
-                    .title(title)
-                    .to(&focusing(id))
-                    .place(place),
-                item("line", "hit")
-                    .key(&format!("hit {key}"))
-                    .title(title)
-                    .to(&focusing(id))
-                    .place(place),
-            ],
-            [] => vec![item("line", "thin").key(&key).place(place)],
-        }
-    })
-    .collect();
-    let chips: Vec<Item> = [("chip goal", "goal", &aiming), ("chip rule", "rule", &ruling)]
-        .into_iter()
-        .flat_map(|(kind, word, shown)| {
-            shown
-                .iter()
-                .map(|(id, title)| {
-                    item("button", &framed(id, kind))
-                        .key(id)
-                        .text(word)
-                        .title(title)
+                .enumerate()
+                .map(|(side, place)| {
+                    item("line", &classes("frame", id))
+                        .key(&format!("frame {id} {side}"))
+                        .title(&titled(id))
                         .to(&focusing(id))
+                        .place(place)
                 })
                 .collect::<Vec<Item>>()
-        })
-        .collect();
-    let lost: String = {
-        let cells = fall
+            });
+        let ruled: Vec<(&String, String)> = logged
             .iter()
-            .filter(|id| board.spot.contains_key(*id))
-            .count();
-        let parts: Vec<String> = [
-            (cells > 0).then(|| counted(cells, "cell")),
-            goal.filter(|id| fall.contains(*id))
-                .map(|_| "the goal".to_owned()),
-        ]
-        .into_iter()
-        .flatten()
-        .collect();
-        if parts.is_empty() {
-            String::new()
-        } else {
-            format!(
-                " If it were set aside, {} would stop being accepted.",
-                listed(&parts)
+            .copied()
+            .filter(|id| ruling.contains(*id) && told.contains(*id))
+            .chain(logged.iter().copied().filter(|id| ruling.contains(*id)))
+            .take(1)
+            .map(|id| (id, format!("One statement of the rule: {}", titled(id))))
+            .collect();
+        let aimed: Vec<(&String, String)> = goal
+            .iter()
+            .map(|id| (*id, format!("The goal: {}", titled(id))))
+            .collect();
+        let grid = |word: &str,
+                    count: usize,
+                    seams: &BTreeSet<usize>,
+                    ends: &dyn Fn(f64) -> [f64; 4]|
+         -> Vec<Item> {
+            (0..=count)
+                .flat_map(|index| {
+                    let (kind, known): (&str, &[(&String, String)]) =
+                        match (index == 0 || index == count, seams.contains(&index)) {
+                            (true, _) => ("edge", &aimed),
+                            (false, true) => ("seam", &ruled),
+                            (false, false) => ("thin", &[]),
+                        };
+                    match known {
+                        [(id, title), ..] => vec![
+                            item("line", &classes(kind, id))
+                                .key(&format!("{word} {index}"))
+                                .title(title)
+                                .to(&focusing(id))
+                                .place(ends(real(index))),
+                            item("line", "hit")
+                                .key(&format!("hit {word} {index}"))
+                                .title(title)
+                                .to(&focusing(id))
+                                .place(ends(real(index))),
+                        ],
+                        [] => vec![
+                            item("line", "thin")
+                                .key(&format!("{word} {index}"))
+                                .place(ends(real(index))),
+                        ],
+                    }
+                })
+                .collect()
+        };
+        let wires: BTreeMap<(&String, &String), bool> = chosen
+            .iter()
+            .copied()
+            .filter(|id| !end.claims[*id].premises.is_empty())
+            .chain(
+                told.iter()
+                    .copied()
+                    .filter(|id| figure.contains_key(*id) && !vouched.contains(*id))
+                    .flat_map(|id| best(id)),
             )
-        }
-    };
-    let rules_used = rules.iter().filter(|id| premises.contains(**id)).count();
-    let uses_rule = rules_used > 0;
-    let others = premises.len().saturating_sub(cells_used + rules_used);
-    let rule: Option<&String> = match rules.as_slice() {
-        [only] => Some(*only),
-        _ => None,
-    };
-    let by: Vec<String> = [
-        uses_rule.then(|| "the rule".to_owned()),
-        (cells_used > 0).then(|| counted(cells_used, "cell")),
-        (others > 0).then(|| counted(others, "other statement")),
-    ]
-    .into_iter()
-    .flatten()
-    .collect();
-    let caption = subject.as_ref().map_or_else(String::new, |subject| {
-        let claim = subject.claim;
-        let states = read.states(claim);
-        let value = board.digit.get(claim).map_or("", |digit| digit.as_str());
-        match (board.spot.get(claim), opened) {
-            (Some(at), Some(opened)) => {
-                let ruled_out: Vec<String> = direct.keys().map(ToString::to_string).collect();
-                let through: Vec<String> = (1..=digits)
-                    .filter(|other| *other != opened.digit && !direct.contains_key(other))
-                    .map(|other| other.to_string())
-                    .collect();
-                let verb = match (live, step.is_some_and(|step| read.accepted.contains(step))) {
-                    (true, _) => "force it",
-                    (false, true) => "would force it, but not all of them are accepted here",
-                    (false, false) => "force it, by a step that no trusted machine has proved here",
-                };
-                let beyond = cells_used.saturating_sub(near.len());
-                let parts: Vec<String> = [
-                    (!ruled_out.is_empty()).then(|| {
-                        format!(
-                            "{} of its row, column, and box {} out {}",
-                            counted(near.len(), "cell"),
-                            if near.len() == 1 { "rules" } else { "rule" },
-                            listed(&ruled_out)
-                        )
-                    }),
-                    (!through.is_empty()).then(|| match beyond {
-                        0 => format!("the rule rules out {}", listed(&through)),
-                        _ => format!(
-                            "the rule rules out {} through {} beyond them",
-                            listed(&through),
-                            counted(beyond, "cell")
-                        ),
-                    }),
-                ]
-                .into_iter()
-                .flatten()
-                .collect();
-                format!(
-                    "{} holds {value}. {} {verb}: {}.{lost}",
-                    capitalised(&named(*at)),
-                    capitalised(&listed(&by)),
-                    parts.join(", and ")
-                )
-            }
-            (Some(at), None) => {
-                let place = capitalised(&named(*at));
-                let proved: Vec<String> = read
-                    .view
-                    .accept
-                    .iter()
-                    .filter(|(proved, _)| proved == claim)
-                    .map(|(_, machine)| (context.named)(machine))
-                    .collect();
-                let said = [
-                    (
-                        states.contains(&"unborn"),
-                        format!("{place}: {value} is not in the log at this position."),
-                    ),
-                    (
-                        states.contains(&"aside"),
-                        format!("{place}: the {value} is set aside."),
-                    ),
-                    (
-                        states.contains(&"accepted") && !proved.is_empty(),
-                        format!("{place} holds {value}, proved by {}.", listed(&proved)),
-                    ),
-                    (
-                        states.contains(&"accepted"),
-                        format!("{place} holds {value}."),
-                    ),
-                ]
-                .into_iter()
-                .find_map(|(holds, said)| holds.then_some(said))
-                .unwrap_or_else(|| format!("{place}: {value} is written and not yet accepted."));
-                format!("{said}{lost}")
-            }
-            (None, _) => {
-                let kind = [
-                    (rule == Some(claim), "The rule"),
-                    (goal == Some(claim), "The goal"),
-                ]
-                .into_iter()
-                .find_map(|(holds, kind)| holds.then_some(kind))
-                .unwrap_or("The claim");
-                let from = if by.is_empty() {
-                    String::new()
-                } else {
-                    format!(" It follows from {}.", listed(&by))
-                };
-                format!("{kind}: {}{from}{lost}", (context.reading)(claim))
-            }
-        }
-    });
-    let field = item("div", "field")
-        .key("field")
-        .place([0.0, 0.0, WIDE, HIGH])
-        .with(
-            std::iter::once(
-                item("svg", "lines")
-                    .key("lines")
-                    .place([0.0, 0.0, WIDE, HIGH])
-                    .with(
-                        lines
+            .flat_map(|step| std::iter::repeat(step).zip(&end.claims[step].conclusion))
+            .filter(|(_, to)| figure.contains_key(*to))
+            .flat_map(|(step, to)| {
+                within(step)
+                    .into_iter()
+                    .filter(|from| cellular.contains(*from))
+                    .map(|from| ((from, to), upheld.contains(step)))
+                    .collect::<Vec<((&String, &String), bool)>>()
+            })
+            .collect();
+        let rays = wires.iter().flat_map(|((from, to), live)| {
+            let ([down, across], [low, right], [x, y]) =
+                (spot[*from], spot[*to], slot(size, figure[*to]));
+            let (x1, y1, x2, y2) = (
+                (real(across) + 0.5) * size[0],
+                (real(down) + 0.5) * size[1],
+                real(right) * size[0] + x,
+                real(low) * size[1] + y,
+            );
+            let length = (x2 - x1).hypot(y2 - y1);
+            (length > FROM + CLEAR).then(|| {
+                item("line", if *live { "ray live" } else { "ray" })
+                    .key(&format!("{from}>{to}"))
+                    .place([
+                        x1 + (x2 - x1) / length * FROM,
+                        y1 + (y2 - y1) / length * FROM,
+                        x2 - (x2 - x1) / length * CLEAR,
+                        y2 - (y2 - y1) / length * CLEAR,
+                    ])
+            })
+        });
+        let field = item("div", "field")
+            .key("field")
+            .place([0.0, 0.0, WIDE, HIGH])
+            .with(
+                std::iter::once(
+                    item("svg", "lines")
+                        .key("lines")
+                        .place([0.0, 0.0, WIDE, HIGH])
+                        .with(
+                            grid(
+                                "down",
+                                columns.len(),
+                                &boxes
+                                    .iter()
+                                    .flat_map(|(_, ([_, _, left, right], _))| {
+                                        cut(&columns, *left, *right)
+                                    })
+                                    .collect(),
+                                &|mark| [mark * size[0], 0.0, mark * size[0], HIGH],
+                            )
                             .into_iter()
-                            .chain(spots.iter().copied().flat_map(&gauge)),
-                    ),
-            )
-            .chain(cells)
-            .chain([item("svg", "rays")
-                .key("rays")
-                .place([0.0, 0.0, WIDE, HIGH])
-                .with(rays)]),
+                            .chain(grid(
+                                "across",
+                                rows.len(),
+                                &boxes
+                                    .iter()
+                                    .flat_map(|(_, ([top, bottom, _, _], _))| {
+                                        cut(&rows, *top, *bottom)
+                                    })
+                                    .collect(),
+                                &|mark| [0.0, mark * size[1], WIDE, mark * size[1]],
+                            ))
+                            .chain(gauges)
+                            .chain(frames),
+                        ),
+                )
+                .chain(spots.iter().map(|here| cell(*here)))
+                .chain([item("svg", "rays")
+                    .key("rays")
+                    .place([0.0, 0.0, WIDE, HIGH])
+                    .with(rays)]),
+            );
+        let sample = digits
+            .iter()
+            .map(|(_, numbers)| numbers[2].to_string())
+            .chain(["5".to_owned()])
+            .take(1)
+            .collect::<String>();
+        let legend = item("div", "legend").key("legend").with(
+            [
+                ("digit accepted", sample.as_str(), "a digit, signed"),
+                ("digit accepted derived", sample.as_str(), "a digit, forced"),
+                ("digit open", sample.as_str(), "not accepted yet"),
+                ("digit struck accepted", sample.as_str(), "an excluded digit"),
+                ("cell subject", "", "the cell of this step"),
+                ("cell premise", "", "a premise's cell"),
+                ("band", "", "a premise's row, column or box"),
+                ("wire", "", "what rules a digit out"),
+                ("depth", "", "how long the chain is"),
+            ]
+            .map(|(class, text, words)| {
+                item("span", "entry").key(words).with([
+                    item("span", &format!("sample {class}"))
+                        .key("sample")
+                        .text(text),
+                    item("span", "words").key("words").text(words),
+                ])
+            })
+            .into_iter()
+            .chain(
+                aimed
+                    .iter()
+                    .map(|known| ("goal", "the goal: the outer edge", known))
+                    .chain(
+                        ruled
+                            .iter()
+                            .map(|known| ("rule", "the rule: the box lines", known)),
+                    )
+                    .map(|(word, words, (id, title))| {
+                        item("span", "entry").key(word).with([
+                            item("button", &classes("chip", id))
+                                .key(id)
+                                .text(word)
+                                .title(title)
+                                .to(&focusing(id)),
+                            item("span", "words").key("words").text(words),
+                        ])
+                    }),
+            ),
         );
-    Ok(staged("puzzle", field, [
-        item("div", "marks").key("marks").with(chips),
-        item("p", "caption").key("caption").text(&caption),
-        item("p", "legend").key("legend").text(LEGEND),
-    ]))
+        Ok(staged(
+            "puzzle",
+            field,
+            [item("p", "step").key("step").text(&format!(
+                "Step {} of {}",
+                read.view.actions.len(),
+                context.whole.actions.len()
+            ))]
+            .into_iter()
+            .chain(who)
+            .chain([item("div", "account").key("account").with(account)])
+            .chain(chosen.iter().map(|id| {
+                item(
+                    "p",
+                    match (
+                        member("contradiction", id),
+                        upheld.contains(*id),
+                        &end.claims[*id].conclusion,
+                    ) {
+                        (true, _, _) | (false, true, None) => "means contradiction",
+                        (false, true, Some(_)) | (false, false, _) => "means",
+                    },
+                )
+                .key("means")
+                .text(&meant(id))
+            }))
+            .chain(toll)
+            .chain([
+                legend,
+                item("p", "hint")
+                    .key("hint")
+                    .text("Press a digit, a line of the board, or a sentence to read its reasons."),
+            ]),
+        ))
     },
 };
