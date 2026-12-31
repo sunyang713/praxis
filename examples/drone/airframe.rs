@@ -1649,23 +1649,18 @@ pub const VIEW: Surface = Surface {
             (false, ..) => format!("At this position the log does not hold {the} yet."),
             (true, true, ..) => format!("Set aside: this view leaves {the} out."),
             (true, false, Some(Shape::Step), Some(to), true) => {
-                match (missing.as_slice(), held(&to), born(&to)) {
-                    ([], true, _) => format!(
+                match (missing.as_slice(), held(&to)) {
+                    ([], true) => format!(
                         "{} the step, and this view accepts {every}, so it accepts the \
                          conclusion.",
                         upper(&backing(id))
                     ),
-                    ([], false, true) => format!(
+                    ([], false) => format!(
                         "{} the step, and this view accepts {every} and sets the conclusion \
                          aside.",
                         upper(&backing(id))
                     ),
-                    ([], false, false) => format!(
-                        "{} the step, and this view accepts {every}, so the conclusion follows. \
-                         At this position the log does not hold the conclusion's sentence yet.",
-                        upper(&backing(id))
-                    ),
-                    (some, ..) => format!(
+                    (some, _) => format!(
                         "{} the step. The conclusion follows once this view accepts every \
                          premise: here it does not accept {} of the {total}.",
                         upper(&backing(id)),

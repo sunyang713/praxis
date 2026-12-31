@@ -732,23 +732,16 @@ pub const VIEW: Surface = Surface {
                         (false, Some(conclusion), true) => match (
                             missing.len(),
                             read.accepted.contains(conclusion),
-                            born(conclusion),
                         ) {
-                            (0, true, _) => format!(
+                            (0, true) => format!(
                                 "Forced: the view accepts {}, so it accepts the conclusion.",
                                 every(total)
                             ),
-                            (0, false, true) => format!(
+                            (0, false) => format!(
                                 "Proved: the view accepts {}, and it sets the conclusion aside.",
                                 every(total)
                             ),
-                            (0, false, false) => format!(
-                                "Proved: the view accepts {}, so the conclusion follows. At \
-                                 this position the log does not hold the conclusion's sentence \
-                                 yet.",
-                                every(total)
-                            ),
-                            (lack, _, _) => format!(
+                            (lack, _) => format!(
                                 "Proved. The conclusion follows once the view accepts every \
                                  premise: here it does not accept {lack} of the {total}."
                             ),

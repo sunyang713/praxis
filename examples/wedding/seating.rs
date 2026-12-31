@@ -578,21 +578,16 @@ pub const VIEW: Surface = Surface {
                 (true, false, false, false, Some(conclusion), true) => match (
                     missing.len(),
                     read.accepted.contains(conclusion),
-                    read.view.claims.contains_key(conclusion),
                 ) {
-                    (0, true, _) => format!(
+                    (0, true) => format!(
                         "Forced: the view accepts all {total} premises, so it accepts the \
                          conclusion."
                     ),
-                    (0, false, true) => format!(
+                    (0, false) => format!(
                         "The view accepts all {total} premises, and it sets the conclusion \
                          aside."
                     ),
-                    (0, false, false) => format!(
-                        "The view accepts all {total} premises, so the conclusion follows. At \
-                         this position the log does not hold the conclusion's sentence yet."
-                    ),
-                    (lack, _, _) => format!(
+                    (lack, _) => format!(
                         "Proved. The conclusion follows once the view accepts every premise: \
                          here it does not accept {lack} of the {total}."
                     ),

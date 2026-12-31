@@ -238,8 +238,7 @@ pub const VIEW: Surface = Surface {
                     ),
                     (true, 0, false, _) => format!(
                         "Proved by {}, and the view accepts the {total} of the step. The view \
-                         does not hold the conclusion: it is set aside, or its sentence is not \
-                         in the log at this position.",
+                         does not hold the conclusion: it is set aside.",
                         listed(&provers(id))
                     ),
                     (true, lack, _, _) => format!(

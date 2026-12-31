@@ -88,7 +88,7 @@ The line of the fourth part is one of these, with the names, the counts, and the
 | A NOT | It is accepted, and one of its premises is not accepted | "Refuted: this view accepts every other sentence of the NOT that the z3 solver proved, so “The drone's battery is the 6S 1300 mAh pack.” cannot be true here." |
 | A NOT | It is accepted, and two or more of its premises are not accepted | "No contradiction here: this view does not accept 2 of the 4 sentences." |
 
-The page has a line as well for each case that the table leaves out: a claim that is set aside, a claim that the log does not hold at the position, a step whose conclusion is set aside or is not in the log at the position, and a NOT on which a trusted key signed exit 1 or no trusted key signed.
+The page has a line as well for each case that the table leaves out: a claim that is set aside, a claim that the log does not hold at the position, a step whose conclusion is set aside, and a NOT on which a trusted key signed exit 1 or no trusted key signed.
 
 The page takes each line from the core's view at the position: the claim's premises and its conclusion, the `sign` actions on it and their keys, and the sets of the accepted claims, the contested claims, the claims in a contradiction, and the claims set aside. It reads no sentence to choose a line, names a key by the name that the view's file gives it, and reads no name out of a statement. "Refuted" says that the view accepts a NOT and each of its premises but one, "not proved" says that a trusted key signed exit 1, and "follows" says that the view accepts a step and each of its premises.
 

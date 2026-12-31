@@ -139,7 +139,7 @@ The line of the fourth part is the line of the first row of this table that hold
 | A statement | It is not accepted, no claim concludes it, and a trusted key ran on it and did not prove it | "Not accepted: the vans' telemetry ran on the report and did not prove it, and no key that this view trusts signed it." |
 | A statement | It is not accepted, and no claim concludes it | "Proposed, not yet accepted: no key that this view trusts signed the reach. It has the sign of the fleet's planner." |
 | A step | It is accepted, and so are its premises and its conclusion | "It holds here: the z3 solver proved the step, and the view accepts the 7 premises of the step, so the dispatch counts the conclusion." |
-| A step | It is accepted, and so are its premises, and its conclusion is not | "Proved by the z3 solver, and the view accepts the 7 premises of the step. The view does not hold the conclusion: it is set aside, or its sentence is not in the log at this position." |
+| A step | It is accepted, and so are its premises, and its conclusion is set aside | "Proved by the z3 solver, and the view accepts the 7 premises of the step. The view does not hold the conclusion: it is set aside." |
 | A step | It is accepted, and a premise is not | "Proved by the z3 solver. The conclusion follows once the view accepts every premise: here it does not accept 1 of the 13 premises." |
 | A step | It is not accepted, and a trusted key ran on it and did not prove it | "Not proved: the z3 solver ran on the step and did not prove it, so the dispatch gains nothing from the step." |
 | A step | It is not accepted | "Proposed, not yet proved: no key that this view trusts has signed the step." |

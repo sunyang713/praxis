@@ -887,33 +887,25 @@ pub const VIEW: Surface = Surface {
             (true, true, ..) => format!("Set aside: this view leaves {the} out."),
             (true, false, true, _, true) => affirmed(id),
             (true, false, true, _, false) => pending(id),
-            (true, false, false, Some(to), true) => {
-                match (missing.as_slice(), held(to), born(to)) {
-                    ([], true, _) => format!(
-                        "{} the argument, and this view accepts {every}, so it accepts the \
-                         conclusion.",
-                        upper(&backing(id))
-                    ),
-                    ([], false, true) => format!(
-                        "{} the argument, and this view accepts {every} and sets the conclusion \
-                         aside.",
-                        upper(&backing(id))
-                    ),
-                    ([], false, false) => format!(
-                        "{} the argument, and this view accepts {every}, so the conclusion \
-                         follows. At this position the log does not hold the conclusion's \
-                         sentence yet.",
-                        upper(&backing(id))
-                    ),
-                    (some, ..) => format!(
-                        "{} the argument. The conclusion follows once this view accepts every \
-                         premise: here it does not accept {} of the {total}{}",
-                        upper(&backing(id)),
-                        some.len(),
-                        objected(some)
-                    ),
-                }
-            }
+            (true, false, false, Some(to), true) => match (missing.as_slice(), held(to)) {
+                ([], true) => format!(
+                    "{} the argument, and this view accepts {every}, so it accepts the \
+                     conclusion.",
+                    upper(&backing(id))
+                ),
+                ([], false) => format!(
+                    "{} the argument, and this view accepts {every} and sets the conclusion \
+                     aside.",
+                    upper(&backing(id))
+                ),
+                (some, _) => format!(
+                    "{} the argument. The conclusion follows once this view accepts every \
+                     premise: here it does not accept {} of the {total}{}",
+                    upper(&backing(id)),
+                    some.len(),
+                    objected(some)
+                ),
+            },
             (true, false, false, None, true) => match (missing.as_slice(), total) {
                 ([], 1) => "A contradiction: this view accepts the sentence, and the NOT says \
                             that it is not true."

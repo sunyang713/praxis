@@ -1044,7 +1044,8 @@ pub fn scene(
                 .text(&format!("order: {}", state.order.word()))
                 .title(
                     "the order of the actions: by derivation, each premise before the claims \
-                     that rest on it, or the log's",
+                     that rest on it and each conclusion before the step that concludes it, or \
+                     the log's",
                 )
                 .to(&to("order")),
             item("span", "count").text(&format!("{} of {total}", basis.count)),
