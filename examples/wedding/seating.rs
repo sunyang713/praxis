@@ -260,6 +260,15 @@ pub const VIEW: Surface = Surface {
                     (Some(_), _) | (None, false) => false,
                 }
         };
+        let clash = |id: &String| -> Vec<&String> {
+            chosen
+                .iter()
+                .chain(&logged)
+                .copied()
+                .filter(|not| denies(not, id) && upheld.contains(*not))
+                .take(1)
+                .collect()
+        };
         let angle = |seat: usize| -> f64 {
             real(seats.iter().position(|other| *other == seat).unwrap()) * TAU
                 / real(seats.len())
@@ -526,10 +535,34 @@ pub const VIEW: Surface = Surface {
                 ),
                 (true, false, false, true, _, true) => {
                     match (member("contradiction", id), vouched.contains(id)) {
-                        (true, _) => format!(
-                            "In a contradiction: the view accepts {the} and every other \
-                             sentence of a proved NOT over it."
-                        ),
+                        (true, _) => match (
+                            clash(id).as_slice(),
+                            clash(id)
+                                .into_iter()
+                                .flat_map(|not| within(not))
+                                .filter(|other| ![id].contains(other))
+                                .map(|other| quoted(other))
+                                .collect::<Vec<String>>()
+                                .as_slice(),
+                        ) {
+                            ([], _) => format!(
+                                "In a contradiction: the view accepts {the} and every other \
+                                 sentence of a proved NOT over it."
+                            ),
+                            ([_, ..], []) => format!(
+                                "A contradiction: the view accepts {the}, and a proved NOT says \
+                                 that it is not true."
+                            ),
+                            ([_, ..], [only]) => format!(
+                                "A contradiction: the view accepts {the} and {only}, and a \
+                                 proved NOT says that the two sentences cannot both be true."
+                            ),
+                            ([_, ..], more) => format!(
+                                "A contradiction: the view accepts {the} with {}, and a proved \
+                                 NOT says that these sentences cannot all be true.",
+                                listed(more, "and")
+                            ),
+                        },
                         (false, false) => format!(
                             "Forced: the view accepts every premise of a step that {} proved, \
                              and the step concludes {the}.",
@@ -915,26 +948,128 @@ pub const VIEW: Surface = Surface {
                     && denies(not, tie.ends[1].0)
             })
         };
-        let drawn = |base: &'static str, tie: &Tie<'_>| -> String {
+        let toned = |base: &'static str, claim: &String, tone: Vec<&'static str>| -> String {
             std::iter::once(base)
-                .chain(
-                    match (
-                        over(tie, &|not| upheld.contains(not)),
-                        over(tie, &|not| read.accepted.contains(not)),
-                    ) {
-                        (true, _) => vec!["contradiction"],
-                        (false, true) => vec!["refuting"],
-                        (false, false) => Vec::new(),
-                    },
-                )
-                .chain((!read.accepted.contains(tie.claim)).then_some("open"))
-                .chain(flags(tie.claim))
+                .chain(tone)
+                .chain((!read.accepted.contains(claim)).then_some("open"))
+                .chain(flags(claim))
                 .collect::<Vec<&str>>()
                 .join(" ")
+        };
+        let drawn = |base: &'static str, tie: &Tie<'_>| -> String {
+            toned(
+                base,
+                tie.claim,
+                match (
+                    member("contradiction", tie.claim) || over(tie, &|not| upheld.contains(not)),
+                    over(tie, &|not| read.accepted.contains(not)),
+                ) {
+                    (true, _) => vec!["contradiction"],
+                    (false, true) => vec!["refuting"],
+                    (false, false) => Vec::new(),
+                },
+            )
         };
         let joined = |tie: &Tie<'_>| -> String {
             format!("{} {} {}", tie.claim, tie.ends[0].1, tie.ends[1].1)
         };
+        let share = |turn: usize| -> f64 { real(turn + 1) / real(feuds.len() + 1) };
+        let spot = |guest: usize| -> Vec<[f64; 2]> {
+            seated
+                .iter()
+                .filter(|(_, [who, _])| *who == guest)
+                .map(|(_, [_, seat])| point(angle(*seat), RADIUS))
+                .chain(
+                    (!placed.contains(&guest) && read.view.claims.contains_key(guests[guest].0))
+                        .then(|| {
+                            [
+                                LIST[0] + PITCH[0] * real(guest / ROWS),
+                                LIST[1] + PITCH[1] * real(guest % ROWS),
+                            ]
+                        }),
+                )
+                .take(1)
+                .collect()
+        };
+        let loose: Vec<(&String, usize, [[f64; 2]; 2])> = feuds
+            .iter()
+            .enumerate()
+            .filter(|(turn, (claim, _))| {
+                member("contradiction", claim) && !feuding.iter().any(|tie| tie.turn == *turn)
+            })
+            .flat_map(|(turn, (claim, [one, other]))| {
+                spot(*one)
+                    .into_iter()
+                    .zip(spot(*other))
+                    .map(|(from, to)| (*claim, turn, [from, to]))
+                    .collect::<Vec<(&String, usize, [[f64; 2]; 2])>>()
+            })
+            .collect();
+        let warned = |claim: &String,
+                      key: &str,
+                      [[x1, y1], [x2, y2]]: [[f64; 2]; 2],
+                      part: f64|
+         -> Vec<Item> {
+            clash(claim)
+                .into_iter()
+                .filter(|_| member("contradiction", claim))
+                .map(|not| {
+                    let (dx, dy) = (x2 - x1, y2 - y1);
+                    let long = dx.hypot(dy).max(1.0);
+                    let (x, y) = (x1 + dx * part, y1 + dy * part);
+                    let side = if (CENTRE[1] - y) * dx - (CENTRE[0] - x) * dy < 0.0 {
+                        0.0 - 16.0
+                    } else {
+                        16.0
+                    };
+                    item("div", "at")
+                        .key(&format!("sign {key}"))
+                        .place([x, y, 0.0, 0.0])
+                        .with([item("button", &classes("sign contradiction", not))
+                            .key(not)
+                            .text("⊥")
+                            .title(&titled(not))
+                            .to(&focusing(not))
+                            .place([
+                                0.0 - side * dy / long - 8.0,
+                                side * dx / long - 8.0,
+                                16.0,
+                                16.0,
+                            ])])
+                })
+                .collect()
+        };
+        let signs: Vec<Item> = feuding
+            .iter()
+            .flat_map(|tie| {
+                warned(
+                    tie.claim,
+                    &joined(tie),
+                    [across(tie, 0.0), across(tie, 1.0)],
+                    share(tie.turn),
+                )
+            })
+            .chain(loose.iter().flat_map(|(claim, turn, ends)| {
+                warned(claim, &format!("{claim} loose"), *ends, share(*turn))
+            }))
+            .collect();
+        let strays = loose.iter().map(|(claim, _, [[x1, y1], [x2, y2]])| {
+            item("line", &toned("chord", claim, vec!["contradiction"]))
+                .key(&format!("{claim} loose"))
+                .place([*x1, *y1, *x2, *y2])
+        });
+        let stones = loose.iter().map(|(claim, turn, [[x1, y1], [x2, y2]])| {
+            item("button", &toned("knot feud", claim, vec!["contradiction"]))
+                .key(claim)
+                .title(&titled(claim))
+                .to(&focusing(claim))
+                .place([
+                    x1 + (x2 - x1) * share(*turn) - KNOT / 2.0,
+                    y1 + (y2 - y1) * share(*turn) - KNOT / 2.0,
+                    KNOT,
+                    KNOT,
+                ])
+        });
         let knots = |class: &dyn Fn(&Tie<'_>) -> String,
                      among: &[Tie<'_>],
                      at: &dyn Fn(&Tie<'_>) -> [f64; 2]|
@@ -1073,16 +1208,18 @@ pub const VIEW: Surface = Surface {
                     item("svg", "lines")
                         .key("lines")
                         .place([0.0, 0.0, WIDE, HIGH])
-                        .with(rim.chain(edges).chain(chords).chain(arcs)),
+                        .with(rim.chain(edges).chain(chords).chain(strays).chain(arcs)),
                 )
                 .chain(knots(&|tie| drawn("knot feud", tie), &feuding, &|tie| {
-                    across(tie, real(tie.turn + 1) / real(feuds.len() + 1))
+                    across(tie, share(tie.turn))
                 }))
                 .chain(knots(
                     &|tie| hung("knot wish", tie),
                     &wished,
                     &|tie| along(tie, 0.5),
                 ))
+                .chain(stones)
+                .chain(signs)
                 .chain(discs)
                 .chain(nobody)
                 .chain(label)
