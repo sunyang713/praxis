@@ -1,0 +1,186 @@
+#!/usr/bin/env python3
+import re
+import sys
+from itertools import permutations
+
+SAID = (
+    "The rules of inference, which read the premises and the conclusion of one claim, "
+    "each by its whole text, and prove the claim when it is one use of one of six "
+    "rules. They ask no model and no solver, and they read nothing else of the store.\n"
+    'They read four forms of sentence. "It is not the case that p." is the denial of '
+    'the sentence "P.", and the two sentences deny each other. "If p, then q." is a '
+    'conditional sentence of two parts. "Either p, or q, or r." gives two or more '
+    'alternatives. "Q was 880 kg/h." is a reading of the quantity Q, and "Q was at '
+    'least 600 kg/h.", "Q was at most 10 percent." and "Q was less than 300 kg/h." '
+    "are bounds on it. A sentence of any other text is read whole and has no parts.\n"
+    "Four rules have a conclusion. Modus tollens: from a conditional sentence and a "
+    "sentence that denies its second part, the denial of its first part. The chain "
+    'rule: from "If p, then q." and "If q, then r.", the sentence "If p, then r.". '
+    "Elimination: from alternatives and a sentence that denies one of them, the "
+    "alternatives that are left, or the one sentence that is left. Comparison: from "
+    "a reading, the denial of a bound on the same quantity in the same unit that "
+    "the reading's number does not meet.\n"
+    "Two rules are NOTs: two sentences that deny each other, and two readings of one "
+    "quantity in one unit with different numbers. They prove no statement without "
+    "premises and no claim that is not one use of one of the six rules.\n"
+)
+
+DENIAL = "It is not the case that "
+CONDITIONAL = re.compile(r"If (.+), then (.+)\.")
+EITHER = re.compile(r"Either (.+)\.")
+MEASURE = re.compile(r"(.+) was (at least |at most |less than |)(0|[1-9][0-9]*)( .+|)\.")
+UNMET = {
+    "at least ": lambda read, bound: read < bound,
+    "at most ": lambda read, bound: read > bound,
+    "less than ": lambda read, bound: read >= bound,
+}
+
+
+def clause(sentence):
+    return sentence[:1].lower() + sentence[1:-1]
+
+
+def whole(words):
+    return words[:1].upper() + words[1:] + "."
+
+
+def denial(sentence):
+    return DENIAL + clause(sentence) + "."
+
+
+def denies(one, other):
+    return one == denial(other) or other == denial(one)
+
+
+def denied(sentence):
+    if not sentence.startswith(DENIAL):
+        return []
+    inner = whole(sentence[len(DENIAL) : -1])
+    return [inner] if sentence == denial(inner) else []
+
+
+def conditional(sentence):
+    found = CONDITIONAL.fullmatch(sentence)
+    if found is None or sentence.count(", then ") != 1:
+        return []
+    return [tuple(map(whole, found.groups()))]
+
+
+def alternatives(sentence):
+    found = EITHER.fullmatch(sentence)
+    parts = [] if found is None else found.group(1).split(", or ")
+    return [[whole(part) for part in parts]] if len(parts) > 1 else []
+
+
+def either(sentences):
+    if len(sentences) == 1:
+        return sentences[0]
+    return "Either " + ", or ".join(map(clause, sentences)) + "."
+
+
+def measure(sentence):
+    found = MEASURE.fullmatch(sentence)
+    if found is None or sentence.startswith((DENIAL, "If ", "Either ")):
+        return []
+    what, bound, count, unit = found.groups()
+    return [(what, unit, bound, int(count))]
+
+
+def tollens(premises, conclusions):
+    (concluded,) = conclusions
+    return any(
+        denies(other, then) and concluded == denial(given)
+        for one, other in permutations(premises)
+        for given, then in conditional(one)
+    )
+
+
+def chained(premises, conclusions):
+    (concluded,) = conclusions
+    return any(
+        middle == again and concluded == f"If {clause(first)}, then {clause(last)}."
+        for one, other in permutations(premises)
+        for first, middle in conditional(one)
+        for again, last in conditional(other)
+    )
+
+
+def eliminated(premises, conclusions):
+    (concluded,) = conclusions
+    return any(
+        denies(other, gone) and concluded == either(listed[:at] + listed[at + 1 :])
+        for one, other in permutations(premises)
+        for listed in alternatives(one)
+        for at, gone in enumerate(listed)
+    )
+
+
+def compared(premises, conclusions):
+    (read,), (concluded,) = premises, conclusions
+    return any(
+        kind == ""
+        and bound in UNMET
+        and what == same
+        and unit == again
+        and UNMET[bound](count, limit)
+        for inner in denied(concluded)
+        for what, unit, kind, count in measure(read)
+        for same, again, bound, limit in measure(inner)
+    )
+
+
+def contrary(premises, conclusions):
+    one, other = premises
+    return denies(one, other)
+
+
+def twice(premises, conclusions):
+    one, other = premises
+    return any(
+        kind == "" and bound == "" and what == same and unit == again and count != second
+        for what, unit, kind, count in measure(one)
+        for same, again, bound, second in measure(other)
+    )
+
+
+RULES = {
+    (2, 1): {
+        "modus tollens": tollens,
+        "the chain rule": chained,
+        "elimination": eliminated,
+    },
+    (1, 1): {"comparison": compared},
+    (2, 0): {"two sentences that deny each other": contrary, "two readings": twice},
+}
+
+
+def records(context):
+    if not context:
+        return []
+    head, _, rest = context.partition(b"\n")
+    word, _, length = head.partition(b" ")
+    size = int(length)
+    return [(word.decode(), rest[:size].decode()), *records(rest[size:])]
+
+
+def main(context):
+    sys.stderr.write(SAID)
+    given = records(context)
+    premises = [text for word, text in given if word == "premise"]
+    conclusions = [text for word, text in given if word == "conclusion"]
+    if len(premises) + len(conclusions) != len(given):
+        return 1
+    used = [
+        name
+        for name, rule in RULES.get((len(premises), len(conclusions)), {}).items()
+        if rule(premises, conclusions)
+    ]
+    sys.stderr.write(
+        "".join(f"Proved by the rule of {name}.\n" for name in used[:1])
+        or "Not proved: the claim is no use of a rule.\n"
+    )
+    return int(not used)
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.stdin.buffer.read()))

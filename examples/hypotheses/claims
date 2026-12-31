@@ -3,343 +3,90 @@ set -eu
 set -o pipefail
 praxis init
 praxis key investigator
+praxis key board
+praxis key captain
+praxis key maintenance
+praxis key quick-recorder
+praxis key ground-witness
+praxis key tower-camera
+praxis key weather-office
+praxis key flight-recorder
+praxis key fuel-lab
+praxis key engine-maker
 praxis view name investigator "the accident's investigator"
-praxis view machine machines/board
-praxis view machine machines/captain
-praxis view machine machines/maintenance
-praxis view machine machines/quick-recorder
-praxis view machine machines/ground-witness
-praxis view machine machines/tower-camera
-praxis view machine machines/weather-office
-praxis view machine machines/voice-recorder
-praxis view machine machines/flight-recorder
-praxis view machine machines/fuel-lab
-praxis view machine machines/engine-maker
-praxis help --machines > installed.folder
-read -r installed < installed.folder
-praxis view machine "$installed/smt-decides"
-praxis claim --key investigator "; A bird strike stopped the left engine.
-(declare-fun cause (Int) Bool)
-(assert (= (cause 1) true))"
-praxis claim --key investigator "; Water in the fuel starved the left engine.
-(declare-fun cause (Int) Bool)
-(assert (= (cause 2) true))"
-praxis claim --key investigator "; A failed fuel pump starved the left engine.
-(declare-fun cause (Int) Bool)
-(assert (= (cause 3) true))"
-praxis claim --key investigator "; A fault of its control shut the left engine down.
-(declare-fun cause (Int) Bool)
-(assert (= (cause 4) true))"
-praxis claim --key investigator "; Ice in the intake put out the left engine.
-(declare-fun cause (Int) Bool)
-(assert (= (cause 5) true))"
-praxis claim --key investigator "; No bird strike stopped the left engine.
-(declare-fun cause (Int) Bool)
-(assert (= (cause 1) false))"
-praxis claim --key investigator "; Water in the fuel did not starve the left engine.
-(declare-fun cause (Int) Bool)
-(assert (= (cause 2) false))"
-praxis claim --key investigator "; No failed fuel pump starved the left engine.
-(declare-fun cause (Int) Bool)
-(assert (= (cause 3) false))"
-praxis claim --key investigator "; No fault of its control shut the left engine down.
-(declare-fun cause (Int) Bool)
-(assert (= (cause 4) false))"
-praxis claim --key investigator "; No ice in the intake put out the left engine.
-(declare-fun cause (Int) Bool)
-(assert (= (cause 5) false))"
-praxis claim --key investigator "; The left engine lost power for exactly one of five causes: 1, a bird strike; 2, water in the fuel; 3, a failed fuel pump; 4, a fault of its control; 5, ice in its intake.
-(declare-fun cause (Int) Bool)
-(assert (and
- (or (cause 1) (cause 2) (cause 3) (cause 4) (cause 5))
- (not (and (cause 1) (cause 2)))
- (not (and (cause 1) (cause 3)))
- (not (and (cause 1) (cause 4)))
- (not (and (cause 1) (cause 5)))
- (not (and (cause 2) (cause 3)))
- (not (and (cause 2) (cause 4)))
- (not (and (cause 2) (cause 5)))
- (not (and (cause 3) (cause 4)))
- (not (and (cause 3) (cause 5)))
- (not (and (cause 4) (cause 5)))
-))"
-praxis claim --key investigator "; Whichever of the five causes stopped the left engine, each fact that the cause entails holds.
-(declare-fun cause (Int) Bool)
-(declare-fun entails (Int Int) Bool)
-(assert (and
- (=> (cause 1) (entails 1 1))
- (=> (cause 1) (entails 1 2))
- (=> (cause 1) (entails 1 3))
- (=> (cause 1) (entails 1 4))
- (=> (cause 2) (entails 2 1))
- (=> (cause 2) (entails 2 2))
- (=> (cause 2) (entails 2 3))
- (=> (cause 2) (entails 2 4))
- (=> (cause 3) (entails 3 1))
- (=> (cause 3) (entails 3 2))
- (=> (cause 3) (entails 3 3))
- (=> (cause 3) (entails 3 4))
- (=> (cause 4) (entails 4 1))
- (=> (cause 4) (entails 4 2))
- (=> (cause 4) (entails 4 3))
- (=> (cause 4) (entails 4 4))
- (=> (cause 5) (entails 5 1))
- (=> (cause 5) (entails 5 2))
- (=> (cause 5) (entails 5 3))
- (=> (cause 5) (entails 5 4))
-))"
-praxis claim --key investigator "; A bird strike entails that the crew heard a bang as the power went.
-(declare-fun entails (Int Int) Bool)
-(declare-fun observed (String) Int)
-(assert (= (entails 1 1) (>= (observed \"bangs heard by the crew\") 1)))"
-praxis claim --key investigator "; A bird strike entails at least one fan blade with impact damage.
-(declare-fun entails (Int Int) Bool)
-(declare-fun observed (String) Int)
-(assert (= (entails 1 2) (>= (observed \"fan blades with impact damage\") 1)))"
-praxis claim --key investigator "; A bird strike entails bird remains in the left engine.
-(declare-fun entails (Int Int) Bool)
-(declare-fun observed (String) Int)
-(assert (= (entails 1 3) (>= (observed \"bird remains in the left engine\") 1)))"
-praxis claim --key investigator "; A bird strike entails that the fan slowed before the fuel flow fell.
-(declare-fun entails (Int Int) Bool)
-(declare-fun observed (String) Int)
-(assert (= (entails 1 4) (<= (observed \"seconds by which the fuel flow fell before the fan slowed\") 0)))"
-praxis claim --key investigator "; Water in the fuel entails 200 ppm of water or more in the left tank's fuel.
-(declare-fun entails (Int Int) Bool)
-(declare-fun observed (String) Int)
-(assert (= (entails 2 1) (>= (observed \"water in the left tank's fuel, ppm\") 200)))"
-praxis claim --key investigator "; Water in the fuel entails 200 ppm of water or more in the refuelling truck's fuel.
-(declare-fun entails (Int Int) Bool)
-(declare-fun observed (String) Int)
-(assert (= (entails 2 2) (>= (observed \"water in the refuelling truck's fuel, ppm\") 200)))"
-praxis claim --key investigator "; Water in the fuel entails 3 swings of the fuel flow or more in the minute before the loss.
-(declare-fun entails (Int Int) Bool)
-(declare-fun observed (String) Int)
-(assert (= (entails 2 3) (>= (observed \"swings of the fuel flow in the minute before the loss\") 3)))"
-praxis claim --key investigator "; Water in the fuel entails that no flame came from the left engine.
-(declare-fun entails (Int Int) Bool)
-(declare-fun observed (String) Int)
-(assert (= (entails 2 4) (= (observed \"flames seen from the left engine\") 0)))"
-praxis claim --key investigator "; A failed fuel pump entails that the fuel flow fell a second or more before the fan slowed.
-(declare-fun entails (Int Int) Bool)
-(declare-fun observed (String) Int)
-(assert (= (entails 3 1) (>= (observed \"seconds by which the fuel flow fell before the fan slowed\") 1)))"
-praxis claim --key investigator "; A failed fuel pump entails a fuel flow under 300 kg/h at the loss.
-(declare-fun entails (Int Int) Bool)
-(declare-fun observed (String) Int)
-(assert (= (entails 3 2) (< (observed \"fuel flow at the loss, kg/h\") 300)))"
-praxis claim --key investigator "; A failed fuel pump entails that the control opened the fuel metering valve 80 percent or more.
-(declare-fun entails (Int Int) Bool)
-(declare-fun observed (String) Int)
-(assert (= (entails 3 3) (>= (observed \"fuel metering valve opening at the loss, percent\") 80)))"
-praxis claim --key investigator "; A failed fuel pump entails a sheared drive shaft in the left fuel pump.
-(declare-fun entails (Int Int) Bool)
-(declare-fun observed (String) Int)
-(assert (= (entails 3 4) (>= (observed \"sheared drive shafts in the left fuel pump\") 1)))"
-praxis claim --key investigator "; A control fault entails a fault code in the engine control's memory.
-(declare-fun entails (Int Int) Bool)
-(declare-fun observed (String) Int)
-(assert (= (entails 4 1) (>= (observed \"fault codes in the engine control's memory\") 1)))"
-praxis claim --key investigator "; A control fault entails that the control closed the fuel metering valve to 10 percent or less.
-(declare-fun entails (Int Int) Bool)
-(declare-fun observed (String) Int)
-(assert (= (entails 4 2) (<= (observed \"fuel metering valve opening at the loss, percent\") 10)))"
-praxis claim --key investigator "; A control fault entails a fault that the engine control's bench test reproduces.
-(declare-fun entails (Int Int) Bool)
-(declare-fun observed (String) Int)
-(assert (= (entails 4 3) (>= (observed \"faults that the engine control's bench test reproduced\") 1)))"
-praxis claim --key investigator "; A control fault entails a fuel flow under 300 kg/h at the loss.
-(declare-fun entails (Int Int) Bool)
-(declare-fun observed (String) Int)
-(assert (= (entails 4 4) (< (observed \"fuel flow at the loss, kg/h\") 300)))"
-praxis claim --key investigator "; Ice in the intake entails an outside air temperature of 5 degrees C or less at the loss.
-(declare-fun entails (Int Int) Bool)
-(declare-fun observed (String) Int)
-(assert (= (entails 5 1) (<= (observed \"outside air temperature at the loss, degrees C\") 5)))"
-praxis claim --key investigator "; Ice in the intake entails cloud at the aircraft's height.
-(declare-fun entails (Int Int) Bool)
-(declare-fun observed (String) Int)
-(assert (= (entails 5 2) (>= (observed \"cloud layers at the aircraft's height\") 1)))"
-praxis claim --key investigator "; Ice in the intake entails an alert of the ice detector.
-(declare-fun entails (Int Int) Bool)
-(declare-fun observed (String) Int)
-(assert (= (entails 5 3) (>= (observed \"alerts of the ice detector\") 1)))"
-praxis claim --key investigator "; Ice in the intake entails a fuel flow of 600 kg/h or more at the loss.
-(declare-fun entails (Int Int) Bool)
-(declare-fun observed (String) Int)
-(assert (= (entails 5 4) (>= (observed \"fuel flow at the loss, kg/h\") 600)))"
-praxis view trust machines/board
-praxis view name machines/board "the investigation board"
-praxis view assign machines/board '(union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union (union px-11 px-12) px-13) px-14) px-15) px-16) px-17) px-18) px-19) px-20) px-21) px-22) px-23) px-24) px-25) px-26) px-27) px-28) px-29) px-30) px-31) px-32)'
-praxis work px-11 px-12 px-13 px-14 px-15 px-16 px-17 px-18 px-19 px-20 px-21 px-22 px-23 px-24 px-25 px-26 px-27 px-28 px-29 px-30 px-31 px-32
-praxis view trust "$installed/smt-decides"
-praxis view name "$installed/smt-decides" "the z3 solver"
-praxis view assign "$installed/smt-decides" '(image (converse premise) *)'
+praxis view name board "the investigation board"
+praxis view name captain "the captain"
+praxis view name maintenance "the maintenance records"
+praxis view name quick-recorder "the airline's quick-access recorder"
+praxis view name ground-witness "a witness under the climb"
+praxis view name tower-camera "the tower's camera"
+praxis view name weather-office "the weather office"
+praxis view name flight-recorder "the flight data recorder"
+praxis view name fuel-lab "the fuel laboratory"
+praxis view name engine-maker "the engine maker"
+praxis view trust board captain maintenance quick-recorder ground-witness tower-camera weather-office flight-recorder fuel-lab engine-maker
+praxis view machine machines/rules-of-inference
+praxis view trust machines/rules-of-inference
+praxis view name machines/rules-of-inference "the rules of inference"
+praxis view assign machines/rules-of-inference '(image (converse premise) *)'
+praxis claim --key investigator "A bird strike stopped the left engine."
+praxis claim --key investigator "Water in the fuel starved the left engine."
+praxis claim --key investigator "A failed fuel pump starved the left engine."
+praxis claim --key investigator "A fault of its control shut the left engine down."
+praxis claim --key investigator "Ice in the intake put out the left engine."
+praxis claim --key board "Either a bird strike stopped the left engine, or water in the fuel starved the left engine, or a failed fuel pump starved the left engine, or a fault of its control shut the left engine down, or ice in the intake put out the left engine."
+praxis claim --key board "If a bird strike stopped the left engine, then the crew heard a bang as the left engine lost power."
+praxis claim --key board "If a bird strike stopped the left engine, then the teardown found a fan blade with impact damage."
+praxis claim --key board "If a bird strike stopped the left engine, then the borescope inspection found bird remains in the left engine."
+praxis claim --key board "If a bird strike stopped the left engine, then the time by which the fuel flow fell before the fan slowed was at most 0 seconds."
+praxis claim --key board "If water in the fuel starved the left engine, then the water in the left tank's fuel was at least 200 ppm."
+praxis claim --key board "If water in the fuel starved the left engine, then the water in the refuelling truck's fuel was at least 200 ppm."
+praxis claim --key board "If water in the fuel starved the left engine, then the number of swings of the fuel flow in the minute before the loss was at least 3."
+praxis claim --key board "If water in the fuel starved the left engine, then it is not the case that a flame came from the left engine at the loss."
+praxis claim --key board "If a failed fuel pump starved the left engine, then the left engine's fuel flow at the loss was less than 300 kg/h."
+praxis claim --key board "If a fault of its control shut the left engine down, then the engine control's memory holds a fault code."
+praxis claim --key board "If a fault of its control shut the left engine down, then the opening of the fuel metering valve at the loss was at most 10 percent."
+praxis claim --key board "If a fault of its control shut the left engine down, then the engine control's bench test reproduced a fault."
+praxis claim --key board "If the opening of the fuel metering valve at the loss was at most 10 percent, then the left engine's fuel flow at the loss was less than 300 kg/h."
+praxis claim --key board "If ice in the intake put out the left engine, then the outside air temperature at the loss was at most 5 degrees C."
+praxis claim --key board "If ice in the intake put out the left engine, then cloud lay at the aircraft's height."
+praxis claim --key board "If ice in the intake put out the left engine, then the ice detector gave an alert."
+praxis claim --key board "If ice in the intake put out the left engine, then the left engine's fuel flow at the loss was at least 600 kg/h."
 ./strategy.py --key investigator
-praxis claim --key investigator "; One engine, the left, lost power.
-(declare-fun observed (String) Int)
-(assert (= (observed \"engines that lost power\") 1))"
-praxis view trust machines/captain
-praxis view name machines/captain "the captain"
-praxis view assign machines/captain '(union px-39 px-40)'
-praxis work px-39
+praxis claim --key captain "It is not the case that the crew heard a bang as the left engine lost power."
 ./strategy.py --key investigator
-praxis claim --key investigator "; The crew heard no bang as the left engine lost power.
-(declare-fun observed (String) Int)
-(assert (= (observed \"bangs heard by the crew\") 0))"
-praxis work px-40
+praxis claim --key maintenance "It is not the case that the borescope inspection found bird remains in the left engine."
 ./strategy.py --key investigator
-praxis claim --key investigator "; The borescope inspection found no bird remains in the left engine.
-(declare-fun observed (String) Int)
-(assert (= (observed \"bird remains in the left engine\") 0))"
-praxis view trust machines/maintenance
-praxis view name machines/maintenance "the maintenance records"
-praxis view assign machines/maintenance '(union (union px-42 px-53) px-74)'
-praxis work px-42
+praxis claim --key quick-recorder "The left engine's fuel flow at the loss was 880 kg/h." > first-reading
+read -r first < first-reading
 ./strategy.py --key investigator
-praxis claim --key investigator "; The left engine gave 91 percent torque before the loss.
-(declare-fun observed (String) Int)
-(assert (= (observed \"torque of the left engine before the loss, percent\") 91))"
-praxis view trust machines/quick-recorder
-praxis view name machines/quick-recorder "the airline's quick-access recorder"
-praxis view assign machines/quick-recorder '(union px-44 px-45)'
-praxis work px-44
+praxis claim --key ground-witness "A flame came from the left engine at the loss." > flame-seen
+read -r flame < flame-seen
+praxis sign --key tower-camera "$flame" 1
 ./strategy.py --key investigator
-praxis claim --key investigator "; The left engine's fuel flow was 880 kg/h at the loss.
-(declare-fun observed (String) Int)
-(assert (= (observed \"fuel flow at the loss, kg/h\") 880))"
-praxis work px-45
+praxis claim --key weather-office "It is not the case that cloud lay at the aircraft's height."
 ./strategy.py --key investigator
-praxis claim --key investigator "; A flame came from the left engine at the loss.
-(declare-fun observed (String) Int)
-(assert (= (observed \"flames seen from the left engine\") 1))"
-praxis view trust machines/ground-witness
-praxis view name machines/ground-witness "a witness under the climb"
-praxis view assign machines/ground-witness px-48
-praxis work px-48
-praxis view trust machines/tower-camera
-praxis view name machines/tower-camera "the tower's camera"
-praxis view assign machines/tower-camera '(union px-48 px-50)'
-praxis work px-48
+praxis claim --key flight-recorder "The time by which the fuel flow fell before the fan slowed was 4 seconds."
 ./strategy.py --key investigator
-praxis claim --key investigator "; The aircraft turned back to the airport 2 minutes after the loss.
-(declare-fun observed (String) Int)
-(assert (= (observed \"minutes from the loss to the turn back\") 2))"
-praxis work px-50
+praxis claim --key flight-recorder "The left engine's fuel flow at the loss was 190 kg/h."
 ./strategy.py --key investigator
-praxis claim --key investigator "; No cloud lay at the aircraft's height.
-(declare-fun observed (String) Int)
-(assert (= (observed \"cloud layers at the aircraft's height\") 0))"
-praxis view trust machines/weather-office
-praxis view name machines/weather-office "the weather office"
-praxis view assign machines/weather-office '(union px-51 px-54)'
-praxis work px-51
+praxis view aside "$first"
 ./strategy.py --key investigator
-praxis claim --key investigator "; The left fuel pump had run 6900 hours since its overhaul.
-(declare-fun observed (String) Int)
-(assert (= (observed \"hours of the left fuel pump since its overhaul\") 6900))"
-praxis work px-53
+praxis claim --key flight-recorder "The number of swings of the fuel flow in the minute before the loss was 0."
 ./strategy.py --key investigator
-praxis claim --key investigator "; Two reports of birds near the airport came in that day.
-(declare-fun observed (String) Int)
-(assert (= (observed \"reports of birds near the airport that day\") 2))"
-praxis work px-54
+praxis claim --key flight-recorder "The outside air temperature at the loss was 11 degrees C."
 ./strategy.py --key investigator
-praxis claim --key investigator "; The voice recording holds no fire warning.
-(declare-fun observed (String) Int)
-(assert (= (observed \"fire warnings on the voice recording\") 0))"
-praxis view trust machines/voice-recorder
-praxis view name machines/voice-recorder "the cockpit voice recorder"
-praxis view assign machines/voice-recorder '(union px-55 px-68)'
-praxis work px-55
+praxis claim --key flight-recorder "It is not the case that the ice detector gave an alert."
 ./strategy.py --key investigator
-praxis claim --key investigator "; The aircraft was at 7800 feet at the loss.
-(declare-fun observed (String) Int)
-(assert (= (observed \"altitude at the loss, feet\") 7800))"
-praxis view trust machines/flight-recorder
-praxis view name machines/flight-recorder "the flight data recorder"
-praxis view assign machines/flight-recorder '(union (union (union (union (union px-56 px-57) px-59) px-62) px-64) px-66)'
-praxis work px-56
+praxis claim --key fuel-lab "The water in the left tank's fuel was 40 ppm."
 ./strategy.py --key investigator
-praxis claim --key investigator "; The fuel flow fell 4 seconds before the fan slowed.
-(declare-fun observed (String) Int)
-(assert (= (observed \"seconds by which the fuel flow fell before the fan slowed\") 4))"
-praxis work px-57
+praxis claim --key fuel-lab "The water in the refuelling truck's fuel was 35 ppm."
 ./strategy.py --key investigator
-praxis claim --key investigator "; The left engine's fuel flow was 190 kg/h at the loss.
-(declare-fun observed (String) Int)
-(assert (= (observed \"fuel flow at the loss, kg/h\") 190))"
-praxis work px-59
+praxis claim --key engine-maker "It is not the case that the teardown found a fan blade with impact damage."
 ./strategy.py --key investigator
-praxis claim --key investigator "; The fuel flow did not swing in the minute before the loss.
-(declare-fun observed (String) Int)
-(assert (= (observed \"swings of the fuel flow in the minute before the loss\") 0))"
-praxis work px-62
+praxis claim --key engine-maker "It is not the case that the engine control's memory holds a fault code."
 ./strategy.py --key investigator
-praxis claim --key investigator "; The outside air temperature was 11 degrees C at the loss.
-(declare-fun observed (String) Int)
-(assert (= (observed \"outside air temperature at the loss, degrees C\") 11))"
-praxis work px-64
+praxis claim --key engine-maker "The opening of the fuel metering valve at the loss was 96 percent."
 ./strategy.py --key investigator
-praxis claim --key investigator "; The ice detector gave no alert.
-(declare-fun observed (String) Int)
-(assert (= (observed \"alerts of the ice detector\") 0))"
-praxis work px-66
+praxis claim --key engine-maker "It is not the case that the engine control's bench test reproduced a fault."
 ./strategy.py --key investigator
-praxis claim --key investigator "; The crew tried one relight of the left engine.
-(declare-fun observed (String) Int)
-(assert (= (observed \"relights that the crew tried\") 1))"
-praxis work px-68
-./strategy.py --key investigator
-praxis claim --key investigator "; The left tank's fuel held 40 ppm of water.
-(declare-fun observed (String) Int)
-(assert (= (observed \"water in the left tank's fuel, ppm\") 40))"
-praxis view trust machines/fuel-lab
-praxis view name machines/fuel-lab "the fuel laboratory"
-praxis view assign machines/fuel-lab '(union (union px-69 px-71) px-73)'
-praxis work px-69
-./strategy.py --key investigator
-praxis claim --key investigator "; The refuelling truck's fuel held 35 ppm of water.
-(declare-fun observed (String) Int)
-(assert (= (observed \"water in the refuelling truck's fuel, ppm\") 35))"
-praxis work px-71
-./strategy.py --key investigator
-praxis claim --key investigator "; The left engine's fuel filter held 14 mg of metal.
-(declare-fun observed (String) Int)
-(assert (= (observed \"metal in the left engine's fuel filter, mg\") 14))"
-praxis work px-73
-./strategy.py --key investigator
-praxis claim --key investigator "; The left tank was drained of water the day before the loss.
-(declare-fun observed (String) Int)
-(assert (= (observed \"days since the left tank was drained of water\") 1))"
-praxis work px-74
-./strategy.py --key investigator
-praxis claim --key investigator "; The teardown found no fan blade with impact damage.
-(declare-fun observed (String) Int)
-(assert (= (observed \"fan blades with impact damage\") 0))"
-praxis view trust machines/engine-maker
-praxis view name machines/engine-maker "the engine maker"
-praxis view assign machines/engine-maker '(union (union (union (union px-75 px-77) px-78) px-80) px-82)'
-praxis work px-75
-./strategy.py --key investigator
-praxis claim --key investigator "; The teardown found the left fuel pump's drive shaft sheared.
-(declare-fun observed (String) Int)
-(assert (= (observed \"sheared drive shafts in the left fuel pump\") 1))"
-praxis work px-77
-./strategy.py --key investigator
-praxis claim --key investigator "; The engine control's memory holds no fault code.
-(declare-fun observed (String) Int)
-(assert (= (observed \"fault codes in the engine control's memory\") 0))"
-praxis work px-78
-./strategy.py --key investigator
-praxis claim --key investigator "; The control held the fuel metering valve 96 percent open at the loss.
-(declare-fun observed (String) Int)
-(assert (= (observed \"fuel metering valve opening at the loss, percent\") 96))"
-praxis work px-80
-./strategy.py --key investigator
-praxis claim --key investigator "; The engine control's bench test reproduced no fault.
-(declare-fun observed (String) Int)
-(assert (= (observed \"faults that the engine control's bench test reproduced\") 0))"
-praxis work px-82
-./strategy.py --key investigator
-praxis view aside px-45
