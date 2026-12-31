@@ -21,39 +21,27 @@ impl Order {
 pub struct Step {
     pub(crate) word: &'static str,
     pub(crate) size: u32,
-    pub(crate) line: u32,
-    pub(crate) measure: u32,
 }
 
-const SMALL: Step = Step {
+pub(crate) const SMALL: Step = Step {
     word: "small",
     size: 12,
-    line: 18,
-    measure: 46,
 };
 
-const MEDIUM: Step = Step {
+pub(crate) const MEDIUM: Step = Step {
     word: "medium",
     size: 14,
-    line: 20,
-    measure: 40,
 };
 
-const LARGE: Step = Step {
+pub(crate) const LARGE: Step = Step {
     word: "large",
     size: 16,
-    line: 24,
-    measure: 37,
 };
 
-const LARGEST: Step = Step {
+pub(crate) const LARGEST: Step = Step {
     word: "largest",
     size: 18,
-    line: 26,
-    measure: 34,
 };
-
-pub(crate) const STEPS: [Step; 4] = [SMALL, MEDIUM, LARGE, LARGEST];
 
 impl Default for Step {
     fn default() -> Self {

@@ -1,7 +1,7 @@
 use crate::argument;
 use crate::draw::{Item, Scene, item};
 use crate::hood;
-use crate::state::{Order, STEPS, State, Step};
+use crate::state::{LARGE, LARGEST, MEDIUM, Order, SMALL, State, Step};
 use crate::views::{Applies, Context, LIST, Relations, Surface};
 use crate::world::{Basis, Mark, Marks, Read, World, glyph};
 use praxis_log::{Action, Exit, View};
@@ -22,15 +22,6 @@ pub fn sheets(pages: &[Surface]) -> String {
         ),
     ]
     .into_iter()
-    .chain(STEPS.iter().map(|step| {
-        format!(
-            ".praxis.text-{} {{ --size: {}px; --line: {}px; --measure: {}ch; }}\n",
-            step.word,
-            step.size,
-            step.line,
-            f64::from(step.measure) * step.ratio()
-        )
-    }))
     .chain(
         pages
             .iter()
@@ -877,7 +868,7 @@ pub fn scene(
                             item("span", "about").text("text"),
                         ]
                         .into_iter()
-                        .chain(STEPS.iter().map(|step| {
+                        .chain([SMALL, MEDIUM, LARGE, LARGEST].iter().map(|step| {
                             stack(
                                 "button",
                                 if step.size == state.text.size {
@@ -890,9 +881,12 @@ pub fn scene(
                             )
                             .key(step.word)
                             .title(&format!(
-                                "set the text to the step {}: {} px on lines of {} px, in a \
-                                 column {} characters wide; the drawing keeps its scale",
-                                step.word, step.size, step.line, step.measure
+                                "draw the words inside the canvas at the step {}, {}/{} of \
+                                 their size at the step medium; the marks, the drawing's \
+                                 scale, and the text outside the canvas stay as they are",
+                                step.word,
+                                step.size,
+                                MEDIUM.size
                             ))
                             .to(&to(&format!("text {}", step.word)))
                         })),
@@ -1266,11 +1260,7 @@ pub fn scene(
             .collect(),
         root: item(
             "div",
-            &format!(
-                "praxis{} text-{}",
-                if lifted { " lifted" } else { "" },
-                state.text.word
-            ),
+            if lifted { "praxis lifted" } else { "praxis" },
         )
         .with(
             std::iter::once(header)

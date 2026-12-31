@@ -96,8 +96,9 @@ pub const COMMANDS: [(&str, &str, &str); 21] = [
          that concludes it, so each position is a state that a log can have. add and drop \
          change the keys trusted, as key:KEY. aside and restore \
          change the claims set aside. goal and ungoal change the goals. focus names the claim in \
-         focus. q holds a query. hood=1 lifts the hood. text names the step of the text's size, \
-         small, large, or largest, and without it the step is medium. legend=0 folds the legend \
+         focus. q holds a query. hood=1 lifts the hood. text names the step of the words that a drawing \
+         draws inside its canvas, small, large, or largest, and without it the step is \
+         medium. legend=0 folds the legend \
          of a drawing away. A change of the trust, of the claims set \
          aside, or of the goals in the address writes no file. The controls \
          are the same for every store and every view: a dropdown of the stores, a search box \
@@ -119,8 +120,9 @@ pub const COMMANDS: [(&str, &str, &str); 21] = [
          Control zooms it, and a double click off its marks \
          returns it to the whole. A row of buttons at the top left of a drawing fits the whole \
          drawing again, sets its scale to 1, and chooses the step of the text, which sets the \
-         size of the text, the height of its lines, and the width of its column and leaves the \
-         drawing's scale as it is, and a panel at the top right holds the drawing's legend. \
+         size of the words that the drawing draws inside its canvas and leaves the drawing's \
+         marks, its scale, and every text outside the canvas as they are; the browser's zoom \
+         sets the size of the text outside the canvas. A panel at the top right holds the drawing's legend. \
          Every store has the hood: the graph of \
          its claims, their premises and conclusions, and their sign actions, in the words of \
          SPEC. A store opens on a page that reads its statements, where the application has \
