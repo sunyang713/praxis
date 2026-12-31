@@ -1,0 +1,412 @@
+#!/usr/bin/env python3
+import re
+import sys
+from datetime import datetime
+
+SAID = (
+    "The rules of the wardrobe, which read the premises and the conclusion of one claim, "
+    "each by its whole text, and prove the claim when it is one use of one rule. They ask "
+    "no model and no solver, and they read nothing else of the store.\n"
+    "Two rules read a day's forecast: the least warmth of the top and the legwear "
+    "together, from the day's rule of the cold, its two temperatures, and its wind, and "
+    "the most warmth, from the day's rule of the heat, its two temperatures, and its sun. "
+    "Nine rules conclude that a garment is not worn in a place on a day: it is in the "
+    "wash until the laundry; its formality is not that of the day's formal appointment, "
+    "or of the day's sport; water gets into it on a day of rain, or of an appointment "
+    "outdoors; it is worn on another day with no laundry between; it is footwear worn on "
+    "the day beside; its colour does not go with a garment worn that day; it is too warm "
+    "alone; or it is too cold or too warm with the garment worn in the other place. One "
+    'rule concludes a sentence of the form "If ..., ...": two garments are too cold or '
+    "too warm together. One rule concludes that a garment is not worn in a place when "
+    "each garment of the other place is denied outright or under that supposition. Three "
+    "rules conclude what holds: the one garment that the denials of a place leave, a wish "
+    "that the day's rule grants, and that the wearer is warm enough, or not too warm, in "
+    "the top and the legwear of a day. Two rules prove a NOT: two readings of one "
+    "quantity that differ, and a garment that is and is not worn in one place on one "
+    "day.\n"
+    "They prove no statement without premises and no claim with a sentence of another "
+    "form.\n"
+)
+
+DAY = r"((?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day [1-9][0-9]? [A-Z][a-z]+ [0-9]{4})"
+GARMENT = r"(the [a-z]+(?: [a-z]+)*)"
+SLOT = r"(top|legwear|footwear)"
+N = r"(-?[0-9]+)"
+WARM = ("top", "legwear")
+FORMS = {
+    "temp": rf"At {N}:00 on {DAY} the temperature is {N} degrees Celsius\.",
+    "rain": rf"On {DAY}, {N} mm of rain falls\.",
+    "dry": rf"On {DAY} no rain falls\.",
+    "wind": rf"On {DAY} the wind blows at {N} km/h\.",
+    "sun": rf"On {DAY} the sun shines for {N} hours?\.",
+    "dull": rf"On {DAY} the sun does not shine\.",
+    "formal": rf"On {DAY} at {N}:00 the wearer [^.]+, a formal appointment\.",
+    "sport": rf"On {DAY} at {N}:00 the wearer [^.]+, which is sport\.",
+    "outdoors": rf"On {DAY} at {N}:00 the wearer [^.]+, an appointment outdoors\.",
+    "laundry": rf"The wearer does the laundry on the evening of {DAY}\.",
+    "warmth": rf"The warmth of {GARMENT} is {N}\.",
+    "formality": rf"The formality of {GARMENT} is {N}\.",
+    "colour": rf"The colour of {GARMENT} is ([a-z]+)\.",
+    "leaky": rf"Water gets into {GARMENT}\.",
+    "wash": rf"Until the laundry is done, {GARMENT} (?:is|are) in the wash and cannot be "
+    r"worn\.",
+    "among": rf"On {DAY} the wearer's {SLOT} is one of (.+)\.",
+    "is": rf"On {DAY} the wearer's {SLOT} is {GARMENT}\.",
+    "not": rf"On {DAY} the wearer's {SLOT} is not {GARMENT}\.",
+    "cold": rf"On {DAY} the warmth of the top and of the legwear, with the temperature at "
+    rf"{N}:00 and at {N}:00, comes to at least {N}, and to at least {N} when the wind "
+    rf"blows at {N} km/h or more\.",
+    "warm": rf"On {DAY} the warmth of the top and of the legwear, with the temperature at "
+    rf"{N}:00 and at {N}:00, comes to at most {N}, and to at most {N} when the sun shines "
+    rf"for {N} hours or more\.",
+    "least": rf"On {DAY} the top and the legwear have a warmth of at least {N} together\.",
+    "most": rf"On {DAY} the top and the legwear have a warmth of at most {N} together\.",
+    "dryfeet": rf"On {DAY} the footwear keeps water out if {N} mm of rain or more falls or "
+    r"the wearer has an appointment outdoors\.",
+    "dressed": rf"On {DAY} the top, the legwear and the footwear each have formality {N} at "
+    rf"a formal appointment, and the top and the footwear each have formality {N} for "
+    r"sport\.",
+    "clash": r"The wearer does not wear ([a-z]+) with ([a-z]+) on one day\.",
+    "twice": rf"No top and no legwear is worn on both {DAY} and {DAY} unless the laundry is "
+    r"done between them\.",
+    "rest": rf"No footwear is worn on both {DAY} and {DAY}\.",
+    "wish": rf"On {DAY} the wearer wants {GARMENT} as the {SLOT}\.",
+    "granted": rf"On {DAY} the wearer wears what the wearer wants\.",
+    "enough": rf"On {DAY} the wearer is warm enough\.",
+    "cool": rf"On {DAY} the wearer is not too warm\.",
+    "if": rf"If on {DAY} the wearer's {SLOT} is {GARMENT}, the wearer's {SLOT} is not "
+    rf"{GARMENT}\.",
+}
+SAME = {"dry": ("rain", (0,)), "dull": ("sun", (0,))}
+BROKEN = {
+    "least": lambda total, bound: total < bound,
+    "most": lambda total, bound: total > bound,
+}
+VERDICT = {"enough": "least", "cool": "most"}
+
+
+def when(day):
+    return datetime.strptime(day, "%A %d %B %Y")
+
+
+def worth(word):
+    return int(word) if re.fullmatch(N, word) else word
+
+
+def listed(words):
+    names = tuple(re.split(r", | or ", words))
+    return names if all(re.fullmatch(GARMENT, name) for name in names) else ()
+
+
+def read(text):
+    return [
+        (kind, values)
+        for form, pattern in FORMS.items()
+        for found in [re.fullmatch(pattern, text)]
+        if found is not None
+        for kind, more in [SAME.get(form, (form, ()))]
+        for given in [tuple(map(worth, found.groups()))]
+        for values in [
+            (*given[:2], listed(given[2])) if form == "among" else (*given, *more)
+        ]
+        if form != "among" or values[2]
+    ]
+
+
+def tally(of):
+    return {kind: len(found) for kind, found in of.items()}
+
+
+def heat(warmths, one, other):
+    heats = dict(warmths)
+    return (
+        [heats[one] + heats[other]]
+        if one != other and set(heats) == {one, other}
+        else []
+    )
+
+
+def least(of, kind, goal):
+    if kind != "least" or tally(of) != {"cold": 1, "temp": 2, "wind": 1}:
+        return False
+    [(day, early, late, low, high, gale)] = of["cold"]
+    [(one, at, a), (other, there, b)] = of["temp"]
+    [(blown, speed)] = of["wind"]
+    return (
+        (day, day, day) == (at, there, blown)
+        and {one, other} == {early, late}
+        and early != late
+        and goal == (day, (high if speed >= gale else low) - min(a, b))
+    )
+
+
+def most(of, kind, goal):
+    if kind != "most" or tally(of) != {"warm": 1, "temp": 2, "sun": 1}:
+        return False
+    [(day, early, late, plain, sunny, bright)] = of["warm"]
+    [(one, at, a), (other, there, b)] = of["temp"]
+    [(lit, hours)] = of["sun"]
+    return (
+        (day, day, day) == (at, there, lit)
+        and {one, other} == {early, late}
+        and early != late
+        and goal == (day, (sunny if hours >= bright else plain) - max(a, b))
+    )
+
+
+def granted(of, kind, goal):
+    if kind != "is" or tally(of) != {"wish": 1, "granted": 1}:
+        return False
+    [(day, garment, slot)] = of["wish"]
+    return of["granted"] == [(day,)] and goal == (day, slot, garment)
+
+
+def washed(of, kind, goal):
+    if kind != "not" or tally(of) != {"wash": 1, "laundry": 1}:
+        return False
+    [(evening,)] = of["laundry"]
+    return of["wash"] == [(goal[2],)] and when(goal[0]) <= when(evening)
+
+
+def formal(of, kind, goal):
+    if kind != "not" or tally(of) != {"dressed": 1, "formal": 1, "formality": 1}:
+        return False
+    [(on, needed, _)] = of["dressed"]
+    [(at, _)] = of["formal"]
+    [(held, grade)] = of["formality"]
+    return (on, at, held) == (goal[0], goal[0], goal[2]) and grade != needed
+
+
+def sport(of, kind, goal):
+    if kind != "not" or tally(of) != {"dressed": 1, "sport": 1, "formality": 1}:
+        return False
+    [(on, _, needed)] = of["dressed"]
+    [(at, _)] = of["sport"]
+    [(held, grade)] = of["formality"]
+    return (
+        (on, at, held) == (goal[0], goal[0], goal[2])
+        and goal[1] != "legwear"
+        and grade != needed
+    )
+
+
+def rained(of, kind, goal):
+    if kind != "not" or tally(of) != {"dryfeet": 1, "rain": 1, "leaky": 1}:
+        return False
+    [(on, depth)] = of["dryfeet"]
+    [(at, amount)] = of["rain"]
+    [(held,)] = of["leaky"]
+    return goal == (on, "footwear", held) and at == on and amount >= depth
+
+
+def outside(of, kind, goal):
+    if kind != "not" or tally(of) != {"dryfeet": 1, "outdoors": 1, "leaky": 1}:
+        return False
+    [(on, _)] = of["dryfeet"]
+    [(at, _)] = of["outdoors"]
+    [(held,)] = of["leaky"]
+    return goal == (on, "footwear", held) and at == on
+
+
+def twice(of, kind, goal):
+    if kind != "not" or tally(of) != {"twice": 1, "laundry": 1, "is": 1}:
+        return False
+    [(first, second)] = of["twice"]
+    [(evening,)] = of["laundry"]
+    [(worn, place, held)] = of["is"]
+    day, slot, garment = goal
+    return (
+        {day, worn} == {first, second}
+        and day != worn
+        and slot == place
+        and slot in WARM
+        and garment == held
+        and not min(when(first), when(second))
+        <= when(evening)
+        < max(when(first), when(second))
+    )
+
+
+def rested(of, kind, goal):
+    if kind != "not" or tally(of) != {"rest": 1, "is": 1}:
+        return False
+    [(first, second)] = of["rest"]
+    [(worn, place, held)] = of["is"]
+    day, slot, garment = goal
+    return (
+        {day, worn} == {first, second}
+        and day != worn
+        and (slot, place) == ("footwear", "footwear")
+        and garment == held
+    )
+
+
+def clashed(of, kind, goal):
+    if kind != "not" or tally(of) != {"clash": 1, "colour": 2, "is": 1}:
+        return False
+    [(first, second)] = of["clash"]
+    [(worn, _, held)] = of["is"]
+    colours = dict(of["colour"])
+    day, _, garment = goal
+    return (
+        day == worn
+        and garment != held
+        and set(colours) == {held, garment}
+        and first != second
+        and {colours[held], colours[garment]} == {first, second}
+    )
+
+
+def alone(of, kind, goal):
+    if kind != "not" or tally(of) != {"most": 1, "warmth": 1}:
+        return False
+    [(on, room)] = of["most"]
+    [(held, warm)] = of["warmth"]
+    day, slot, garment = goal
+    return day == on and slot in WARM and garment == held and warm > room
+
+
+def together(of, kind, goal):
+    return kind == "not" and any(
+        tally(of) == {bound: 1, "is": 1, "warmth": 2}
+        and of[bound][0][0] == of["is"][0][0] == goal[0]
+        and {goal[1], of["is"][0][1]} == set(WARM)
+        and any(
+            broken(total, of[bound][0][1])
+            for total in heat(of["warmth"], of["is"][0][2], goal[2])
+        )
+        for bound, broken in BROKEN.items()
+    )
+
+
+def supposed(of, kind, goal):
+    return kind == "if" and any(
+        tally(of) == {bound: 1, "warmth": 2}
+        and of[bound][0][0] == goal[0]
+        and {goal[1], goal[3]} == set(WARM)
+        and any(
+            broken(total, of[bound][0][1])
+            for total in heat(of["warmth"], goal[2], goal[4])
+        )
+        for bound, broken in BROKEN.items()
+    )
+
+
+def left(of, kind, goal):
+    if kind != "is" or set(of) - {"among", "not"} or len(of.get("among", [])) != 1:
+        return False
+    [(on, place, names)] = of["among"]
+    return (
+        len(set(names)) == len(names)
+        and goal[:2] == (on, place)
+        and goal[2] in names
+        and sorted(of.get("not", []))
+        == sorted((on, place, name) for name in names if name != goal[2])
+    )
+
+
+def nothing(of, kind, goal):
+    if (
+        kind != "not"
+        or set(of) - {"among", "not", "if"}
+        or len(of.get("among", [])) != 1
+        or not of.get("if")
+    ):
+        return False
+    [(on, place, names)] = of["among"]
+    return (
+        len(set(names)) == len(names)
+        and goal[0] == on
+        and goal[1] != place
+        and all(given[:3] == goal and given[3] == place for given in of["if"])
+        and sorted([*of.get("not", []), *((on, place, given[4]) for given in of["if"])])
+        == sorted((on, place, name) for name in names)
+    )
+
+
+def checked(of, kind, goal):
+    if kind not in VERDICT or tally(of) != {VERDICT[kind]: 1, "is": 2, "warmth": 2}:
+        return False
+    [(on, bound)] = of[VERDICT[kind]]
+    worn = {place: (day, held) for day, place, held in of["is"]}
+    return (
+        set(worn) == set(WARM)
+        and all(day == on for day, _ in worn.values())
+        and goal == (on,)
+        and any(
+            not BROKEN[VERDICT[kind]](total, bound)
+            for total in heat(of["warmth"], worn["top"][1], worn["legwear"][1])
+        )
+    )
+
+
+def differ(of, kind, goal):
+    return (kind, goal) == ("", ()) and any(
+        tally(of) == {reading: 2}
+        and of[reading][0][:-1] == of[reading][1][:-1]
+        and of[reading][0][-1] != of[reading][1][-1]
+        for reading in ("temp", "rain", "wind", "sun")
+    )
+
+
+def both(of, kind, goal):
+    return (
+        (kind, goal) == ("", ())
+        and tally(of) == {"is": 1, "not": 1}
+        and of["is"] == of["not"]
+    )
+
+
+RULES = (
+    least,
+    most,
+    granted,
+    washed,
+    formal,
+    sport,
+    rained,
+    outside,
+    twice,
+    rested,
+    clashed,
+    alone,
+    together,
+    supposed,
+    left,
+    nothing,
+    checked,
+    differ,
+    both,
+)
+
+
+def records(context):
+    if not context:
+        return []
+    head, _, rest = context.partition(b"\n")
+    word, _, length = head.partition(b" ")
+    size = int(length)
+    return [(word.decode(), rest[:size].decode()), *records(rest[size:])]
+
+
+def main(context):
+    sys.stderr.write(SAID)
+    given = [(word, read(text)) for word, text in records(context)]
+    if not all(
+        word in ("premise", "conclusion") and len(forms) == 1 for word, forms in given
+    ):
+        return 1
+    premises = [form for word, (form,) in given if word == "premise"]
+    concluded = [form for word, (form,) in given if word == "conclusion"]
+    if not premises or len(concluded) > 1:
+        return 1
+    of = {
+        kind: [values for known, values in premises if known == kind]
+        for kind, _ in premises
+    }
+    kind, goal = concluded[0] if concluded else ("", ())
+    return int(not any(rule(of, kind, goal) for rule in RULES))
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.stdin.buffer.read()))
