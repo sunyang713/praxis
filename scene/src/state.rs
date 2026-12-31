@@ -17,6 +17,65 @@ impl Order {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Step {
+    pub(crate) word: &'static str,
+    pub(crate) size: u32,
+    pub(crate) line: u32,
+    pub(crate) measure: u32,
+}
+
+const SMALL: Step = Step {
+    word: "small",
+    size: 12,
+    line: 18,
+    measure: 46,
+};
+
+const MEDIUM: Step = Step {
+    word: "medium",
+    size: 14,
+    line: 20,
+    measure: 40,
+};
+
+const LARGE: Step = Step {
+    word: "large",
+    size: 16,
+    line: 24,
+    measure: 37,
+};
+
+const LARGEST: Step = Step {
+    word: "largest",
+    size: 18,
+    line: 26,
+    measure: 34,
+};
+
+pub(crate) const STEPS: [Step; 4] = [SMALL, MEDIUM, LARGE, LARGEST];
+
+impl Default for Step {
+    fn default() -> Self {
+        MEDIUM
+    }
+}
+
+impl Step {
+    pub(crate) fn named(word: &str) -> Self {
+        match word {
+            "small" => SMALL,
+            "large" => LARGE,
+            "largest" => LARGEST,
+            _ => MEDIUM,
+        }
+    }
+
+    pub fn ratio(self) -> f64 {
+        f64::from(self.size) / f64::from(MEDIUM.size)
+    }
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Render {
     pub page: String,
@@ -38,6 +97,8 @@ pub struct State {
     pub focus: String,
     pub q: String,
     pub hood: bool,
+    pub text: Step,
+    pub legend: String,
     pub render: Render,
 }
 
@@ -109,8 +170,8 @@ impl State {
             view: value("view").to_owned(),
             at: value("at").parse().ok(),
             order: match value("order") {
-                "log" => Order::Log,
-                _ => Order::Derivation,
+                "derivation" => Order::Derivation,
+                _ => Order::Log,
             },
             add: listed(value("add")),
             drop: listed(value("drop")),
@@ -121,6 +182,12 @@ impl State {
             focus: value("focus").to_owned(),
             q: value("q").to_owned(),
             hood: value("hood") == "1",
+            text: Step::named(value("text")),
+            legend: match value("legend") {
+                "0" => "0",
+                _ => "",
+            }
+            .to_owned(),
             render: Render::default(),
         }
     }
@@ -136,8 +203,8 @@ impl fmt::Display for State {
             (
                 "order",
                 match self.order {
-                    Order::Log => "log".to_owned(),
-                    Order::Derivation => String::new(),
+                    Order::Log => String::new(),
+                    Order::Derivation => "derivation".to_owned(),
                 },
             ),
             ("add", joined(&self.add)),
@@ -149,6 +216,14 @@ impl fmt::Display for State {
             ("focus", self.focus.clone()),
             ("q", self.q.clone()),
             ("hood", if self.hood { "1" } else { "" }.to_owned()),
+            (
+                "text",
+                match self.text.word {
+                    "medium" => String::new(),
+                    _ => self.text.word.to_owned(),
+                },
+            ),
+            ("legend", self.legend.clone()),
         ];
         f.write_str(
             &pairs

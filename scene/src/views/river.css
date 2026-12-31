@@ -13,7 +13,7 @@
 .river button.label.premise { font-weight: 600; text-decoration-thickness: 2px; }
 .river button.label.focus { outline: 1px solid var(--focus); outline-offset: 1px; }
 .river .zero { border-top: 1px solid var(--rule); }
-.river .cell { z-index: 2; background: var(--surface); border: 1px solid var(--ink); cursor: pointer; transition: left var(--enter) ease-out, top var(--enter) ease-out, width var(--enter) ease-out, height var(--enter) ease-out, border-color var(--enter) ease-out, opacity var(--enter) ease-out, visibility var(--enter); }
+.river .cell { z-index: 2; background: var(--surface); border: 1px solid var(--ink); cursor: pointer; transition: left var(--enter) ease-out, top var(--enter) ease-out, width var(--enter) ease-out, height var(--enter) ease-out, border-color var(--enter) ease-out, visibility var(--enter); }
 .river .cell.earned { border-radius: 5px 5px 0 0; }
 .river .cell.cash { z-index: 1; }
 .river .cell.accepted { border-width: 2px; }

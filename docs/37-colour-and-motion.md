@@ -212,12 +212,12 @@ Three codes tell what failed, and none is a hue:
 - A query's error: the glyph ✗ before its text.
 - `stopped-accepted`: a dashed ring in `--ink`, as the next table states.
 
-Changes over time add no hue. An item that enters fades in, and an item that leaves fades out. Each mark of a change is a 3 px ring 2 px outside each item that shows the key, drawn once at full colour and faded out, with no movement and no repeat. The custom properties `--enter` and `--leave` of `scene/src/app.css` set the durations.
+Changes over time add no hue. An item that enters fades in, and an item that leaves fades out, except in the plane of a stage, where an item enters and leaves at once, as [a sharp plane](23-web-interface.md#a-sharp-plane) states. Each mark of a change is a 3 px ring 2 px outside each item that shows the key, drawn once at full colour and faded out, with no movement and no repeat. The custom properties `--enter` and `--leave` of `scene/src/app.css` set the durations.
 
 | Change | Mark | Motion | Static end state | Reduced motion |
 |---|---|---|---|---|
-| Entered | `entered` | A fade in over 250 ms, eased out | The state's mark | Instant |
-| Left | `left` | A fade out over 150 ms, eased in, then removal | Removed | Instant |
+| Entered | `entered` | A fade in over 250 ms, eased out; none in a plane | The state's mark | Instant |
+| Left | `left` | A fade out over 150 ms, eased in, then removal; none in a plane | Removed | Instant |
 | Became accepted | `became-accepted` | A ring in `--ink`, faded out over 250 ms, eased out | The accepted mark | The same fade |
 | Stopped being accepted | `stopped-accepted` | A dashed ring in `--ink`, faded out over 250 ms | The mark of the new state | The same fade |
 | Became contested | `became-contested` | A dashed ring in `--mixed`, faded out over 250 ms | The contested mark | The same fade |

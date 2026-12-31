@@ -10,9 +10,10 @@ use std::rc::Rc;
 use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::{JsFuture, spawn_local};
 use web_sys::{
-    AddEventListenerOptions, Document, Element, Event, EventSource, EventTarget, HtmlElement,
-    HtmlInputElement, HtmlOptionElement, HtmlSelectElement, KeyboardEvent, MessageEvent,
-    MouseEvent, NodeList, PointerEvent, Response, WheelEvent, Window,
+    AddEventListenerOptions, CssTransition, Document, Element, Event, EventSource, EventTarget,
+    HtmlElement, HtmlInputElement, HtmlOptionElement, HtmlSelectElement, KeyboardEvent,
+    KeyframeEffect, MessageEvent, MouseEvent, NodeList, PointerEvent, Response, WheelEvent,
+    Window,
 };
 
 const SVG: &str = "http://www.w3.org/2000/svg";
@@ -62,6 +63,7 @@ struct Model {
     last: Vec<Item>,
     camera: Vec<Camera>,
     fitted: Vec<Camera>,
+    scale: Vec<f64>,
     drag: Vec<Drag>,
     fingers: BTreeMap<i32, Finger>,
     travel: f64,
@@ -345,19 +347,23 @@ fn frame(app: &Rc<App>, model: &Model) {
     {
         Some(plane) => match plane.parent_element() {
             Some(stage) => {
+                let room = (
+                    f64::from(stage.client_width()),
+                    f64::from(stage.client_height()),
+                );
                 let aimed: Vec<Camera> = match (
                     model.camera.first(),
-                    opening(
-                        &model.last,
-                        (
-                            f64::from(stage.client_width()),
-                            f64::from(stage.client_height()),
-                        ),
-                    ),
+                    opening(&model.last, room),
+                    model.scale.first(),
                 ) {
-                    (Some(camera), _) => vec![*camera],
-                    (None, Some(camera)) => vec![camera],
-                    (None, None) => Vec::new(),
+                    (Some(camera), _, Some(scale)) => vec![camera::zoomed(
+                        *camera,
+                        (room.0 / 2.0, room.1 / 2.0),
+                        *scale,
+                    )],
+                    (Some(camera), _, None) => vec![*camera],
+                    (None, Some(camera), _) => vec![camera],
+                    (None, None, _) => Vec::new(),
                 };
                 match (aimed.first(), plane.dyn_ref::<HtmlElement>()) {
                     (Some(&aim), Some(plane)) => {
@@ -367,9 +373,43 @@ fn frame(app: &Rc<App>, model: &Model) {
                                 .set_property("transform", &camera::transform(aim)),
                         );
                         report(plane.style().set_property("--zoom", &aim.s.to_string()));
+                        report(
+                            plane
+                                .style()
+                                .set_property("--text", &model.state.text.ratio().to_string()),
+                        );
                     }
                     _ => (),
                 }
+                app.document.get_animations().iter().for_each(|animation| {
+                    match animation.dyn_into::<CssTransition>() {
+                        Ok(transition) => match (
+                            transition.transition_property().as_str(),
+                            transition.effect(),
+                        ) {
+                            (
+                                "opacity" | "transform" | "translate" | "rotate" | "scale"
+                                | "filter" | "backdrop-filter",
+                                Some(effect),
+                            ) => match effect.dyn_into::<KeyframeEffect>() {
+                                Ok(effect) => match effect.target() {
+                                    Some(target) => match target.dyn_into::<web_sys::Node>() {
+                                        Ok(mark) => {
+                                            if plane.contains(Some(&mark)) {
+                                                report(transition.finish());
+                                            }
+                                        }
+                                        Err(_) => (),
+                                    },
+                                    None => (),
+                                },
+                                Err(_) => (),
+                            },
+                            _ => (),
+                        },
+                        Err(_) => (),
+                    }
+                });
                 send(app, move |model| {
                     (
                         Model {
@@ -378,6 +418,7 @@ fn frame(app: &Rc<App>, model: &Model) {
                                 None => aimed.clone(),
                             },
                             camera: aimed,
+                            scale: Vec::new(),
                             ..model
                         },
                         Vec::new(),
@@ -800,6 +841,25 @@ fn act(model: Model, what: &str) -> (Model, Vec<Effect>) {
 
 fn follow(app: &Rc<App>, slots: Vec<String>) {
     send(app, move |model| {
+        let tools: Vec<Step> = trail(&model.last, &slots)
+            .into_iter()
+            .filter(|_| model.travel < SLOP)
+            .flat_map(|item| -> Vec<Step> {
+                match item.key.as_str() {
+                    "canvas-fit" => vec![Box::new(refitted)],
+                    "canvas-actual" => vec![Box::new(|model: Model| {
+                        (
+                            Model {
+                                scale: vec![1.0],
+                                ..model
+                            },
+                            vec![effect(frame)],
+                        )
+                    })],
+                    _ => Vec::new(),
+                }
+            })
+            .collect();
         match trail(&model.last, &slots)
             .into_iter()
             .filter(|_| model.travel < SLOP)
@@ -826,9 +886,22 @@ fn follow(app: &Rc<App>, slots: Vec<String>) {
                     report(history.push_state_with_url(&JsValue::NULL, "", Some(&url)));
                 }),
             ),
-            None => (model, Vec::new()),
+            None => tools
+                .into_iter()
+                .take(1)
+                .fold((model, Vec::new()), |(model, _), step| step(model)),
         }
     });
+}
+
+fn refitted(model: Model) -> (Model, Vec<Effect>) {
+    (
+        Model {
+            camera: Vec::new(),
+            ..model
+        },
+        vec![effect(frame)],
+    )
 }
 
 fn paused(model: Model) -> (Model, Vec<Effect>) {
@@ -909,15 +982,7 @@ fn refit(app: &Rc<App>, event: &MouseEvent) {
             target.closest("button").unwrap(),
             target.closest(".stage").unwrap(),
         ) {
-            (None, Some(_)) => send(app, |model| {
-                (
-                    Model {
-                        camera: Vec::new(),
-                        ..model
-                    },
-                    vec![effect(frame)],
-                )
-            }),
+            (None, Some(_)) => send(app, refitted),
             _ => (),
         },
         None => (),
@@ -1463,6 +1528,7 @@ async fn begin(pages: &'static [Surface]) -> Done {
                         last: Vec::new(),
                         camera: Vec::new(),
                         fitted: Vec::new(),
+                        scale: Vec::new(),
                         drag: Vec::new(),
                         fingers: BTreeMap::new(),
                         travel: 0.0,

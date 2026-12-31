@@ -1,7 +1,7 @@
 use crate::argument;
 use crate::draw::{Item, Scene, item};
 use crate::hood;
-use crate::state::{Order, State};
+use crate::state::{Order, STEPS, State, Step};
 use crate::views::{Applies, Context, LIST, Relations, Surface};
 use crate::world::{Basis, Mark, Marks, Read, World, glyph};
 use praxis_log::{Action, Exit, View};
@@ -16,11 +16,21 @@ pub fn sheets(pages: &[Surface]) -> String {
     [
         include_str!("app.css").to_owned(),
         format!(
-            ".stage .node, .stage .node * {{ font-size: {}px !important; }}\n",
+            ".stage .node, .stage .node * {{ font-size: calc({}px * var(--text, 1)) !important; \
+             }}\n",
             hood::TEXT
         ),
     ]
     .into_iter()
+    .chain(STEPS.iter().map(|step| {
+        format!(
+            ".praxis.text-{} {{ --size: {}px; --line: {}px; --measure: {}ch; }}\n",
+            step.word,
+            step.size,
+            step.line,
+            f64::from(step.measure) * step.ratio()
+        )
+    }))
     .chain(
         pages
             .iter()
@@ -77,7 +87,20 @@ pub fn acted(world: &World, state: &State, act: &str) -> State {
         "store" => State {
             store: rest.to_owned(),
             order: state.order,
+            text: state.text,
+            legend: state.legend.clone(),
             ..State::default()
+        },
+        "text" => State {
+            text: Step::named(rest),
+            ..state.clone()
+        },
+        "legend" => State {
+            legend: match state.legend.as_str() {
+                "0" => String::new(),
+                _ => "0".to_owned(),
+            },
+            ..state.clone()
         },
         "view" => State {
             view: rest.to_owned(),
@@ -225,6 +248,22 @@ fn proved(whole: &View, key: &str) -> (String, String) {
         held.len()
     );
     (label, sentence)
+}
+
+fn stack(
+    tag: &'static str,
+    class: &str,
+    shown: &str,
+    rooms: impl IntoIterator<Item = String>,
+) -> Item {
+    item(tag, &format!("{class} stack")).with(
+        std::iter::once(item("span", "shown").key("shown").text(shown)).chain(
+            rooms
+                .into_iter()
+                .enumerate()
+                .map(|(at, room)| item("span", "room").key(&format!("room {at}")).text(&room)),
+        ),
+    )
 }
 
 fn row(world: &World, read: &Read, id: &str, to: &dyn Fn(&str) -> String) -> Item {
@@ -774,6 +813,111 @@ pub fn scene(
         named: &named,
         machines: &world.choices.machines,
     };
+    let canvas = |children: Vec<Item>| -> Vec<Item> {
+        let legends: Vec<Item> = children
+            .iter()
+            .flat_map(|child| match child.key.as_str() {
+                "notes" => child
+                    .children
+                    .iter()
+                    .filter(|note| match note.key.as_str() {
+                        "legend" => true,
+                        _ => false,
+                    })
+                    .cloned()
+                    .collect::<Vec<Item>>(),
+                _ => Vec::new(),
+            })
+            .collect();
+        let (class, fold, title, shown) = match state.legend.as_str() {
+            "0" => (
+                "guide folded",
+                "▸ legend",
+                "show the legend of this drawing",
+                Vec::new(),
+            ),
+            _ => (
+                "guide",
+                "▾ legend",
+                "fold the legend of this drawing away",
+                legends.clone(),
+            ),
+        };
+        children
+            .into_iter()
+            .flat_map(|child| match child.key.as_str() {
+                "notes" => vec![Item {
+                    children: child
+                        .children
+                        .into_iter()
+                        .filter(|note| match note.key.as_str() {
+                            "legend" => false,
+                            _ => true,
+                        })
+                        .collect(),
+                    ..child
+                }],
+                "stage" => std::iter::once(child)
+                    .chain([item("div", "tools").key("tools").with(
+                        [
+                            item("button", "fit")
+                                .key("canvas-fit")
+                                .text("fit")
+                                .title(
+                                    "fit the whole drawing to the canvas again, as the page \
+                                     opens it; a double click on the canvas does the same",
+                                ),
+                            item("button", "actual")
+                                .key("canvas-actual")
+                                .text("100%")
+                                .title(
+                                    "set the scale of the drawing to 1, about the centre of the \
+                                     canvas",
+                                ),
+                            item("span", "about").text("text"),
+                        ]
+                        .into_iter()
+                        .chain(STEPS.iter().map(|step| {
+                            stack(
+                                "button",
+                                if step.size == state.text.size {
+                                    "size on"
+                                } else {
+                                    "size"
+                                },
+                                step.word,
+                                [step.word.to_owned()],
+                            )
+                            .key(step.word)
+                            .title(&format!(
+                                "set the text to the step {}: {} px on lines of {} px, in a \
+                                 column {} characters wide; the drawing keeps its scale",
+                                step.word, step.size, step.line, step.measure
+                            ))
+                            .to(&to(&format!("text {}", step.word)))
+                        })),
+                    )])
+                    .chain((!legends.is_empty()).then(|| {
+                        item("div", class).key("guide").with(
+                            std::iter::once(
+                                stack(
+                                    "button",
+                                    "fold",
+                                    fold,
+                                    ["▸ legend".to_owned(), "▾ legend".to_owned()],
+                                )
+                                .key("fold")
+                                .title(title)
+                                .to(&to("legend")),
+                            )
+                            .chain(shown.clone()),
+                        )
+                    }))
+                    .collect(),
+                _ => vec![child],
+            })
+            .collect()
+    };
     let surface = match (lifted, own) {
         (false, Some(own)) => {
             let drawn = (own.draw)(&context)?;
@@ -782,11 +926,11 @@ pub fn scene(
                 &format!("surface own {} {}", own.name, drawn.class),
             )
             .key(own.name)
-            .with(drawn.children)
+            .with(canvas(drawn.children))
         }
         _ => item("section", "surface hood")
             .key("hood")
-            .with([hood::draw(&context)?]),
+            .with(canvas(vec![hood::draw(&context)?])),
     };
     let current = if state.store.is_empty() {
         stores.first().cloned().unwrap_or_default()
@@ -794,14 +938,18 @@ pub fn scene(
         state.store.clone()
     };
     let lift = match own {
-        Some(_) => item("button", if lifted { "lift on" } else { "lift" })
-            .text(if lifted {
+        Some(_) => stack(
+            "button",
+            if lifted { "lift on" } else { "lift" },
+            if lifted {
                 "lower the hood"
             } else {
                 "lift the hood"
-            })
-            .title("the hood is the graph of the store's claims and sign actions")
-            .to(&to("hood")),
+            },
+            ["lift the hood".to_owned(), "lower the hood".to_owned()],
+        )
+        .title("the hood is the graph of the store's claims and sign actions")
+        .to(&to("hood")),
         None => item("button", "lift on")
             .text("the hood")
             .title("this store has no view of its own, so it opens on the hood"),
@@ -825,16 +973,17 @@ pub fn scene(
                 .iter()
                 .filter(|_| offered.len() > 1)
                 .map(|surface| {
-                    item(
+                    stack(
                         "button",
                         if own.is_some_and(|own| own.name == surface.name) && !lifted {
                             "pick on"
                         } else {
                             "pick"
                         },
+                        surface.name,
+                        [surface.name.to_owned()],
                     )
                     .key(surface.name)
-                    .text(surface.name)
                     .to(&to(&format!("view {}", surface.name)))
                 }),
         )
@@ -970,9 +1119,9 @@ pub fn scene(
     } else {
         world.hits(&basis, &state.q)?
     };
-    let plain = |action: &Action| -> String {
+    let deed = |action: &Action| -> String {
         format!(
-            "{} {}: {}",
+            "{} {}:",
             world.called(&action.key),
             praxis_log::exit(
                 action.exit,
@@ -981,9 +1130,11 @@ pub fn scene(
                     false => "proved",
                 },
                 || "did not prove",
-            ),
-            world.said(&action.claim)
+            )
         )
+    };
+    let plain = |action: &Action| -> String {
+        format!("{} {}", deed(action), world.said(&action.claim))
     };
     let told = |action: &Action| -> String {
         if lifted {
@@ -1015,11 +1166,14 @@ pub fn scene(
         .title(&format!("{}: {}", index + 1, told(action)))
         .to(&to(&format!("at {}", index + 1)))
     });
-    let now = basis
-        .count
-        .checked_sub(1)
-        .and_then(|index| ordered.get(index))
-        .map_or_else(|| "no action".to_owned(), &told);
+    let (number, by, said) = match ordered.get(basis.count.wrapping_sub(1)) {
+        Some(action) => (
+            world.label(&action.claim),
+            deed(action),
+            world.said(&action.claim),
+        ),
+        None => (String::new(), "no action".to_owned(), String::new()),
+    };
     let timeline = item("footer", "timeline").key("timeline").with([
         item("div", "keys").with([
             item("button", "step back")
@@ -1039,18 +1193,44 @@ pub fn scene(
                 .text("→")
                 .title("one action forward")
                 .to(&to("step 1")),
-            item("button", "sequence")
-                .key("order")
-                .text(&format!("order: {}", state.order.word()))
-                .title(
-                    "the order of the actions: by derivation, each premise before the claims \
-                     that rest on it and each conclusion before the step that concludes it, or \
-                     the log's",
-                )
-                .to(&to("order")),
-            item("span", "count").text(&format!("{} of {total}", basis.count)),
+            stack(
+                "button",
+                "sequence",
+                &format!("order: {}", state.order.word()),
+                [Order::Log, Order::Derivation].map(|order| format!("order: {}", order.word())),
+            )
+            .key("order")
+            .title(
+                "the order of the actions: the log's, in which the store took them in, or by \
+                 derivation, each premise before the claims that rest on it and each conclusion \
+                 before the step that concludes it; press for the other",
+            )
+            .to(&to("order")),
+            item("span", "count").with([
+                stack("span", "at", &basis.count.to_string(), [total.to_string()]),
+                item("span", "of").text(&format!("of {total}")),
+            ]),
         ]),
-        item("p", "where").text(&now),
+        item("p", "where").with(
+            std::iter::empty()
+                .chain(lifted.then(|| {
+                    stack(
+                        "span",
+                        "number",
+                        &number,
+                        [format!("px-{}", world.log.numbers.len())],
+                    )
+                }))
+                .chain([
+                    stack(
+                        "span",
+                        "by",
+                        &by,
+                        ordered.iter().map(&deed).collect::<BTreeSet<String>>(),
+                    ),
+                    item("span", "said").text(&said),
+                ]),
+        ),
         item("div", "ticks").key("ticks").with(ticks),
     ]);
     let middle = item("div", "middle").key("middle").with(
@@ -1084,7 +1264,15 @@ pub fn scene(
             .iter()
             .map(|(key, mark)| (key.clone(), mark.word()))
             .collect(),
-        root: item("div", if lifted { "praxis lifted" } else { "praxis" }).with(
+        root: item(
+            "div",
+            &format!(
+                "praxis{} text-{}",
+                if lifted { " lifted" } else { "" },
+                state.text.word
+            ),
+        )
+        .with(
             std::iter::once(header)
                 .chain(answer)
                 .chain([controls, middle, timeline]),

@@ -239,7 +239,7 @@ The page takes each line from the core's view at the position: the claim's premi
 
 ### Reading the store on the page
 
-The page opens in the order of derivation, which puts the actions on one claim together, each premise before the claims that rest on it, and a conclusion directly before the first argument that concludes it, so each position is a state that a log can have. In the earlier order of derivation, which put an argument before its conclusion, and in the named view `default`, the consequence argument reads as follows.
+The page opens in the log's order, and the choice of the order beside the timeline gives the order of derivation, which puts the actions on one claim together, each premise before the claims that rest on it, and a conclusion directly before the first argument that concludes it, so each position is a state that a log can have. In the earlier order of derivation, which put an argument before its conclusion, and in the named view `default`, the consequence argument reads as follows.
 
 - At the action that writes px-3, the fixity of the past, the notes say "A statement, written by the student:" and "Not accepted: the student signed the statement, and this view does not trust that key." At the next action the notes say "A statement that the student wrote, held by the hard determinist school:" and "Accepted: the hard determinist school holds the statement, and this view trusts that key."
 - At the `sign` of the compatibilist school on px-5, the transfer principle, the notes say "A statement that the student wrote, denied by the compatibilist school:" and "Contested: the hard determinist school and the libertarian school hold the statement and the compatibilist school denies it, and this view trusts each of those keys."

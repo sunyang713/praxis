@@ -89,13 +89,16 @@ pub const COMMANDS: [(&str, &str, &str); 21] = [
          The whole state of the page is the query of its address, such as \
          ?store=NAME&at=24&focus=px-7&hood=1. store names the store by its folder's name. view \
          names the store's own view. at names the position in the log, and without it the page \
-         shows the end of the log and follows it. order=log reads the actions in the log's \
-         order, and without it the page reads them in the order of derivation, each premise \
+         shows the end of the log and follows it. Without order, the page reads the actions in \
+         the log's order, the order in which the store took them in, and order=derivation reads \
+         them in the order of derivation, each premise \
          before the claims that rest on it and each conclusion directly before the first claim \
          that concludes it, so each position is a state that a log can have. add and drop \
          change the keys trusted, as key:KEY. aside and restore \
          change the claims set aside. goal and ungoal change the goals. focus names the claim in \
-         focus. q holds a query. hood=1 lifts the hood. A change of the trust, of the claims set \
+         focus. q holds a query. hood=1 lifts the hood. text names the step of the text's size, \
+         small, large, or largest, and without it the step is medium. legend=0 folds the legend \
+         of a drawing away. A change of the trust, of the claims set \
          aside, or of the goals in the address writes no file. The controls \
          are the same for every store and every view: a dropdown of the stores, a search box \
          that takes text or a query, a row of the keys, each by the name that \
@@ -114,7 +117,11 @@ pub const COMMANDS: [(&str, &str, &str); 21] = [
          drawing fills the window beside the view's text, and a drag off its marks, the wheel, \
          or two fingers on a trackpad moves it, a pinch on a trackpad or the wheel with the key \
          Control zooms it, and a double click off its marks \
-         returns it to the whole. Every store has the hood: the graph of \
+         returns it to the whole. A row of buttons at the top left of a drawing fits the whole \
+         drawing again, sets its scale to 1, and chooses the step of the text, which sets the \
+         size of the text, the height of its lines, and the width of its column and leaves the \
+         drawing's scale as it is, and a panel at the top right holds the drawing's legend. \
+         Every store has the hood: the graph of \
          its claims, their premises and conclusions, and their sign actions, in the words of \
          SPEC. A store opens on a page that reads its statements, where the application has \
          one, or else on the argument, which draws the proof tree of each goal, where its \
